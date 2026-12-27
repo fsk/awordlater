@@ -41,14 +41,17 @@ The project has never been deployed. Development continues on a clean schema.
 |---|---|---|
 | 1 Flyway greenfield schema | COMPLETED | V1–V9 create the final relational schema; baseline-on-migrate is false; Liquibase remains absent |
 | 2 MapStruct and Lombok mapping | COMPLETED | Services no longer build entities or assemble usage responses by hand |
+| 3 Daily usage quota consistency | COMPLETED | UsageService owns local dates and explicit charge APIs; PostgreSQL upsert enforces insert and update limits; word/plan writes share the quota transaction |
 
 ## Verification
 
 - `./mvnw clean verify` → BUILD SUCCESS
-- Surefire: 33 tests, Failsafe: 9 tests
+- Surefire: 46 tests, Failsafe: 33 tests
 - Checkstyle: 0
 - SpotBugs: 0
-- JaCoCo surefire line 268/296 (90.5%), branch 49/84 (58.3%)
-- Improvement plan Phase 2: MapStruct mappers cover word, account, session, plan, and usage transformations
+- JaCoCo surefire line 286/313 (91.4%), branch 61/96 (63.5%)
+- JaCoCo integration line 188/313 (60.1%), branch 36/96 (37.5%)
+- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; 9/9 each run
+- Improvement plan Phase 3: daily quota charging is atomic, chronological across days, and rolled back with the business write
 - Flyway V1–V9 files were left unchanged
 - smoke.py not executed: localhost:8080 and :5432 already in use

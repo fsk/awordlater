@@ -1,7 +1,5 @@
 package life.awordlater.word.service;
 
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import life.awordlater.shared.exception.BusinessException;
@@ -25,7 +23,6 @@ public class WordService {
   private final WordRepository words;
   private final UsageService usage;
   private final WordMapper wordMapper;
-  private final Clock clock;
 
   public List<WordResponse> list(AccountPrincipal account) {
     return wordMapper.toResponses(words.findByOwnerIdOrderByUpdatedAtDesc(account.id()));
@@ -33,7 +30,7 @@ public class WordService {
 
   @Transactional
   public WordResponse add(AccountPrincipal account, WordRequest request) {
-    usage.charge(account, LocalDate.now(clock.withZone(account.zone())), 1, 0);
+    usage.chargeWordAddition(account);
     WordEntity entity = wordMapper.toEntity(request, account.id());
     return wordMapper.toResponse(words.save(entity));
   }

@@ -14,23 +14,41 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
 
   Optional<UsageDailyEntity> findByOwnerIdAndUsageDate(UUID ownerId, LocalDate usageDate);
 
-  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  // Native upsert bypasses the persistence context. Callers must re-read usage rows
+  // after a successful charge. clearAutomatically stays false so unrelated managed
+  // entities, including a locked AccountEntity, remain managed.
+  @Modifying(clearAutomatically = false, flushAutomatically = true)
   @Query(
       value =
           """
             insert into usage_daily(
                 id, owner_id, usage_date, addition_count, reminder_count, created_at, updated_at
-            ) values (
-                gen_random_uuid(), :ownerId, :usageDate, :additionCount, :reminderCount, :now, :now
             )
+            select
+                gen_random_uuid(), :ownerId, :usageDate, :additionCount, :reminderCount, :now, :now
+            where :additionCount >= 0
+              and :reminderCount >= 0
+              and (:additionCount > 0 or :reminderCount > 0)
+              and (
+                :premium
+                or (
+                  :additionCount <= :dailyLimit
+                  and :reminderCount <= :dailyLimit
+                )
+              )
             on conflict (owner_id, usage_date) do update set
                 addition_count = usage_daily.addition_count + excluded.addition_count,
                 reminder_count = usage_daily.reminder_count + excluded.reminder_count,
                 updated_at = excluded.updated_at
-            where :premium or (
-                usage_daily.addition_count + excluded.addition_count <= :dailyLimit
-                and usage_daily.reminder_count + excluded.reminder_count <= :dailyLimit
-            )
+            where excluded.addition_count >= 0
+              and excluded.reminder_count >= 0
+              and (
+                :premium
+                or (
+                  usage_daily.addition_count + excluded.addition_count <= :dailyLimit
+                  and usage_daily.reminder_count + excluded.reminder_count <= :dailyLimit
+                )
+              )
             """,
       nativeQuery = true)
   int charge(

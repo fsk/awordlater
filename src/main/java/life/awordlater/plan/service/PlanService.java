@@ -56,7 +56,7 @@ public class PlanService {
     }
     ReminderPlanner.Schedule schedule =
         planner.plan(startAt, body.minutes(), body.count(), wordIds, account.zone());
-    schedule.remindersByDay().forEach((day, count) -> usage.charge(account, day, 0, count));
+    usage.chargeReminders(account, schedule.remindersByDay());
     PlanEntity plan = planMapper.toEntity(body, account.id(), clientPlanId, startAt);
     List<ReminderPlanner.ScheduledReminder> events = schedule.events();
     for (int index = 0; index < events.size(); index++) {
