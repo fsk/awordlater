@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: awordlater
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/awordlater}
+    username: ${DB_USER:awordlater}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 1
+    baseline-description: verified-legacy-schema
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  liquibase:
+    enabled: false
+server:
+  error:
+    include-message: never
+awordlater:
+  session:
+    ttl: 30d
+  usage:
+    daily-limit: 10
+  plan:
+    max-minutes: 1440
+    start-grace: 5s
+    start-horizon: 1d
+  security:
+    bcrypt-strength: 12
+    token-bytes: 32
+    bcrypt-max-password-bytes: 72
