@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,7 +28,6 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.dto.response.UsageCountsResponse;
 import life.awordlater.usage.dto.response.UsageResponse;
-import life.awordlater.usage.entity.UsageDailyEntity;
 import life.awordlater.usage.mapper.UsageMapper;
 import life.awordlater.usage.repository.UsageDailyRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class UsageServiceTest {
@@ -47,6 +46,7 @@ class UsageServiceTest {
   @Mock UsageDailyRepository usage;
   @Mock UsageMapper usageMapper;
   @Mock AccountRepository accounts;
+  @Mock EntityManager entityManager;
 
   private UsageService service;
   private AccountPrincipal freeUtc;
@@ -59,6 +59,7 @@ class UsageServiceTest {
             usage,
             usageMapper,
             accounts,
+            entityManager,
             Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     freeUtc = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), false);
@@ -73,7 +74,7 @@ class UsageServiceTest {
 
   @Test
   void currentUsageWithoutRecordReturnsZeroCounts() {
-    when(usage.findByOwnerIdAndUsageDate(ACCOUNT_ID, LocalDate.parse("2026-12-27")))
+    when(usage.findCountsByOwnerIdAndUsageDate(ACCOUNT_ID, LocalDate.parse("2026-12-27")))
         .thenReturn(Optional.empty());
     when(usageMapper.toResponse(
             false, LocalDate.parse("2026-12-27"), "UTC", new UsageCountsResponse(0, 0)))
@@ -90,11 +91,9 @@ class UsageServiceTest {
 
   @Test
   void currentUsageWithExistingRecordMapsCounts() {
-    UsageDailyEntity row = usageRow(4, 6);
     UsageCountsResponse counts = new UsageCountsResponse(4, 6);
-    when(usage.findByOwnerIdAndUsageDate(ACCOUNT_ID, LocalDate.parse("2026-12-27")))
-        .thenReturn(Optional.of(row));
-    when(usageMapper.toCounts(row)).thenReturn(counts);
+    when(usage.findCountsByOwnerIdAndUsageDate(ACCOUNT_ID, LocalDate.parse("2026-12-27")))
+        .thenReturn(Optional.of(counts));
     when(usageMapper.toResponse(false, LocalDate.parse("2026-12-27"), "UTC", counts))
         .thenReturn(new UsageResponse(false, LocalDate.parse("2026-12-27"), "UTC", counts));
 
@@ -154,6 +153,7 @@ class UsageServiceTest {
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.DAILY_LIMIT_EXCEEDED);
     verify(usage, never()).charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any());
+    verify(accounts, never()).findByIdForUpdate(any());
   }
 
   @Test
@@ -177,7 +177,7 @@ class UsageServiceTest {
   @Test
   void premiumAccountMayExceedFreeLimit() {
     AccountPrincipal premium = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), true);
-    when(accounts.findByIdForUpdate(ACCOUNT_ID)).thenReturn(Optional.of(lockedAccount));
+    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), eq(true), eq(DAILY_LIMIT), any()))
         .thenReturn(1);
 
@@ -199,6 +199,7 @@ class UsageServiceTest {
     ArgumentCaptor<LocalDate> days = ArgumentCaptor.forClass(LocalDate.class);
     verify(usage, times(3))
         .charge(eq(ACCOUNT_ID), days.capture(), eq(0), anyInt(), eq(false), eq(DAILY_LIMIT), any());
+    verify(accounts, times(1)).findByIdForUpdate(ACCOUNT_ID);
     assertThat(days.getAllValues())
         .containsExactly(
             LocalDate.parse("2026-12-27"),
@@ -208,7 +209,7 @@ class UsageServiceTest {
 
   @Test
   void repositoryZeroAffectedRowsBecomesDailyLimitExceeded() {
-    when(accounts.findByIdForUpdate(ACCOUNT_ID)).thenReturn(Optional.of(lockedAccount));
+    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any()))
         .thenReturn(0);
 
@@ -225,6 +226,7 @@ class UsageServiceTest {
             usage,
             usageMapper,
             accounts,
+            entityManager,
             Clock.fixed(Instant.parse("2026-12-27T21:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     AccountPrincipal istanbul =
@@ -251,6 +253,7 @@ class UsageServiceTest {
             usage,
             usageMapper,
             accounts,
+            entityManager,
             Clock.fixed(Instant.parse("2026-12-27T23:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     stubSuccessfulCharge();
@@ -275,6 +278,7 @@ class UsageServiceTest {
             usage,
             usageMapper,
             accounts,
+            entityManager,
             Clock.fixed(Instant.parse("2026-03-08T06:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     AccountPrincipal newYork =
@@ -295,21 +299,14 @@ class UsageServiceTest {
   }
 
   private void stubSuccessfulCharge() {
-    when(accounts.findByIdForUpdate(ACCOUNT_ID)).thenReturn(Optional.of(lockedAccount));
+    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any()))
         .thenReturn(1);
   }
 
-  private static UsageDailyEntity usageRow(int additions, int reminders) {
-    try {
-      var constructor = UsageDailyEntity.class.getDeclaredConstructor();
-      constructor.setAccessible(true);
-      UsageDailyEntity entity = constructor.newInstance();
-      ReflectionTestUtils.setField(entity, "additionCount", additions);
-      ReflectionTestUtils.setField(entity, "reminderCount", reminders);
-      return entity;
-    } catch (ReflectiveOperationException exception) {
-      throw new IllegalStateException(exception);
-    }
+  private void stubUnlockedAccount() {
+    when(entityManager.getReference(AccountEntity.class, ACCOUNT_ID)).thenReturn(lockedAccount);
+    when(entityManager.contains(lockedAccount)).thenReturn(false);
+    when(accounts.findByIdForUpdate(ACCOUNT_ID)).thenReturn(Optional.of(lockedAccount));
   }
 }

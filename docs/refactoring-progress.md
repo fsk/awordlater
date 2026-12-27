@@ -42,16 +42,29 @@ The project has never been deployed. Development continues on a clean schema.
 | 1 Flyway greenfield schema | COMPLETED | V1–V9 create the final relational schema; baseline-on-migrate is false; Liquibase remains absent |
 | 2 MapStruct and Lombok mapping | COMPLETED | Services no longer build entities or assemble usage responses by hand |
 | 3 Daily usage quota consistency | COMPLETED | UsageService owns local dates and explicit charge APIs; PostgreSQL upsert enforces insert and update limits; word/plan writes share the quota transaction |
+| 3.1 Quota review fixes | COMPLETED | Account locking is once per business operation; concurrency assertions are exact; service-level rollback and persistence-context reads are covered |
+
+## Phase 3.1 review findings
+
+Independent review of `f762144c610082799173d6173c37ff3702629580` identified four issues.
+
+1. Redundant pessimistic account locking. Plan creation locked the account, then `UsageService.charge()` locked it again for every reminder day. Multi-day plan creation issued 3 `FOR NO KEY UPDATE` statements. Fix: lock once in `chargeReminders`, skip a second lock when the persistence context already holds `PESSIMISTIC_WRITE`. After the fix both word creation and multi-day plan creation issue 1 account lock query.
+2. Weak concurrency assertions. `concurrentWordAndPlanCreationForSameAccountDoesNotDeadlock` accepted any mix of success and rejection. Conflicting plan payloads only required at least one success. Fix: exact success/rejection counts, persisted rows, quota totals, and equivalent replayed events.
+3. Rollback tests composed repository calls inside `TransactionTemplate`. They did not prove `WordService.add()` or `PlanService.createOrReplay()` transaction boundaries. Fix: invoke the Spring proxies directly and fail persistence with a blank meaning check or a test-only plan insert trigger.
+4. Persistence-context stale reads. Native upsert left a previously loaded `UsageDailyEntity` unchanged. `currentUsage()` now uses a constructor projection. Characterization test shows the managed entity stays stale while JDBC and `currentUsage()` return the updated counters.
+
+Lock order remains accounts → usage_daily → business rows. Plan idempotency still depends on `PlanService` taking the account lock before looking up `clientPlanId`.
 
 ## Verification
 
 - `./mvnw clean verify` → BUILD SUCCESS
-- Surefire: 46 tests, Failsafe: 33 tests
+- Surefire: 46 tests, Failsafe: 39 tests
 - Checkstyle: 0
 - SpotBugs: 0
-- JaCoCo surefire line 286/313 (91.4%), branch 61/96 (63.5%)
-- JaCoCo integration line 188/313 (60.1%), branch 36/96 (37.5%)
-- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; 9/9 each run
-- Improvement plan Phase 3: daily quota charging is atomic, chronological across days, and rolled back with the business write
+- JaCoCo surefire line 300/327 (91.7%), branch 72/108 (66.7%)
+- JaCoCo integration line 202/327 (61.8%), branch 49/108 (45.4%)
+- Account lock SQL before: word creation 1, multi-day plan creation 3
+- Account lock SQL after: word creation 1, multi-day plan creation 1
+- `UsageConcurrencyIT` repeated 5 additional times after the successful verify; 9/9 each run
 - Flyway V1–V9 files were left unchanged
 - smoke.py not executed: localhost:8080 and :5432 already in use

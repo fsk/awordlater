@@ -3,21 +3,25 @@ package life.awordlater;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
+import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
+import life.awordlater.usage.entity.UsageDailyEntity;
 import life.awordlater.usage.repository.UsageDailyRepository;
 import life.awordlater.usage.service.UsageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -26,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
+@Import(FixedClockConfiguration.class)
 class UsageQuotaIT {
 
   private static final LocalDate DAY = LocalDate.parse("2026-12-27");
@@ -38,6 +43,7 @@ class UsageQuotaIT {
   @Autowired AccountRepository accounts;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
+  @Autowired EntityManager entityManager;
 
   @Test
   void firstValidInsertCreatesCounters() {
@@ -160,6 +166,50 @@ class UsageQuotaIT {
         });
     assertThat(usage.findByOwnerIdAndUsageDate(account.id(), DAY).orElseThrow().getReminderCount())
         .isEqualTo(2);
+  }
+
+  @Test
+  void previouslyLoadedUsageEntityStaysStaleWhileCurrentUsageReadsDatabase() {
+    AccountPrincipal account = freeAccount();
+    QuotaFixtures.seedUsage(jdbc, account.id(), DAY, 1, 1);
+
+    transactions.executeWithoutResult(
+        status -> {
+          UsageDailyEntity managed =
+              usage.findByOwnerIdAndUsageDate(account.id(), DAY).orElseThrow();
+          AccountEntity lockedAccount = accounts.findByIdForUpdate(account.id()).orElseThrow();
+          assertThat(managed.getReminderCount()).isEqualTo(1);
+
+          usageService.chargeReminders(account, Map.of(DAY, 2));
+
+          assertThat(managed.getReminderCount()).isEqualTo(1);
+          assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(3);
+          assertThat(usageService.currentUsage(account).used().reminders()).isEqualTo(3);
+          assertThat(entityManager.contains(managed)).isTrue();
+          assertThat(entityManager.contains(lockedAccount)).isTrue();
+        });
+  }
+
+  @Test
+  void rejectedChargeLeavesManagedAndDatabaseStateUnchanged() {
+    AccountPrincipal account = freeAccount();
+    QuotaFixtures.seedUsage(jdbc, account.id(), DAY, 0, 9);
+
+    transactions.execute(
+        status -> {
+          UsageDailyEntity managed =
+              usage.findByOwnerIdAndUsageDate(account.id(), DAY).orElseThrow();
+          assertThatThrownBy(() -> usageService.chargeReminders(account, Map.of(DAY, 2)))
+              .isInstanceOf(BusinessException.class)
+              .extracting(exception -> ((BusinessException) exception).errorCode())
+              .isEqualTo(ErrorCode.DAILY_LIMIT_EXCEEDED);
+          assertThat(managed.getReminderCount()).isEqualTo(9);
+          assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(9);
+          assertThat(usageService.currentUsage(account).used().reminders()).isEqualTo(9);
+          assertThat(entityManager.contains(managed)).isTrue();
+          status.setRollbackOnly();
+          return null;
+        });
   }
 
   private AccountPrincipal freeAccount() {

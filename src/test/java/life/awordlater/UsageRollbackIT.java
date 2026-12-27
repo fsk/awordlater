@@ -21,12 +21,16 @@ import life.awordlater.usage.service.UsageService;
 import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
 import life.awordlater.word.service.WordService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -34,6 +38,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
+@Import(FixedClockConfiguration.class)
 class UsageRollbackIT {
 
   private static final LocalDate DAY_ONE = LocalDate.parse("2026-12-27");
@@ -50,6 +55,54 @@ class UsageRollbackIT {
   @Autowired PlanRepository plans;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
+
+  @AfterEach
+  void dropTestTriggers() {
+    jdbc.execute("drop trigger if exists awordlater_fail_plan_insert on plans");
+    jdbc.execute("drop function if exists awordlater_fail_plan_insert()");
+  }
+
+  @Test
+  void wordServiceAddRollsBackQuotaWhenPersistenceFails() {
+    AccountPrincipal account = freeAccount();
+    LocalDate today = usageService.currentUsage(account).day();
+    QuotaFixtures.seedUsage(jdbc, account.id(), today, 2, 0);
+
+    assertThatThrownBy(
+            () ->
+                wordService.add(
+                    account,
+                    new life.awordlater.word.dto.request.WordRequest(
+                        "Eventually", List.of(" "), List.of("Ultimately"), null)))
+        .isInstanceOfAny(DataAccessException.class, TransactionSystemException.class);
+
+    assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isEqualTo(2);
+    assertThat(wordCount(account.id())).isZero();
+    assertThat(meaningCount(account.id())).isZero();
+    assertThat(synonymCount(account.id())).isZero();
+    assertThat(usageRowCount(account.id())).isEqualTo(1);
+  }
+
+  @Test
+  void planServiceCreateRollsBackQuotaWhenPersistenceFails() {
+    AccountPrincipal account = freeAccount();
+    QuotaFixtures.createWord(transactions, words, account.id());
+    QuotaFixtures.seedUsage(jdbc, account.id(), DAY_ONE, 0, 1);
+    installPlanInsertFailure();
+
+    assertThatThrownBy(
+            () ->
+                planService.createOrReplay(
+                    account,
+                    UUID.randomUUID(),
+                    new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2)))
+        .isInstanceOf(DataAccessException.class);
+
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY_ONE)).isEqualTo(1);
+    assertThat(planCount(account.id())).isZero();
+    assertThat(eventCount(account.id())).isZero();
+    assertThat(orphanEventCount()).isZero();
+  }
 
   @Test
   void wordPersistenceFailureRollsBackQuotaCharge() {
@@ -137,8 +190,7 @@ class UsageRollbackIT {
     AccountPrincipal account = freeAccount();
     QuotaFixtures.createWord(transactions, words, account.id());
     UUID clientPlanId = UUID.randomUUID();
-    Instant start = Instant.now().plusSeconds(120);
-    PlanRequest request = new PlanRequest(start, 12, 2);
+    PlanRequest request = new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2);
 
     var first = planService.createOrReplay(account, clientPlanId, request);
     int remindersAfterCreate = totalReminders(account.id());
@@ -167,6 +219,23 @@ class UsageRollbackIT {
 
     assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isEqualTo(10);
     assertThat(wordCount(account.id())).isZero();
+  }
+
+  private void installPlanInsertFailure() {
+    jdbc.execute(
+        """
+        create or replace function awordlater_fail_plan_insert() returns trigger as $$
+        begin
+          raise exception 'test plan insert failure';
+        end;
+        $$ language plpgsql
+        """);
+    jdbc.execute(
+        """
+        create trigger awordlater_fail_plan_insert
+        before insert on plans
+        for each row execute function awordlater_fail_plan_insert()
+        """);
   }
 
   private AccountPrincipal freeAccount() {
@@ -198,6 +267,54 @@ class UsageRollbackIT {
             """,
             Integer.class,
             ownerId);
+    return count == null ? 0 : count;
+  }
+
+  private int meaningCount(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*)
+            from word_meanings meanings
+            join words word on word.id = meanings.word_id
+            where word.owner_id = ?
+            """,
+            Integer.class,
+            ownerId);
+    return count == null ? 0 : count;
+  }
+
+  private int synonymCount(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*)
+            from word_synonyms synonyms
+            join words word on word.id = synonyms.word_id
+            where word.owner_id = ?
+            """,
+            Integer.class,
+            ownerId);
+    return count == null ? 0 : count;
+  }
+
+  private int usageRowCount(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            "select count(*) from usage_daily where owner_id = ?", Integer.class, ownerId);
+    return count == null ? 0 : count;
+  }
+
+  private int orphanEventCount() {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*)
+            from plan_events events
+            left join plans plan on plan.id = events.plan_id
+            where plan.id is null
+            """,
+            Integer.class);
     return count == null ? 0 : count;
   }
 

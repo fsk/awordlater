@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
+import life.awordlater.usage.dto.response.UsageCountsResponse;
 import life.awordlater.usage.entity.UsageDailyEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -13,6 +14,18 @@ import org.springframework.data.repository.query.Param;
 public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UUID> {
 
   Optional<UsageDailyEntity> findByOwnerIdAndUsageDate(UUID ownerId, LocalDate usageDate);
+
+  // Constructor projection so currentUsage() reads current database counters
+  // instead of a previously loaded managed UsageDailyEntity.
+  @Query(
+      """
+      select new life.awordlater.usage.dto.response.UsageCountsResponse(
+          usage.additionCount, usage.reminderCount)
+      from UsageDailyEntity usage
+      where usage.ownerId = :ownerId and usage.usageDate = :usageDate
+      """)
+  Optional<UsageCountsResponse> findCountsByOwnerIdAndUsageDate(
+      @Param("ownerId") UUID ownerId, @Param("usageDate") LocalDate usageDate);
 
   // Native upsert bypasses the persistence context. Callers must re-read usage rows
   // after a successful charge. clearAutomatically stays false so unrelated managed
