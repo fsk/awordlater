@@ -1,15 +1,11 @@
 package life.awordlater.usage.service;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import life.awordlater.account.entity.AccountEntity;
-import life.awordlater.account.repository.AccountRepository;
+import life.awordlater.account.repository.AccountLockRepository;
 import life.awordlater.shared.configuration.properties.UsageProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -31,8 +27,7 @@ public class UsageService {
 
   private final UsageDailyRepository usage;
   private final UsageMapper usageMapper;
-  private final AccountRepository accounts;
-  private final EntityManager entityManager;
+  private final AccountLockRepository accountLocks;
   private final Clock clock;
   private final UsageProperties usageProperties;
 
@@ -48,24 +43,34 @@ public class UsageService {
   @Transactional
   public void chargeWordAddition(AccountPrincipal account) {
     validateCharge(account, WORD_ADDITION_CHARGE, 0);
-    lockAccount(account);
+    accountLocks.lockIfNecessary(account.id());
     applyCharge(account, currentUsageDate(account), WORD_ADDITION_CHARGE, 0);
   }
 
   @Transactional
   public void chargeReminders(AccountPrincipal account, Map<LocalDate, Integer> remindersByDay) {
-    if (remindersByDay == null) {
-      throw new BusinessException(ErrorCode.VALIDATION_ERROR);
-    }
-    List<Map.Entry<LocalDate, Integer>> charges = new ArrayList<>(remindersByDay.entrySet());
+    List<Map.Entry<LocalDate, Integer>> charges = validatedReminderCharges(account, remindersByDay);
     charges.sort(Map.Entry.comparingByKey());
-    for (Map.Entry<LocalDate, Integer> entry : charges) {
-      validateCharge(account, 0, entry.getValue());
-    }
-    lockAccount(account);
+    accountLocks.lockIfNecessary(account.id());
     for (Map.Entry<LocalDate, Integer> entry : charges) {
       applyCharge(account, entry.getKey(), 0, entry.getValue());
     }
+  }
+
+  private List<Map.Entry<LocalDate, Integer>> validatedReminderCharges(
+      AccountPrincipal account, Map<LocalDate, Integer> remindersByDay) {
+    if (remindersByDay == null || remindersByDay.isEmpty()) {
+      throw new BusinessException(ErrorCode.VALIDATION_ERROR);
+    }
+    List<Map.Entry<LocalDate, Integer>> charges = new ArrayList<>(remindersByDay.size());
+    for (Map.Entry<LocalDate, Integer> entry : remindersByDay.entrySet()) {
+      if (entry.getKey() == null || entry.getValue() == null) {
+        throw new BusinessException(ErrorCode.VALIDATION_ERROR);
+      }
+      validateCharge(account, 0, entry.getValue());
+      charges.add(entry);
+    }
+    return charges;
   }
 
   private void applyCharge(AccountPrincipal account, LocalDate day, int additions, int reminders) {
@@ -81,27 +86,6 @@ public class UsageService {
     if (updated != 1) {
       throw new BusinessException(ErrorCode.DAILY_LIMIT_EXCEEDED);
     }
-  }
-
-  private void lockAccount(AccountPrincipal account) {
-    if (accountWriteLockHeld(account.id())) {
-      return;
-    }
-    accounts
-        .findByIdForUpdate(account.id())
-        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-  }
-
-  // Plan creation already locks the account row for idempotency. Reusing that
-  // persistence-context lock avoids a second FOR UPDATE in the same transaction.
-  private boolean accountWriteLockHeld(UUID accountId) {
-    AccountEntity reference = entityManager.getReference(AccountEntity.class, accountId);
-    if (!entityManager.contains(reference)) {
-      return false;
-    }
-    LockModeType lockMode = entityManager.getLockMode(reference);
-    return lockMode == LockModeType.PESSIMISTIC_WRITE
-        || lockMode == LockModeType.PESSIMISTIC_FORCE_INCREMENT;
   }
 
   private void validateCharge(AccountPrincipal account, int additions, int reminders) {

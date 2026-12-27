@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.UUID;
 import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.repository.AccountRepository;
+import life.awordlater.plan.dto.request.PlanRequest;
+import life.awordlater.plan.service.PlanService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
@@ -39,6 +41,7 @@ class UsageQuotaIT {
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
   @Autowired UsageService usageService;
+  @Autowired PlanService planService;
   @Autowired UsageDailyRepository usage;
   @Autowired AccountRepository accounts;
   @Autowired TransactionTemplate transactions;
@@ -210,6 +213,27 @@ class UsageQuotaIT {
           status.setRollbackOnly();
           return null;
         });
+  }
+
+  @Test
+  void missingAccountIsRejectedBeforeQuotaWrites() {
+    AccountPrincipal account = freeAccount();
+    jdbc.update("delete from accounts where id = ?", account.id());
+
+    assertThatThrownBy(() -> usageService.chargeWordAddition(account))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.UNAUTHORIZED);
+    assertThatThrownBy(
+            () ->
+                planService.createOrReplay(
+                    account,
+                    UUID.randomUUID(),
+                    new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.UNAUTHORIZED);
+    assertThat(rowCount(account.id(), DAY)).isZero();
   }
 
   private AccountPrincipal freeAccount() {

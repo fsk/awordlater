@@ -106,6 +106,16 @@ class ArchitectureTest {
   static final ArchRule productionMappersAreInterfaces =
       classes().that().areAnnotatedWith(Mapper.class).should().beInterfaces();
 
+  @ArchTest
+  static final ArchRule servicesDoNotDependOnPersistenceInfrastructure =
+      noClasses()
+          .that()
+          .resideInAPackage("..service..")
+          .should()
+          .dependOnClassesThat()
+          .haveNameMatching(
+              "jakarta\\.persistence\\.EntityManager|org\\.hibernate\\..*|java\\.sql\\..*|javax\\.sql\\..*");
+
   private static ArchCondition<JavaClass> useCentralMapperConfiguration() {
     return new ArchCondition<>("use CentralMapperConfig") {
       @Override

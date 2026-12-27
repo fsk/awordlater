@@ -11,17 +11,16 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import life.awordlater.account.entity.AccountEntity;
-import life.awordlater.account.repository.AccountRepository;
+import life.awordlater.account.repository.AccountLockRepository;
 import life.awordlater.shared.configuration.properties.UsageProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -45,12 +44,10 @@ class UsageServiceTest {
 
   @Mock UsageDailyRepository usage;
   @Mock UsageMapper usageMapper;
-  @Mock AccountRepository accounts;
-  @Mock EntityManager entityManager;
+  @Mock AccountLockRepository accountLocks;
 
   private UsageService service;
   private AccountPrincipal freeUtc;
-  private AccountEntity lockedAccount;
 
   @BeforeEach
   void setUp() {
@@ -58,18 +55,10 @@ class UsageServiceTest {
         new UsageService(
             usage,
             usageMapper,
-            accounts,
-            entityManager,
+            accountLocks,
             Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     freeUtc = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), false);
-    lockedAccount =
-        AccountEntity.builder()
-            .email("demo@example.org")
-            .passwordHash("hash")
-            .timeZone("UTC")
-            .premium(false)
-            .build();
   }
 
   @Test
@@ -152,38 +141,47 @@ class UsageServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.DAILY_LIMIT_EXCEEDED);
-    verify(usage, never()).charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any());
-    verify(accounts, never()).findByIdForUpdate(any());
+    verifyNoPersistence();
   }
 
   @Test
   void invalidInternalChargeAmountsAreRejected() {
-    assertThatThrownBy(
-            () -> service.chargeReminders(freeUtc, Map.of(LocalDate.parse("2026-12-27"), -1)))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.VALIDATION_ERROR);
-    assertThatThrownBy(
-            () -> service.chargeReminders(freeUtc, Map.of(LocalDate.parse("2026-12-27"), 0)))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.VALIDATION_ERROR);
-    assertThatThrownBy(() -> service.chargeReminders(freeUtc, null))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    assertValidationRejected(Map.of(LocalDate.parse("2026-12-27"), -1));
+    assertValidationRejected(Map.of(LocalDate.parse("2026-12-27"), 0));
+    assertValidationRejected(null);
+    assertValidationRejected(Map.of());
+  }
+
+  @Test
+  void nullDateKeysAndNullReminderCountsAreRejected() {
+    Map<LocalDate, Integer> nullKey = new HashMap<>();
+    nullKey.put(null, 1);
+    assertValidationRejected(nullKey);
+
+    Map<LocalDate, Integer> nullCount = new HashMap<>();
+    nullCount.put(LocalDate.parse("2026-12-27"), null);
+    assertValidationRejected(nullCount);
+  }
+
+  @Test
+  void laterInvalidEntryIsRejectedBeforeAnyLockOrCharge() {
+    Map<LocalDate, Integer> reminders = new LinkedHashMap<>();
+    reminders.put(LocalDate.parse("2026-12-27"), 1);
+    reminders.put(LocalDate.parse("2026-12-28"), -1);
+
+    assertValidationRejected(reminders);
   }
 
   @Test
   void premiumAccountMayExceedFreeLimit() {
     AccountPrincipal premium = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), true);
-    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), eq(true), eq(DAILY_LIMIT), any()))
         .thenReturn(1);
 
     service.chargeReminders(premium, Map.of(LocalDate.parse("2026-12-27"), 25));
 
     verify(usage).charge(any(), any(), eq(0), eq(25), eq(true), eq(DAILY_LIMIT), any());
+    verify(accountLocks).lockIfNecessary(ACCOUNT_ID);
   }
 
   @Test
@@ -199,7 +197,7 @@ class UsageServiceTest {
     ArgumentCaptor<LocalDate> days = ArgumentCaptor.forClass(LocalDate.class);
     verify(usage, times(3))
         .charge(eq(ACCOUNT_ID), days.capture(), eq(0), anyInt(), eq(false), eq(DAILY_LIMIT), any());
-    verify(accounts, times(1)).findByIdForUpdate(ACCOUNT_ID);
+    verify(accountLocks, times(1)).lockIfNecessary(ACCOUNT_ID);
     assertThat(days.getAllValues())
         .containsExactly(
             LocalDate.parse("2026-12-27"),
@@ -209,7 +207,6 @@ class UsageServiceTest {
 
   @Test
   void repositoryZeroAffectedRowsBecomesDailyLimitExceeded() {
-    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any()))
         .thenReturn(0);
 
@@ -225,8 +222,7 @@ class UsageServiceTest {
         new UsageService(
             usage,
             usageMapper,
-            accounts,
-            entityManager,
+            accountLocks,
             Clock.fixed(Instant.parse("2026-12-27T21:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     AccountPrincipal istanbul =
@@ -252,8 +248,7 @@ class UsageServiceTest {
         new UsageService(
             usage,
             usageMapper,
-            accounts,
-            entityManager,
+            accountLocks,
             Clock.fixed(Instant.parse("2026-12-27T23:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     stubSuccessfulCharge();
@@ -277,8 +272,7 @@ class UsageServiceTest {
         new UsageService(
             usage,
             usageMapper,
-            accounts,
-            entityManager,
+            accountLocks,
             Clock.fixed(Instant.parse("2026-03-08T06:30:00Z"), ZoneId.of("UTC")),
             new UsageProperties(DAILY_LIMIT));
     AccountPrincipal newYork =
@@ -299,14 +293,20 @@ class UsageServiceTest {
   }
 
   private void stubSuccessfulCharge() {
-    stubUnlockedAccount();
     when(usage.charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any()))
         .thenReturn(1);
   }
 
-  private void stubUnlockedAccount() {
-    when(entityManager.getReference(AccountEntity.class, ACCOUNT_ID)).thenReturn(lockedAccount);
-    when(entityManager.contains(lockedAccount)).thenReturn(false);
-    when(accounts.findByIdForUpdate(ACCOUNT_ID)).thenReturn(Optional.of(lockedAccount));
+  private void assertValidationRejected(Map<LocalDate, Integer> reminders) {
+    assertThatThrownBy(() -> service.chargeReminders(freeUtc, reminders))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    verifyNoPersistence();
+  }
+
+  private void verifyNoPersistence() {
+    verify(usage, never()).charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any());
+    verify(accountLocks, never()).lockIfNecessary(any());
   }
 }

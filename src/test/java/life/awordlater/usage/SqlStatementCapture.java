@@ -28,12 +28,20 @@ public final class SqlStatementCapture extends DelegatingDataSource {
     return List.copyOf(statements);
   }
 
-  public synchronized long accountLockCount() {
-    return statements.stream().filter(SqlStatementCapture::isAccountLock).count();
+  public synchronized long accountSelectCount() {
+    return statements.stream().filter(SqlStatementCapture::isAccountSelect).count();
   }
 
-  public synchronized List<String> accountLockStatements() {
-    return statements.stream().filter(SqlStatementCapture::isAccountLock).toList();
+  public synchronized long accountWriteLockCount() {
+    return statements.stream().filter(SqlStatementCapture::isAccountWriteLock).count();
+  }
+
+  public synchronized long accountReadLockCount() {
+    return statements.stream().filter(SqlStatementCapture::isAccountReadLock).count();
+  }
+
+  public synchronized List<String> accountWriteLockStatements() {
+    return statements.stream().filter(SqlStatementCapture::isAccountWriteLock).toList();
   }
 
   @Override
@@ -60,13 +68,31 @@ public final class SqlStatementCapture extends DelegatingDataSource {
     }
   }
 
-  static boolean isAccountLock(String sql) {
-    String normalized = sql.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+  public static String normalize(String sql) {
+    return sql.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+  }
+
+  static boolean isAccountSelect(String sql) {
+    String normalized = normalize(sql);
+    return normalized.startsWith("select ") && referencesAccounts(normalized);
+  }
+
+  static boolean isAccountWriteLock(String sql) {
+    String normalized = normalize(sql);
+    return isAccountSelect(sql)
+        && (normalized.contains(" for no key update") || normalized.contains(" for update"));
+  }
+
+  static boolean isAccountReadLock(String sql) {
+    String normalized = normalize(sql);
+    return isAccountSelect(sql)
+        && (normalized.contains(" for key share") || normalized.contains(" for share"));
+  }
+
+  private static boolean referencesAccounts(String normalized) {
     return normalized.contains(" from accounts ")
-        && (normalized.contains(" for update")
-            || normalized.contains(" for no key update")
-            || normalized.contains(" for share")
-            || normalized.contains(" for key share"));
+        || normalized.contains(" from accounts,")
+        || normalized.endsWith(" from accounts");
   }
 
   private final class ConnectionHandler implements InvocationHandler {

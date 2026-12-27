@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -273,6 +274,48 @@ class UsageConcurrencyIT {
     assertThat(outcome.unexpected()).isEmpty();
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(6);
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), NEXT_DAY)).isEqualTo(6);
+  }
+
+  @Test
+  void concurrentTrueMultiDayChargesHonorDailyLimit() throws Exception {
+    AccountPrincipal account = freeAccount();
+
+    Outcome<Void> outcome = run(12, index -> () -> chargeBothDays(account, index, 1));
+
+    assertThat(outcome.successes()).isEqualTo(10);
+    assertThat(outcome.rejections(ErrorCode.DAILY_LIMIT_EXCEEDED)).isEqualTo(2);
+    assertThat(outcome.rejected()).isEqualTo(2);
+    assertThat(outcome.unexpected()).isEmpty();
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(10);
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), NEXT_DAY)).isEqualTo(10);
+  }
+
+  @Test
+  void rejectedMultiDayChargeDoesNotConsumeQuotaOnTheOtherDate() throws Exception {
+    AccountPrincipal account = freeAccount();
+    QuotaFixtures.seedUsage(jdbc, account.id(), DAY, 0, 9);
+
+    Outcome<Void> outcome = run(12, index -> () -> chargeBothDays(account, index, 1));
+
+    assertThat(outcome.successes()).isEqualTo(1);
+    assertThat(outcome.rejections(ErrorCode.DAILY_LIMIT_EXCEEDED)).isEqualTo(11);
+    assertThat(outcome.rejected()).isEqualTo(11);
+    assertThat(outcome.unexpected()).isEmpty();
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(10);
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), NEXT_DAY)).isEqualTo(1);
+  }
+
+  private Void chargeBothDays(AccountPrincipal account, int index, int reminders) {
+    Map<LocalDate, Integer> charges = new LinkedHashMap<>();
+    if (index % 2 == 0) {
+      charges.put(DAY, reminders);
+      charges.put(NEXT_DAY, reminders);
+    } else {
+      charges.put(NEXT_DAY, reminders);
+      charges.put(DAY, reminders);
+    }
+    usageService.chargeReminders(account, charges);
+    return null;
   }
 
   private <T> Outcome<T> run(int tasks, TaskFactory<T> factory) throws Exception {

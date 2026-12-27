@@ -57,7 +57,21 @@ class UsageLockingIT {
 
     wordService.add(account, new WordRequest("Eventually", List.of("Sonunda"), null, null));
 
-    assertThat(sql().accountLockCount()).isEqualTo(1);
+    assertAccountLocking(1, 1);
+  }
+
+  @Test
+  void singleDayPlanCreationLocksAccountOnce() {
+    AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
+    QuotaFixtures.createWord(transactions, words, account.id());
+    sql().clear();
+
+    planService.createOrReplay(
+        account, UUID.randomUUID(), new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2));
+
+    assertThat(usageDayCount(account.id())).isEqualTo(1);
+    assertAccountLocking(1, 1);
+    assertWordIdProjection();
   }
 
   @Test
@@ -71,11 +85,59 @@ class UsageLockingIT {
         UUID.randomUUID(),
         new PlanRequest(FixedClockConfiguration.MULTI_DAY_PLAN_START, 12, 6));
 
+    assertThat(usageDayCount(account.id())).isGreaterThanOrEqualTo(2);
+    assertAccountLocking(1, 1);
+    assertWordIdProjection();
+  }
+
+  @Test
+  void existingPlanReplayLocksAccountOnceWithoutWordLookup() {
+    AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
+    QuotaFixtures.createWord(transactions, words, account.id());
+    UUID clientPlanId = UUID.randomUUID();
+    PlanRequest request = new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2);
+    planService.createOrReplay(account, clientPlanId, request);
+    sql().clear();
+
+    planService.createOrReplay(account, clientPlanId, request);
+
+    assertAccountLocking(1, 1);
+    assertThat(sql().statements().stream().map(SqlStatementCapture::normalize))
+        .noneMatch(statement -> statement.contains(" from words "));
+  }
+
+  private void assertAccountLocking(long writeLocks, long accountSelects) {
+    assertThat(sql().accountWriteLockCount()).isEqualTo(writeLocks);
+    assertThat(sql().accountReadLockCount()).isZero();
+    assertThat(sql().accountSelectCount()).isEqualTo(accountSelects);
+    assertThat(sql().accountWriteLockStatements()).hasSize((int) writeLocks);
+  }
+
+  private void assertWordIdProjection() {
+    List<String> wordSelects =
+        sql().statements().stream()
+            .map(SqlStatementCapture::normalize)
+            .filter(
+                statement -> statement.startsWith("select ") && statement.contains(" from words "))
+            .toList();
+    assertThat(wordSelects).hasSize(1);
+    String selectClause = wordSelects.getFirst().split(" from ")[0];
+    assertThat(selectClause).contains(".id");
+    assertThat(selectClause).doesNotContain("created_at");
+    assertThat(selectClause).doesNotContain("synonyms_specified");
+    assertThat(selectClause).doesNotContain(",");
+    assertThat(sql().statements().stream().map(SqlStatementCapture::normalize))
+        .noneMatch(
+            statement ->
+                statement.contains(" from word_meanings ")
+                    || statement.contains(" from word_synonyms "));
+  }
+
+  private int usageDayCount(UUID ownerId) {
     Integer usageDays =
         jdbc.queryForObject(
-            "select count(*) from usage_daily where owner_id = ?", Integer.class, account.id());
-    assertThat(usageDays).isGreaterThanOrEqualTo(2);
-    assertThat(sql().accountLockCount()).isEqualTo(1);
+            "select count(*) from usage_daily where owner_id = ?", Integer.class, ownerId);
+    return usageDays == null ? 0 : usageDays;
   }
 
   private SqlStatementCapture sql() {

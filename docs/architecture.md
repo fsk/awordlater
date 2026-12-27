@@ -110,7 +110,9 @@ Storage is UTC. Daily quotas use `LocalDate.now(clock.withZone(userZone))`.
 
 ## Quota locking and reads
 
-Word creation locks the account row once inside `UsageService.chargeWordAddition`. Plan creation locks the same account row first for idempotency; reminder charging reuses that persistence-context lock and does not issue another `FOR UPDATE`. Multi-day reminder charges lock the account once, then apply daily upserts in chronological order.
+Account write locking lives in `AccountLockRepository.lockIfNecessary`. Word creation locks the account row once inside `UsageService.chargeWordAddition`. Plan creation locks the same account row first for idempotency; reminder charging reuses that persistence-context lock and does not issue another write lock. Multi-day reminder charges lock the account once, then apply daily upserts in chronological order.
+
+`UsageService` validates reminder charges before sorting, locking, or writing. Plan creation reads dictionary identifiers through `WordRepository.findIdsByOwnerId` and does not load `WordEntity` instances or meaning/synonym collections for scheduling.
 
 Native quota upserts still bypass Hibernate. `currentUsage()` reads counters through a constructor projection so a previously loaded `UsageDailyEntity` cannot return stale counts. `clearAutomatically` stays false, so unrelated managed entities remain managed.
 

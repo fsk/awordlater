@@ -23,14 +23,13 @@ import life.awordlater.word.repository.WordRepository;
 import life.awordlater.word.service.WordService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -43,6 +42,7 @@ class UsageRollbackIT {
 
   private static final LocalDate DAY_ONE = LocalDate.parse("2026-12-27");
   private static final LocalDate DAY_TWO = LocalDate.parse("2026-12-28");
+  private static final String PLAN_INSERT_FAILURE = "AWORDLATER_TEST_PLAN_INSERT";
 
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
@@ -74,7 +74,7 @@ class UsageRollbackIT {
                     account,
                     new life.awordlater.word.dto.request.WordRequest(
                         "Eventually", List.of(" "), List.of("Ultimately"), null)))
-        .isInstanceOfAny(DataAccessException.class, TransactionSystemException.class);
+        .satisfies(UsageRollbackIT::assertBlankMeaningConstraint);
 
     assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isEqualTo(2);
     assertThat(wordCount(account.id())).isZero();
@@ -96,7 +96,7 @@ class UsageRollbackIT {
                     account,
                     UUID.randomUUID(),
                     new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2)))
-        .isInstanceOf(DataAccessException.class);
+        .satisfies(UsageRollbackIT::assertPlanInsertTriggerFailure);
 
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY_ONE)).isEqualTo(1);
     assertThat(planCount(account.id())).isZero();
@@ -123,7 +123,8 @@ class UsageRollbackIT {
                               .synonyms(null)
                               .build());
                     }))
-        .isInstanceOf(DataIntegrityViolationException.class);
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .satisfies(thrown -> assertCheckConstraint(thrown, "ck_words_word_not_blank"));
 
     assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isZero();
     assertThat(wordCount(account.id())).isZero();
@@ -148,7 +149,8 @@ class UsageRollbackIT {
                               .reminderCount(1)
                               .build());
                     }))
-        .isInstanceOf(DataIntegrityViolationException.class);
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .satisfies(thrown -> assertCheckConstraint(thrown, "ck_plans_count_lte_minutes"));
 
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY_ONE)).isZero();
     assertThat(planCount(account.id())).isZero();
@@ -221,12 +223,42 @@ class UsageRollbackIT {
     assertThat(wordCount(account.id())).isZero();
   }
 
+  private static void assertBlankMeaningConstraint(Throwable thrown) {
+    assertCheckConstraint(thrown, "ck_word_meanings_not_blank");
+  }
+
+  private static void assertCheckConstraint(Throwable thrown, String constraint) {
+    PSQLException postgres = findCause(thrown, PSQLException.class);
+    assertThat(postgres.getSQLState()).isEqualTo("23514");
+    assertThat(postgres.getServerErrorMessage().getConstraint()).isEqualTo(constraint);
+  }
+
+  private static void assertPlanInsertTriggerFailure(Throwable thrown) {
+    PSQLException postgres = findCause(thrown, PSQLException.class);
+    assertThat(postgres.getSQLState()).isEqualTo("P0001");
+    assertThat(postgres.getMessage()).contains(PLAN_INSERT_FAILURE);
+  }
+
+  private static <T extends Throwable> T findCause(Throwable thrown, Class<T> type) {
+    Throwable current = thrown;
+    while (current != null) {
+      if (type.isInstance(current)) {
+        return type.cast(current);
+      }
+      if (current.getCause() == current) {
+        break;
+      }
+      current = current.getCause();
+    }
+    throw new AssertionError("Expected cause " + type.getName(), thrown);
+  }
+
   private void installPlanInsertFailure() {
     jdbc.execute(
         """
         create or replace function awordlater_fail_plan_insert() returns trigger as $$
         begin
-          raise exception 'test plan insert failure';
+          raise exception 'AWORDLATER_TEST_PLAN_INSERT';
         end;
         $$ language plpgsql
         """);

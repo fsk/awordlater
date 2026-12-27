@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-import life.awordlater.account.repository.AccountRepository;
+import life.awordlater.account.repository.AccountLockRepository;
 import life.awordlater.plan.dto.request.PlanRequest;
 import life.awordlater.plan.dto.response.ReminderEventResponse;
 import life.awordlater.plan.entity.PlanEntity;
@@ -16,7 +16,6 @@ import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlanService {
 
-  private final AccountRepository accounts;
+  private final AccountLockRepository accountLocks;
   private final PlanRepository plans;
   private final WordRepository words;
   private final UsageService usage;
@@ -39,9 +38,7 @@ public class PlanService {
   @Transactional
   public List<ReminderEventResponse> createOrReplay(
       AccountPrincipal account, UUID clientPlanId, PlanRequest body) {
-    accounts
-        .findByIdForUpdate(account.id())
-        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    accountLocks.lockIfNecessary(account.id());
     Instant startAt = body.start().truncatedTo(ChronoUnit.MICROS);
     var previous = plans.findByOwnerIdAndClientPlanId(account.id(), clientPlanId);
     if (previous.isPresent()) {
@@ -50,7 +47,7 @@ public class PlanService {
     if (!isSchedulable(body, clock.instant())) {
       throw new BusinessException(ErrorCode.VALIDATION_ERROR);
     }
-    List<UUID> wordIds = words.findByOwnerId(account.id()).stream().map(WordEntity::getId).toList();
+    List<UUID> wordIds = words.findIdsByOwnerId(account.id());
     if (wordIds.isEmpty()) {
       throw new BusinessException(ErrorCode.CONFLICT);
     }
