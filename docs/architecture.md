@@ -110,9 +110,13 @@ Storage is UTC. Daily quotas use `LocalDate.now(clock.withZone(userZone))`.
 
 ## Quota locking and reads
 
-Account write locking lives in `AccountLockRepository.lockIfNecessary`. Word creation locks the account row once inside `UsageService.chargeWordAddition`. Plan creation locks the same account row first for idempotency; reminder charging reuses that persistence-context lock and does not issue another write lock. Multi-day reminder charges lock the account once, then apply daily upserts in chronological order.
+Account write locking lives in `AccountLockRepository.lockIfPresent`. `AccountLockService` translates a missing account into `UNAUTHORIZED`. Word creation locks the account row once inside `UsageService.chargeWordAddition`. Plan creation locks the same account row first for idempotency; reminder charging reuses that persistence-context lock and does not issue another write lock. Multi-day reminder charges lock the account once, then apply daily upserts in chronological order.
 
-`UsageService` validates reminder charges before sorting, locking, or writing. Plan creation reads dictionary identifiers through `WordRepository.findIdsByOwnerId` and does not load `WordEntity` instances or meaning/synonym collections for scheduling.
+The only secondary words index is `idx_words_owner_updated ON words(owner_id, updated_at DESC)`. There is no standalone `words(owner_id)` index.
+
+`UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. Plan creation reads dictionary identifiers through `WordRepository.findIdsByOwnerId` and does not load `WordEntity` instances or meaning/synonym collections for scheduling.
+
+Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `@BatchSize(128)`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
 
 Native quota upserts still bypass Hibernate. `currentUsage()` reads counters through a constructor projection so a previously loaded `UsageDailyEntity` cannot return stale counts. `clearAutomatically` stays false, so unrelated managed entities remain managed.
 

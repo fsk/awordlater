@@ -107,6 +107,15 @@ class ArchitectureTest {
       classes().that().areAnnotatedWith(Mapper.class).should().beInterfaces();
 
   @ArchTest
+  static final ArchRule repositoriesDoNotDependOnBusinessExceptions =
+      noClasses()
+          .that()
+          .resideInAPackage("..repository..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..exception..");
+
+  @ArchTest
   static final ArchRule servicesDoNotDependOnPersistenceInfrastructure =
       noClasses()
           .that()

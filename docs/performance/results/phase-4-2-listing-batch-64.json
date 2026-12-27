@@ -1,0 +1,10 @@
+{
+  "batchSize" : "64",
+  "samples" : 5,
+  "p50Ms" : 1332.608792,
+  "minMs" : 1248.028375,
+  "maxMs" : 1547.455875,
+  "sqlStatements" : 3115,
+  "meaningQueries" : 1563,
+  "returnedWords" : 100000
+}

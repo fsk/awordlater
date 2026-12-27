@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,7 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import life.awordlater.account.repository.AccountLockRepository;
+import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.configuration.properties.UsageProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -44,7 +45,7 @@ class UsageServiceTest {
 
   @Mock UsageDailyRepository usage;
   @Mock UsageMapper usageMapper;
-  @Mock AccountLockRepository accountLocks;
+  @Mock AccountLockService accountLocks;
 
   private UsageService service;
   private AccountPrincipal freeUtc;
@@ -173,6 +174,25 @@ class UsageServiceTest {
   }
 
   @Test
+  void validatedChargesAreSnapshottedBeforeLocking() {
+    stubSuccessfulCharge();
+    Map<LocalDate, Integer> reminders = new HashMap<>();
+    LocalDate day = LocalDate.parse("2026-12-27");
+    reminders.put(day, 2);
+    doAnswer(
+            invocation -> {
+              reminders.put(day, 9);
+              return null;
+            })
+        .when(accountLocks)
+        .lockRequired(ACCOUNT_ID);
+
+    service.chargeReminders(freeUtc, reminders);
+
+    verify(usage).charge(eq(ACCOUNT_ID), eq(day), eq(0), eq(2), eq(false), eq(DAILY_LIMIT), any());
+  }
+
+  @Test
   void premiumAccountMayExceedFreeLimit() {
     AccountPrincipal premium = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), true);
     when(usage.charge(any(), any(), anyInt(), anyInt(), eq(true), eq(DAILY_LIMIT), any()))
@@ -181,7 +201,7 @@ class UsageServiceTest {
     service.chargeReminders(premium, Map.of(LocalDate.parse("2026-12-27"), 25));
 
     verify(usage).charge(any(), any(), eq(0), eq(25), eq(true), eq(DAILY_LIMIT), any());
-    verify(accountLocks).lockIfNecessary(ACCOUNT_ID);
+    verify(accountLocks).lockRequired(ACCOUNT_ID);
   }
 
   @Test
@@ -197,7 +217,7 @@ class UsageServiceTest {
     ArgumentCaptor<LocalDate> days = ArgumentCaptor.forClass(LocalDate.class);
     verify(usage, times(3))
         .charge(eq(ACCOUNT_ID), days.capture(), eq(0), anyInt(), eq(false), eq(DAILY_LIMIT), any());
-    verify(accountLocks, times(1)).lockIfNecessary(ACCOUNT_ID);
+    verify(accountLocks, times(1)).lockRequired(ACCOUNT_ID);
     assertThat(days.getAllValues())
         .containsExactly(
             LocalDate.parse("2026-12-27"),
@@ -307,6 +327,6 @@ class UsageServiceTest {
 
   private void verifyNoPersistence() {
     verify(usage, never()).charge(any(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), any());
-    verify(accountLocks, never()).lockIfNecessary(any());
+    verify(accountLocks, never()).lockRequired(any());
   }
 }

@@ -1,0 +1,367 @@
+{
+  "dataset" : "medium",
+  "wordCreate1" : {
+    "samples" : 4,
+    "p50Ms" : 3.035333,
+    "p95Ms" : 11.345666,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "wordCreateSame1" : {
+    "samples" : 4,
+    "p50Ms" : 2.206792,
+    "p95Ms" : 2.555209,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planCreate1" : {
+    "samples" : 4,
+    "p50Ms" : 3.846709,
+    "p95Ms" : 11.192083,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planCreateSame1" : {
+    "samples" : 4,
+    "p50Ms" : 3.6565,
+    "p95Ms" : 4.451958,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planReplay1" : {
+    "samples" : 4,
+    "p50Ms" : 2.747458,
+    "p95Ms" : 3.55225,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planReplaySame1" : {
+    "samples" : 4,
+    "p50Ms" : 2.528083,
+    "p95Ms" : 3.132166,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "usage1" : {
+    "samples" : 4,
+    "p50Ms" : 1.138875,
+    "p95Ms" : 1.578791,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "usageSame1" : {
+    "samples" : 4,
+    "p50Ms" : 0.740959,
+    "p95Ms" : 1.181958,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "mixed1" : {
+    "samples" : 4,
+    "p50Ms" : 2.13725,
+    "p95Ms" : 3.799417,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "mixedSame1" : {
+    "samples" : 4,
+    "p50Ms" : 3.661,
+    "p95Ms" : 3.797333,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "wordCreate5" : {
+    "samples" : 20,
+    "p50Ms" : 3.559166,
+    "p95Ms" : 6.060875,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "wordCreateSame5" : {
+    "samples" : 20,
+    "p50Ms" : 8.686042,
+    "p95Ms" : 9.925166,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planCreate5" : {
+    "samples" : 20,
+    "p50Ms" : 5.130208,
+    "p95Ms" : 6.388666,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planCreateSame5" : {
+    "samples" : 20,
+    "p50Ms" : 16.614667,
+    "p95Ms" : 22.432041,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planReplay5" : {
+    "samples" : 20,
+    "p50Ms" : 4.8385,
+    "p95Ms" : 6.66175,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planReplaySame5" : {
+    "samples" : 20,
+    "p50Ms" : 10.447334,
+    "p95Ms" : 12.906708,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "usage5" : {
+    "samples" : 20,
+    "p50Ms" : 1.502667,
+    "p95Ms" : 3.63275,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "usageSame5" : {
+    "samples" : 20,
+    "p50Ms" : 3.728917,
+    "p95Ms" : 5.761041,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "mixed5" : {
+    "samples" : 20,
+    "p50Ms" : 4.204375,
+    "p95Ms" : 6.696458,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "mixedSame5" : {
+    "samples" : 20,
+    "p50Ms" : 12.719542,
+    "p95Ms" : 18.037208,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "wordCreate10" : {
+    "samples" : 40,
+    "p50Ms" : 4.838625,
+    "p95Ms" : 7.91825,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "wordCreateSame10" : {
+    "samples" : 40,
+    "p50Ms" : 13.629125,
+    "p95Ms" : 16.043417,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planCreate10" : {
+    "samples" : 40,
+    "p50Ms" : 9.838958,
+    "p95Ms" : 13.455166,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planCreateSame10" : {
+    "samples" : 40,
+    "p50Ms" : 41.153042,
+    "p95Ms" : 80.380583,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planReplay10" : {
+    "samples" : 40,
+    "p50Ms" : 6.567542,
+    "p95Ms" : 8.244125,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planReplaySame10" : {
+    "samples" : 40,
+    "p50Ms" : 12.939375,
+    "p95Ms" : 13.429292,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "usage10" : {
+    "samples" : 40,
+    "p50Ms" : 2.481917,
+    "p95Ms" : 3.878667,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "usageSame10" : {
+    "samples" : 40,
+    "p50Ms" : 5.463833,
+    "p95Ms" : 6.135416,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "mixed10" : {
+    "samples" : 40,
+    "p50Ms" : 6.909125,
+    "p95Ms" : 22.848125,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "mixedSame10" : {
+    "samples" : 40,
+    "p50Ms" : 20.246875,
+    "p95Ms" : 25.251916,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "wordCreate20" : {
+    "samples" : 80,
+    "p50Ms" : 4.823125,
+    "p95Ms" : 27.267333,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "wordCreateSame20" : {
+    "samples" : 80,
+    "p50Ms" : 23.784916,
+    "p95Ms" : 25.693834,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planCreate20" : {
+    "samples" : 80,
+    "p50Ms" : 18.137709,
+    "p95Ms" : 239.330917,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planCreateSame20" : {
+    "samples" : 80,
+    "p50Ms" : 50.293542,
+    "p95Ms" : 57.639917,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "planReplay20" : {
+    "samples" : 80,
+    "p50Ms" : 5.526875,
+    "p95Ms" : 33.820958,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "planReplaySame20" : {
+    "samples" : 80,
+    "p50Ms" : 19.963292,
+    "p95Ms" : 33.762208,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "usage20" : {
+    "samples" : 80,
+    "p50Ms" : 2.117625,
+    "p95Ms" : 10.454166,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "usageSame20" : {
+    "samples" : 80,
+    "p50Ms" : 9.40825,
+    "p95Ms" : 10.052292,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "mixed20" : {
+    "samples" : 80,
+    "p50Ms" : 5.515208,
+    "p95Ms" : 29.296583,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : false
+  },
+  "mixedSame20" : {
+    "samples" : 80,
+    "p50Ms" : 33.036792,
+    "p95Ms" : 40.553041,
+    "p99Ms" : null,
+    "failures" : 0,
+    "quotaRejections" : 0,
+    "sameAccount" : true
+  },
+  "hikariActive" : 0,
+  "hikariIdle" : 10,
+  "hikariPending" : 0,
+  "hikariTotal" : 10
+}

@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import life.awordlater.account.repository.AccountLockRepository;
+import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.configuration.properties.UsageProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -27,7 +27,7 @@ public class UsageService {
 
   private final UsageDailyRepository usage;
   private final UsageMapper usageMapper;
-  private final AccountLockRepository accountLocks;
+  private final AccountLockService accountLocks;
   private final Clock clock;
   private final UsageProperties usageProperties;
 
@@ -43,7 +43,7 @@ public class UsageService {
   @Transactional
   public void chargeWordAddition(AccountPrincipal account) {
     validateCharge(account, WORD_ADDITION_CHARGE, 0);
-    accountLocks.lockIfNecessary(account.id());
+    accountLocks.lockRequired(account.id());
     applyCharge(account, currentUsageDate(account), WORD_ADDITION_CHARGE, 0);
   }
 
@@ -51,7 +51,7 @@ public class UsageService {
   public void chargeReminders(AccountPrincipal account, Map<LocalDate, Integer> remindersByDay) {
     List<Map.Entry<LocalDate, Integer>> charges = validatedReminderCharges(account, remindersByDay);
     charges.sort(Map.Entry.comparingByKey());
-    accountLocks.lockIfNecessary(account.id());
+    accountLocks.lockRequired(account.id());
     for (Map.Entry<LocalDate, Integer> entry : charges) {
       applyCharge(account, entry.getKey(), 0, entry.getValue());
     }
@@ -68,7 +68,7 @@ public class UsageService {
         throw new BusinessException(ErrorCode.VALIDATION_ERROR);
       }
       validateCharge(account, 0, entry.getValue());
-      charges.add(entry);
+      charges.add(Map.entry(entry.getKey(), entry.getValue()));
     }
     return charges;
   }

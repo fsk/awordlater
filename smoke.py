@@ -1,7 +1,8 @@
-import datetime as dt, json, uuid, urllib.request, urllib.error, concurrent.futures
+import datetime as dt, json, os, uuid, urllib.request, urllib.error, concurrent.futures
 client=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+BASE=os.environ.get('AWORDLATER_BASE_URL','http://127.0.0.1:8080').rstrip('/')
 def api(path,token='',body=None,method='POST',status=200):
-    req=urllib.request.Request('http://127.0.0.1:8080/v1/'+path,
+    req=urllib.request.Request(BASE+'/v1/'+path,
         None if body is None else json.dumps(body).encode(),
         {'Content-Type':'application/json','Authorization':'Bearer '+token},method=method)
     try: res=client.open(req,timeout=10)

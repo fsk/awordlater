@@ -44,6 +44,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 3 Daily usage quota consistency | COMPLETED | UsageService owns local dates and explicit charge APIs; PostgreSQL upsert enforces insert and update limits; word/plan writes share the quota transaction |
 | 3.1 Quota review fixes | COMPLETED | Account locking is once per business operation; concurrency assertions are exact; service-level rollback and persistence-context reads are covered |
 | 4.1 Repository and persistence review | COMPLETED | Word ID projection, account lock encapsulation, write/read lock classification, multi-day concurrency, rollback cause checks, and usage input validation |
+| 4.2 Performance measurement and review fixes | COMPLETED | Review findings B1–B5 resolved. Baseline and after measurements recorded under `docs/performance/`. Evidence-based changes: session join projection, `@BatchSize(128)`, JDBC batch size 50. No V10 index migration. |
 
 ## Phase 3.1 review findings
 
@@ -68,18 +69,38 @@ Independent follow-up after Phase 3.1 focused on repository queries, persistence
 6. Rollback tests assert PostgreSQL constraint `ck_word_meanings_not_blank` / SQLSTATE `23514` and the test-only plan insert trigger identifier `AWORDLATER_TEST_PLAN_INSERT`.
 7. `chargeReminders` rejects null maps, empty maps, null keys, null counts, zero counts, and negative counts before locking or quota writes.
 
+## Phase 4.2 performance and review fixes
+
+Independent follow-up after Phase 4.1 required review corrections, reproducible measurements, and only evidence-based optimizations.
+
+1. `UsageConcurrencyIT` now covers the case where the second calendar day is the one with insufficient quota. Twelve concurrent multi-day charges produce exactly one success and eleven `DAILY_LIMIT_EXCEEDED` rejections, with final counts DAY=1 and NEXT_DAY=10.
+2. `AccountLockRepository.lockIfPresent` reports whether the account exists. `AccountLockService` translates a missing account into `UNAUTHORIZED`. Repositories no longer depend on business exceptions.
+3. `AccountLockRepository` keeps the `contains()` guard around `getLockMode()`. `AccountLockLifecycleIT` records that `getReference()` does not issue a hidden account SELECT on this Hibernate provider.
+4. `UsageService.validatedReminderCharges()` copies immutable `Map.entry` snapshots before locking.
+5. Documentation now names the actual words index `idx_words_owner_updated ON words(owner_id, updated_at DESC)`.
+
+Measured production changes:
+
+- Session authentication uses one join projection.
+- Word collection `@BatchSize` is 128.
+- Hibernate JDBC batch size is 50 with ordered inserts and updates.
+
+Rejected candidates: new indexes, listing DTO projection, `ORDER BY RANDOM()` scheduling, and pool-size increases.
+
 ## Verification
 
 - `./mvnw clean verify` → BUILD SUCCESS
-- Surefire: 52 tests, Failsafe: 47 tests
+- Surefire: 54 tests, Failsafe: 58 tests
 - Checkstyle: 0
 - SpotBugs: 0
-- JaCoCo surefire line 302/330 (91.5%), branch 77/114 (67.5%)
-- JaCoCo integration line 205/330 (62.1%), branch 53/114 (46.5%)
+- JaCoCo surefire line 301/330 (91.2%), branch 78/116 (67.2%)
+- JaCoCo integration line 217/330 (65.8%), branch 55/116 (47.4%)
 - Account write-lock SQL: word creation 1, single-day plan 1, multi-day plan 1, plan replay 1
 - Account SELECT SQL: word creation 1, single-day plan 1, multi-day plan 1, plan replay 1
 - Account read-lock SQL: 0 for those operations
 - Word ID retrieval after projection: 1 scalar query, 0 `WordEntity` loads, 0 collection loads
-- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; 11/11 each run
+- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; 12/12 each run
+- `./mvnw -Pperformance verify` → BUILD SUCCESS, 4 performance tests
 - Flyway V1–V9 files were left unchanged
-- smoke.py not executed: localhost:8080 and :5432 already in use
+- smoke.py passed against an isolated application on port 18080 and disposable PostgreSQL on port 55432
+- localhost:8080 and :5432 were left running

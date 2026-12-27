@@ -5,6 +5,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,9 @@ import org.springframework.jdbc.datasource.DelegatingDataSource;
 public final class SqlStatementCapture extends DelegatingDataSource {
 
   private final List<String> statements = new ArrayList<>();
+  private int executions;
+  private int batchExecutions;
+  private int batchedStatements;
 
   public SqlStatementCapture(DataSource target) {
     super(target);
@@ -22,10 +26,25 @@ public final class SqlStatementCapture extends DelegatingDataSource {
 
   public synchronized void clear() {
     statements.clear();
+    executions = 0;
+    batchExecutions = 0;
+    batchedStatements = 0;
   }
 
   public synchronized List<String> statements() {
     return List.copyOf(statements);
+  }
+
+  public synchronized int executions() {
+    return executions;
+  }
+
+  public synchronized int batchExecutions() {
+    return batchExecutions;
+  }
+
+  public synchronized int batchedStatements() {
+    return batchedStatements;
   }
 
   public synchronized long accountSelectCount() {
@@ -66,6 +85,15 @@ public final class SqlStatementCapture extends DelegatingDataSource {
     if (sql != null && !sql.isBlank()) {
       statements.add(sql);
     }
+  }
+
+  private synchronized void recordExecution() {
+    executions++;
+  }
+
+  private synchronized void recordBatch(int size) {
+    batchExecutions++;
+    batchedStatements += size;
   }
 
   public static String normalize(String sql) {
@@ -114,7 +142,50 @@ public final class SqlStatementCapture extends DelegatingDataSource {
         record(sql);
       }
       try {
-        return method.invoke(target, args);
+        Object result = method.invoke(target, args);
+        if (result instanceof PreparedStatement preparedStatement) {
+          return wrapStatement(preparedStatement);
+        }
+        return result;
+      } catch (InvocationTargetException exception) {
+        throw exception.getCause();
+      }
+    }
+  }
+
+  private PreparedStatement wrapStatement(PreparedStatement statement) {
+    return (PreparedStatement)
+        Proxy.newProxyInstance(
+            PreparedStatement.class.getClassLoader(),
+            new Class<?>[] {PreparedStatement.class},
+            new StatementHandler(statement));
+  }
+
+  private final class StatementHandler implements InvocationHandler {
+
+    private final PreparedStatement target;
+    private int pendingBatch;
+
+    private StatementHandler(PreparedStatement target) {
+      this.target = target;
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+      String name = method.getName();
+      if ("addBatch".equals(name)) {
+        pendingBatch++;
+      }
+      try {
+        Object result = method.invoke(target, args);
+        if ("execute".equals(name) || "executeUpdate".equals(name) || "executeQuery".equals(name)) {
+          recordExecution();
+        }
+        if ("executeBatch".equals(name) || "executeLargeBatch".equals(name)) {
+          recordBatch(pendingBatch);
+          pendingBatch = 0;
+        }
+        return result;
       } catch (InvocationTargetException exception) {
         throw exception.getCause();
       }

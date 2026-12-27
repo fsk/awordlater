@@ -1,0 +1,18 @@
+{
+  "batchSize" : "128",
+  "samples" : 5,
+  "p50Ms" : 1381.687208,
+  "minMs" : 1294.688083,
+  "maxMs" : 1899.120833,
+  "sqlStatements" : 1559,
+  "meaningQueries" : 782,
+  "returnedWords" : 100000,
+  "projectionCandidate" : {
+    "samples" : 5,
+    "p50Ms" : 242.200959,
+    "minMs" : 209.138042,
+    "maxMs" : 267.354,
+    "returnedWords" : 100000,
+    "sqlStatements" : 3
+  }
+}

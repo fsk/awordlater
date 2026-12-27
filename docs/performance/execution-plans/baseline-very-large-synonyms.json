@@ -1,0 +1,61 @@
+{
+  "name": "synonyms",
+  "planningTimeMs": 0.015,
+  "executionTimeMs": 0.013,
+  "nodeType": "Index Scan",
+  "actualRows": 2.0,
+  "planRows": 2.0,
+  "sharedHitBlocks": 5,
+  "sharedReadBlocks": 0,
+  "rowsRemovedByFilter": 0,
+  "tempReadBlocks": 0,
+  "tempWrittenBlocks": 0,
+  "plan": [
+    {
+      "Plan": {
+        "Node Type": "Index Scan",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Scan Direction": "Forward",
+        "Index Name": "pk_word_synonyms",
+        "Relation Name": "word_synonyms",
+        "Alias": "word_synonyms",
+        "Startup Cost": 0.43,
+        "Total Cost": 11.9,
+        "Plan Rows": 2,
+        "Plan Width": 37,
+        "Actual Startup Time": 0.008,
+        "Actual Total Time": 0.01,
+        "Actual Rows": 2,
+        "Actual Loops": 1,
+        "Index Cond": "(word_id = '30000000-0000-4000-8000-0000000003e8'::uuid)",
+        "Rows Removed by Index Recheck": 0,
+        "Shared Hit Blocks": 5,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.015,
+      "Triggers": [],
+      "Execution Time": 0.013
+    }
+  ]
+}

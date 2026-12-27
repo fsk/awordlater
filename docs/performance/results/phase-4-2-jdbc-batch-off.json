@@ -1,0 +1,10 @@
+{
+  "batchSize" : "none",
+  "orderInserts" : "false",
+  "latencyMs" : 655.67825,
+  "events" : 1440,
+  "preparedStatements" : 1446,
+  "executions" : 1446,
+  "batchExecutions" : 0,
+  "batchedStatements" : 0
+}

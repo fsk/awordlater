@@ -303,6 +303,23 @@ class UsageConcurrencyIT {
     assertThat(outcome.unexpected()).isEmpty();
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(10);
     assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), NEXT_DAY)).isEqualTo(1);
+    assertThat(usageRowCount(account.id())).isEqualTo(2);
+  }
+
+  @Test
+  void rejectedMultiDayChargeRollsBackWhenTheSecondDayHasInsufficientQuota() throws Exception {
+    AccountPrincipal account = freeAccount();
+    QuotaFixtures.seedUsage(jdbc, account.id(), NEXT_DAY, 0, 9);
+
+    Outcome<Void> outcome = run(12, index -> () -> chargeBothDays(account, index, 1));
+
+    assertThat(outcome.successes()).isEqualTo(1);
+    assertThat(outcome.rejections(ErrorCode.DAILY_LIMIT_EXCEEDED)).isEqualTo(11);
+    assertThat(outcome.rejected()).isEqualTo(11);
+    assertThat(outcome.unexpected()).isEmpty();
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), DAY)).isEqualTo(1);
+    assertThat(QuotaFixtures.reminderCount(jdbc, account.id(), NEXT_DAY)).isEqualTo(10);
+    assertThat(usageRowCount(account.id())).isEqualTo(2);
   }
 
   private Void chargeBothDays(AccountPrincipal account, int index, int reminders) {
@@ -358,6 +375,13 @@ class UsageConcurrencyIT {
 
   private static WordRequest wordRequest(int index) {
     return new WordRequest("word-" + index, List.of("anlam"), null, null);
+  }
+
+  private int usageRowCount(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            "select count(*) from usage_daily where owner_id = ?", Integer.class, ownerId);
+    return count == null ? 0 : count;
   }
 
   private int wordCount(UUID ownerId) {

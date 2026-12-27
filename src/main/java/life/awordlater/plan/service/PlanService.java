@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-import life.awordlater.account.repository.AccountLockRepository;
+import life.awordlater.account.service.AccountLockService;
 import life.awordlater.plan.dto.request.PlanRequest;
 import life.awordlater.plan.dto.response.ReminderEventResponse;
 import life.awordlater.plan.entity.PlanEntity;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlanService {
 
-  private final AccountLockRepository accountLocks;
+  private final AccountLockService accountLocks;
   private final PlanRepository plans;
   private final WordRepository words;
   private final UsageService usage;
@@ -38,7 +38,7 @@ public class PlanService {
   @Transactional
   public List<ReminderEventResponse> createOrReplay(
       AccountPrincipal account, UUID clientPlanId, PlanRequest body) {
-    accountLocks.lockIfNecessary(account.id());
+    accountLocks.lockRequired(account.id());
     Instant startAt = body.start().truncatedTo(ChronoUnit.MICROS);
     var previous = plans.findByOwnerIdAndClientPlanId(account.id(), clientPlanId);
     if (previous.isPresent()) {
