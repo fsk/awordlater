@@ -28,24 +28,14 @@ public class WordService {
   private final Clock clock;
 
   public List<WordResponse> list(AccountPrincipal account) {
-    return words.findByOwnerIdOrderByUpdatedAtDesc(account.id()).stream()
-        .map(wordMapper::toResponse)
-        .toList();
+    return wordMapper.toResponses(words.findByOwnerIdOrderByUpdatedAtDesc(account.id()));
   }
 
   @Transactional
   public WordResponse add(AccountPrincipal account, WordRequest request) {
     usage.charge(account, LocalDate.now(clock.withZone(account.zone())), 1, 0);
-    WordEntity entity =
-        words.save(
-            WordEntity.builder()
-                .ownerId(account.id())
-                .word(request.word())
-                .language(request.language())
-                .meanings(request.meanings())
-                .synonyms(request.synonyms())
-                .build());
-    return wordMapper.toResponse(entity);
+    WordEntity entity = wordMapper.toEntity(request, account.id());
+    return wordMapper.toResponse(words.save(entity));
   }
 
   @Transactional

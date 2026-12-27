@@ -9,7 +9,8 @@ import java.util.UUID;
 import life.awordlater.account.dto.request.CredentialsRequest;
 import life.awordlater.account.dto.response.TokenResponse;
 import life.awordlater.account.entity.AccountEntity;
-import life.awordlater.account.entity.SessionEntity;
+import life.awordlater.account.mapper.AccountMapper;
+import life.awordlater.account.mapper.SessionMapper;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
@@ -32,6 +33,8 @@ public class AccountService {
   private final SessionRepository sessions;
   private final PasswordEncoder passwordEncoder;
   private final TokenService tokens;
+  private final AccountMapper accountMapper;
+  private final SessionMapper sessionMapper;
   private final Clock clock;
   private final SessionProperties sessionProperties;
   private final SecurityProperties securityProperties;
@@ -54,12 +57,11 @@ public class AccountService {
     try {
       AccountEntity account =
           accounts.saveAndFlush(
-              AccountEntity.builder()
-                  .email(input.normalizedEmail())
-                  .passwordHash(passwordEncoder.encode(input.password()))
-                  .timeZone(input.zone())
-                  .premium(false)
-                  .build());
+              accountMapper.toEntity(
+                  input.normalizedEmail(),
+                  passwordEncoder.encode(input.password()),
+                  input.zone(),
+                  false));
       return issueToken(account.getId());
     } catch (DataIntegrityViolationException exception) {
       throw new BusinessException(ErrorCode.CONFLICT, exception);
@@ -93,11 +95,8 @@ public class AccountService {
   private TokenResponse issueToken(UUID accountId) {
     String token = tokens.issue();
     sessions.save(
-        SessionEntity.builder()
-            .tokenDigest(tokens.digest(token))
-            .ownerId(accountId)
-            .expiresAt(clock.instant().plus(sessionProperties.ttl()))
-            .build());
+        sessionMapper.toEntity(
+            accountId, tokens.digest(token), clock.instant().plus(sessionProperties.ttl())));
     return new TokenResponse(token);
   }
 

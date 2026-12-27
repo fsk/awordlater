@@ -6,14 +6,14 @@ AWordLater is a single Spring Boot 3.5 / Java 21 API.
 
 ```
 life.awordlater
-├── account/{controller,service,repository,entity,dto}
+├── account/{controller,service,repository,entity,mapper,dto}
 ├── word/{controller,service,repository,entity,mapper,dto}
 ├── plan/{controller,service,repository,entity,mapper,dto}
-├── usage/{controller,service,repository,entity,dto}
+├── usage/{controller,service,repository,entity,mapper,dto}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
-Empty packages are omitted. Account mapping is trivial, so there is no account mapper.
+Empty packages are omitted. MapStruct mappers use `CentralMapperConfig`. Services keep validation, encoding, token handling, and transactions.
 
 ## Persistence
 
@@ -108,15 +108,30 @@ External JSON is unchanged:
 
 Storage is UTC. Daily quotas use `LocalDate.now(clock.withZone(userZone))`.
 
-## Flyway upgrade
+## Flyway
 
-1. Back up the database.
-2. Confirm the live schema matches the legacy Liquibase schema (`accounts.zone`, `words.content jsonb`, `plans.request/events jsonb`, `sessions.digest`).
-3. Deploy the new application. Flyway baselines a non-empty legacy database at version 1, then applies V2–V4.
-4. Fresh databases run V1–V4 from empty.
-5. If migration fails, restore the backup. Do not edit applied Flyway files.
+Flyway is the only schema manager. Hibernate uses `ddl-auto: validate`. Baseline-on-migrate is disabled.
 
-Legacy rows without creation timestamps receive the migration execution time, except:
+Fresh databases apply:
 
-- `words.created_at` / `updated_at` copy the previous `updated` value
-- `sessions.created_at` is reconstructed as `expires_at - 30 days`
+1. `V1__create_accounts.sql`
+2. `V2__create_sessions.sql`
+3. `V3__create_words.sql`
+4. `V4__create_word_meanings.sql`
+5. `V5__create_word_synonyms.sql`
+6. `V6__create_plans.sql`
+7. `V7__create_plan_events.sql`
+8. `V8__create_usage_daily.sql`
+9. `V9__create_indexes.sql`
+
+These files create the final relational schema directly. There is no JSONB, Liquibase, or legacy rename path.
+
+Do not edit applied Flyway files. Later schema changes go in new versioned migrations.
+
+### Local database reset
+
+Development databases that already applied the previous history (`V1__legacy_schema` through `V4__relational_finalize`) cannot continue with this history. Flyway checksums and version names will not match.
+
+Reset that local database explicitly, then start the application so Flyway can create the schema from empty. This repository does not drop databases or Docker volumes automatically.
+
+For the Compose development database, stop the stack, remove only the local Postgres volume created for this project, then start Compose again. Confirm the volume name with `docker compose config` before deleting it. Do not reuse a database that still contains `flyway_schema_history` rows for the old V1–V4 scripts.

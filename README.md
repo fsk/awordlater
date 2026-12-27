@@ -7,7 +7,11 @@ test -f .env || echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up --build
 ```
 
+Boş bir veritabanında Flyway `V1`–`V9` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular.
+
 Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. Test iki yeni hesap ve örnek kelimeler bırakır. Sadece test ortamında kullanın. Harici PostgreSQL ile çalışırken DB_URL, DB_USER ve DB_PASSWORD vererek `./mvnw spring-boot:run` kullanabilirsiniz. Otomatik doğrulama için `./mvnw clean verify` Testcontainers ile PostgreSQL 17 ayağa kaldırır. Ayrıntılar `docs/architecture.md` içindedir.
+
+Önceki Flyway geçmişini (`V1__legacy_schema` … `V4__relational_finalize`) uygulamış yerel geliştirme veritabanları bu yeni geçmişle devam edemez. Böyle bir veritabanını açıkça sıfırlayın; ardından uygulamayı boş şema üzerinde yeniden başlatın. Bu depo mevcut veritabanını veya Docker volume'unu kendiliğinden silmez.
 
 ## HTTP sözleşmesi
 

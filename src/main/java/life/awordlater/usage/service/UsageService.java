@@ -8,6 +8,7 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.dto.response.UsageCountsResponse;
 import life.awordlater.usage.dto.response.UsageResponse;
+import life.awordlater.usage.mapper.UsageMapper;
 import life.awordlater.usage.repository.UsageDailyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsageService {
 
   private final UsageDailyRepository usage;
+  private final UsageMapper usageMapper;
   private final Clock clock;
   private final UsageProperties usageProperties;
 
@@ -27,9 +29,9 @@ public class UsageService {
     UsageCountsResponse used =
         usage
             .findByOwnerIdAndUsageDate(account.id(), day)
-            .map(row -> new UsageCountsResponse(row.getAdditionCount(), row.getReminderCount()))
+            .map(usageMapper::toCounts)
             .orElseGet(() -> new UsageCountsResponse(0, 0));
-    return new UsageResponse(account.premium(), day, account.zone().getId(), used);
+    return usageMapper.toResponse(account.premium(), day, account.zone().getId(), used);
   }
 
   @Transactional

@@ -5,11 +5,19 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Entity;
+import jakarta.persistence.MappedSuperclass;
+import life.awordlater.shared.mapper.CentralMapperConfig;
+import org.mapstruct.Mapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,13 +43,35 @@ class ArchitectureTest {
           .resideInAnyPackage("..controller..", "..service..");
 
   @ArchTest
-  static final ArchRule mappersDoNotDependOnRepositoriesOrServices =
+  static final ArchRule entitiesDoNotDependOnDtos =
+      noClasses()
+          .that()
+          .areAnnotatedWith(Entity.class)
+          .or()
+          .areAnnotatedWith(MappedSuperclass.class)
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..dto..");
+
+  @ArchTest
+  static final ArchRule mappersDoNotDependOnRepositoriesServicesOrControllers =
       noClasses()
           .that()
           .resideInAPackage("..mapper..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..repository..", "..service..");
+          .resideInAnyPackage("..repository..", "..service..", "..controller..");
+
+  @ArchTest
+  static final ArchRule mapperInterfacesUseCentralConfiguration =
+      classes().that().areAnnotatedWith(Mapper.class).should(useCentralMapperConfiguration());
+
+  @ArchTest
+  static final ArchRule entityPublicSettersAreForbidden =
+      classes()
+          .that()
+          .resideInAnyPackage("..entity..", "..persistence..")
+          .should(notDeclarePublicSetters());
 
   @ArchTest
   static final ArchRule fieldInjectionIsForbidden =
@@ -71,4 +101,40 @@ class ArchitectureTest {
               "life.awordlater.word..",
               "life.awordlater.plan..",
               "life.awordlater.usage..");
+
+  @ArchTest
+  static final ArchRule productionMappersAreInterfaces =
+      classes().that().areAnnotatedWith(Mapper.class).should().beInterfaces();
+
+  private static ArchCondition<JavaClass> useCentralMapperConfiguration() {
+    return new ArchCondition<>("use CentralMapperConfig") {
+      @Override
+      public void check(JavaClass mapper, ConditionEvents events) {
+        Mapper annotation = mapper.getAnnotationOfType(Mapper.class);
+        boolean matches = CentralMapperConfig.class.equals(annotation.config());
+        events.add(
+            new SimpleConditionEvent(
+                mapper,
+                matches,
+                mapper.getName() + " must declare @Mapper(config = CentralMapperConfig.class)"));
+      }
+    };
+  }
+
+  private static ArchCondition<JavaClass> notDeclarePublicSetters() {
+    return new ArchCondition<>("not declare public setters") {
+      @Override
+      public void check(JavaClass entity, ConditionEvents events) {
+        entity.getMethods().stream()
+            .filter(method -> method.getModifiers().contains(JavaModifier.PUBLIC))
+            .filter(method -> method.getName().matches("set[A-Z].*"))
+            .forEach(
+                method ->
+                    events.add(
+                        SimpleConditionEvent.violated(
+                            entity,
+                            entity.getName() + " declares public setter " + method.getName())));
+      }
+    };
+  }
 }

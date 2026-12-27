@@ -8,7 +8,7 @@ Baseline (Phase 0): `mvn -B test` → 5 tests, 0 failures. Git repository yok. D
 | 1 Fundamental principles | COMPLETED | |
 | 2 Feature packages | COMPLETED | Empty packages omitted |
 | 3 Database redesign | COMPLETED | JSONB removed; synonyms_specified preserves null vs [] |
-| 4 Flyway migrations | COMPLETED | V1–V4; baseline-on-migrate for verified legacy schema |
+| 4 Flyway migrations | COMPLETED | Replaced later by the clean V1–V9 greenfield history |
 | 5 Base entity hierarchy | COMPLETED | |
 | 6 Entity design and Lombok | COMPLETED | |
 | 7 Entity relationships | COMPLETED | No FK from plan_events.word_id to words.id |
@@ -33,11 +33,22 @@ Baseline (Phase 0): `mvn -B test` → 5 tests, 0 failures. Git repository yok. D
 - Phase 12 structured `ErrorResponse` bodies would change the current empty error-body contract. HTTP status codes stay; error bodies remain empty. `traceId` is returned as `X-Trace-Id`.
 - PUT `/v1/plans/{id}` returns a JSON array of events, not a `PlanResponse` object. Array shape is preserved.
 
+## Backend improvement plan
+
+The project has never been deployed. Development continues on a clean schema.
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1 Flyway greenfield schema | COMPLETED | V1–V9 create the final relational schema; baseline-on-migrate is false; Liquibase remains absent |
+| 2 MapStruct and Lombok mapping | COMPLETED | Services no longer build entities or assemble usage responses by hand |
+
 ## Verification
 
-- `./mvnw -B clean verify` → BUILD SUCCESS
-- Surefire: 16 tests, Failsafe: 5 tests
+- `./mvnw clean verify` → BUILD SUCCESS
+- Surefire: 33 tests, Failsafe: 9 tests
 - Checkstyle: 0
 - SpotBugs: 0
-- JaCoCo surefire line 289/317 (91.2%), branch 49/84 (58.3%)
+- JaCoCo surefire line 268/296 (90.5%), branch 49/84 (58.3%)
+- Improvement plan Phase 2: MapStruct mappers cover word, account, session, plan, and usage transformations
+- Flyway V1–V9 files were left unchanged
 - smoke.py not executed: localhost:8080 and :5432 already in use
