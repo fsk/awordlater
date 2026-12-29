@@ -1,0 +1,142 @@
+# Requirement traceability
+
+Single source of requirement IDs. Domain documents own the full rule text.
+
+Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
+
+| ID | Description | Approval | Implementation | Phase | Existing reference | Verification |
+|---|---|---|---|---|---|---|
+| MEM-001 | FREE and PREMIUM tiers | APPROVED | PARTIAL | 8 | `accounts.premium` | Entitlement ITs |
+| MEM-002 | Monthly, Yearly, Lifetime share Premium features | APPROVED | NOT_IMPLEMENTED | 8 | none | Feature matrix tests |
+| MEM-003 | Feature matrix in feature-matrix.md | APPROVED | PARTIAL | 8–16 | quotas 10/10 | Matrix review |
+| MEM-004 | No advertisements | APPROVED | IMPLEMENTED | current | absence of ads | Product review |
+| MEM-005 | Unlimited usage still allows abuse protection | APPROVED | NOT_IMPLEMENTED | 8+ | none | Policy review; limits OPEN |
+| MEM-006 | Replace `accounts.premium` via safe migration | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
+| MEM-007 | Preserve public `premium` field where required | APPROVED | IMPLEMENTED | 8 | `GET /v1/me` | API contract tests |
+| MEM-008 | Preserve existing Premium accounts in transition | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
+| SUB-001 | MockPaymentProvider only in permitted local/test | APPROVED | NOT_IMPLEMENTED | 8 | none | Environment tests |
+| SUB-002 | Production never grants Premium via mock | APPROVED | NOT_IMPLEMENTED | 8 | none | Security tests |
+| SUB-003 | Free to Monthly/Yearly/Lifetime activates immediately | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-004 | Monthly↔Yearly activates at period end | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-005 | Monthly/Yearly to Lifetime activates immediately | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-006 | Lifetime cannot buy another subscription while valid | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-007 | Cancel auto-renew keeps access until period end | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-008 | Cancellation reversal where supported | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-009 | 72-hour grace for failed recurring renewal | APPROVED | NOT_IMPLEMENTED | 8 | none | Clock-based tests |
+| SUB-010 | Repeated failures do not extend original grace | APPROVED | NOT_IMPLEMENTED | 8 | none | Clock-based tests |
+| SUB-011 | Voluntary non-renewal does not start grace | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-012 | Lifetime does not use grace | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-013 | Support legally required and provider-approved refunds | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund tests; legal review |
+| SUB-014 | Preserve vocabulary and history on refund | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund ITs |
+| SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | NOT_IMPLEMENTED | 8 | none | Entitlement tests |
+| SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Architecture review |
+| SUB-017 | Append-only subscription transactions | APPROVED | NOT_IMPLEMENTED | 8 | none | Persistence ITs |
+| SUB-018 | No `subscription_plan_features` table | APPROVED | NOT_IMPLEMENTED | 8 | none | Schema review |
+| SUB-019 | Do not finalize unapproved prices | APPROVED | NOT_IMPLEMENTED | 8 | none | Review |
+| DEV-001 | Free 1 device, Premium 3 devices | APPROVED | NOT_IMPLEMENTED | 9 | unlimited sessions | Device ITs |
+| DEV-002 | Same registered device login does not consume extra slot | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
+| DEV-003 | Do not auto-remove devices at the limit | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
+| DEV-004 | User chooses a device to remove, then register new | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
+| DEV-005 | My Devices capabilities | APPROVED | NOT_IMPLEMENTED | 9 | none | API/UI tests |
+| DEV-006 | Separate device identity from credentials | APPROVED | NOT_IMPLEMENTED | 9 | sessions | Security review |
+| DEV-007 | Same logical question to notification-enabled devices | APPROVED | NOT_IMPLEMENTED | 14 | none | Delivery tests |
+| DEV-008 | One quota charge per logical question | APPROVED | NOT_IMPLEMENTED | 14 | plan reminder charge | Quota ITs |
+| DEV-009 | Premium expiry: user retains one device | APPROVED | NOT_IMPLEMENTED | 9 | none | Downgrade ITs |
+| DEV-010 | Offline device cannot immediately receive revocation | APPROVED | NOT_IMPLEMENTED | 9/15 | none | Documented limitation |
+| VOC-001 | Single personal vocabulary | APPROVED | IMPLEMENTED | current | `words.owner_id` | Word ITs |
+| VOC-002 | No decks, folders, categories, or packages | APPROVED | IMPLEMENTED | current | schema | Architecture review |
+| VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | NOT_IMPLEMENTED | 10 | optional `language` | Vocabulary ITs |
+| VOC-004 | Free: one fixed language pair | APPROVED | NOT_IMPLEMENTED | 10 | none | Membership ITs |
+| VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | NOT_IMPLEMENTED | 10/12 | none | Study ITs |
+| VOC-006 | Downgrade locks other pairs and preserves data | APPROVED | NOT_IMPLEMENTED | 10 | none | Downgrade ITs |
+| VOC-007 | Required word, source, target, one meaning | APPROVED | PARTIAL | 10 | word + meanings | Validation tests |
+| VOC-008 | Optional synonyms, antonyms, examples | APPROVED | PARTIAL | 10 | word-level synonyms | Mapping tests |
+| VOC-009 | No notes, images, or audio uploads | APPROVED | IMPLEMENTED | current | schema | Architecture review |
+| VOC-010 | Native TTS pronunciation for both tiers | APPROVED | NOT_IMPLEMENTED | 12 | none | Mobile tests |
+| VOC-011 | Unique owner + normalized word + language pair | APPROVED | NOT_IMPLEMENTED | 10 | none | Constraint ITs |
+| VOC-012 | Duplicate returns existing entry, no quota | APPROVED | NOT_IMPLEMENTED | 10 | none | Duplicate ITs |
+| VOC-013 | Language-aware normalization | APPROVED | NOT_IMPLEMENTED | 10 | none | Normalization tests |
+| VOC-014 | Database constraint is final duplicate protection | APPROVED | NOT_IMPLEMENTED | 10 | none | Concurrency ITs |
+| VOC-015 | 30-day recycle bin for both tiers | APPROVED | NOT_IMPLEMENTED | 10 | hard delete | Recycle ITs |
+| VOC-016 | Restore does not consume addition quota | APPROVED | NOT_IMPLEMENTED | 10 | none | Recycle ITs |
+| VOC-017 | Recycled duplicate offers restore | APPROVED | NOT_IMPLEMENTED | 10 | none | Recycle ITs |
+| VOC-018 | Permanent delete after 30 days or explicit action | APPROVED | NOT_IMPLEMENTED | 10 | none | Scheduler ITs |
+| AI-001 | AI only for vocabulary completion | APPROVED | NOT_IMPLEMENTED | 11 | none | Architecture review |
+| AI-002 | AI completion is Premium-only | APPROVED | NOT_IMPLEMENTED | 11 | none | Entitlement tests |
+| AI-003 | User reviews generated content before save | APPROVED | NOT_IMPLEMENTED | 11 | none | API tests |
+| AI-004 | 50 successful new AI generations per local day | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
+| AI-005 | Cache and shared dictionary hits skip AI quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
+| AI-006 | Failed AI requests skip AI quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Failure tests |
+| AI-007 | AI quota independent of word-addition quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
+| AI-008 | Shared dictionary reuse across users | APPROVED | NOT_IMPLEMENTED | 11 | none | Dictionary ITs |
+| AI-009 | Shared dictionary excludes personal data | APPROVED | NOT_IMPLEMENTED | 11 | none | Privacy review |
+| AI-010 | Mock AI provider initially | APPROVED | NOT_IMPLEMENTED | 11 | none | Test profile |
+| AI-011 | Do not integrate a paid AI provider in Phase 7.1/11 start | APPROVED | NOT_IMPLEMENTED | 11 | none | Review |
+| LRN-001 | Unlimited flashcard practice both tiers | APPROVED | PARTIAL | 12 | native samples | Practice tests |
+| LRN-002 | Remembered / Did not remember only | APPROVED | NOT_IMPLEMENTED | 12 | none | API/UI tests |
+| LRN-003 | Self-assessment to history, not challenge counter | APPROVED | NOT_IMPLEMENTED | 12/13 | none | Scoring tests |
+| LRN-004 | Free non-repeating random until pool exhausted | APPROVED | PARTIAL | 12 | `ReminderPlanner` | Selection tests |
+| LRN-005 | Premium spaced repetition | APPROVED | NOT_IMPLEMENTED | 12 | none | Algorithm tests |
+| LRN-006 | Backend owns learning algorithm | APPROVED | NOT_IMPLEMENTED | 12 | none | Architecture review |
+| LRN-007 | Manual learned mark | APPROVED | NOT_IMPLEMENTED | 12 | none | Learning ITs |
+| LRN-008 | Suggest learned after 5 distinct local correct days | APPROVED | NOT_IMPLEMENTED | 12 | none | Suggestion tests |
+| LRN-009 | Suggestion does not auto-change learned state | APPROVED | NOT_IMPLEMENTED | 12 | none | Suggestion tests |
+| LRN-010 | Learned words excluded from active study | APPROVED | NOT_IMPLEMENTED | 12 | none | Selection tests |
+| LRN-011 | MCQ: 1 correct + 3 same-pair distractors, no AI | APPROVED | NOT_IMPLEMENTED | 13/14 | none | Question tests |
+| LRN-012 | Backend evaluates answers | APPROVED | NOT_IMPLEMENTED | 13 | none | Answer ITs |
+| LRN-013 | Do not expose correct answer before online submit | APPROVED | NOT_IMPLEMENTED | 13 | none | API contract tests |
+| CHL-001 | Challenge available at 20 eligible entries | APPROVED | NOT_IMPLEMENTED | 13 | none | Eligibility tests |
+| CHL-002 | Free challenge target 10 | APPROVED | NOT_IMPLEMENTED | 13 | none | Challenge tests |
+| CHL-003 | Premium targets 5/10/15/20/30, default 10 | APPROVED | NOT_IMPLEMENTED | 13 | none | Challenge tests |
+| CHL-004 | Challenge resets on local calendar day | APPROVED | NOT_IMPLEMENTED | 13 | usage dates | Clock tests |
+| CHL-005 | Incorrect answers do not reduce progress | APPROVED | NOT_IMPLEMENTED | 13 | none | Scoring tests |
+| CHL-006 | Flashcard self-assessment does not contribute | APPROVED | NOT_IMPLEMENTED | 13 | none | Scoring tests |
+| CHL-007 | Correct notification and challenge answers contribute | APPROVED | NOT_IMPLEMENTED | 13/14 | none | Scoring tests |
+| CHL-008 | Logical question contributes at most once | APPROVED | NOT_IMPLEMENTED | 13 | none | Idempotency tests |
+| CHL-009 | Completion unlocks restricted apps for the local day | APPROVED | NOT_IMPLEMENTED | 13/16 | none | Integration tests |
+| CHL-010 | Notification quota separate from challenge | APPROVED | NOT_IMPLEMENTED | 13/14 | reminder quota | Quota tests |
+| CHL-011 | Do not permanently block apps if questions cannot be generated | APPROVED | NOT_IMPLEMENTED | 13/16 | none | Eligibility tests |
+| NTF-001 | Recurring daily study settings | APPROVED | NOT_IMPLEMENTED | 14 | client plans | Settings ITs |
+| NTF-002 | No weekly/holiday/bootcamp/weekend modes | APPROVED | NOT_IMPLEMENTED | 14 | none | Scope review |
+| NTF-003 | Backend owns schedule, selection, usage, evaluation | APPROVED | PARTIAL | 14 | `PlanService` | Architecture tests |
+| NTF-004 | Free: 10 new scheduled questions per local day | APPROVED | PARTIAL | 14 | reminder quota 10 | Quota ITs |
+| NTF-005 | Premium: no commercial daily question quota | APPROVED | PARTIAL | 14 | premium bypass | Quota ITs |
+| NTF-006 | Spring Scheduler + PostgreSQL SKIP LOCKED | APPROVED | NOT_IMPLEMENTED | 14 | none | Scheduler ITs |
+| NTF-007 | MockNotificationProvider initially | APPROVED | NOT_IMPLEMENTED | 14 | none | Test profile |
+| NTF-008 | FCM in a future integration | APPROVED | NOT_IMPLEMENTED | later | none | Provider tests |
+| NTF-009 | No RabbitMQ, Kafka, or Quartz initially | APPROVED | IMPLEMENTED | current | pom.xml | Dependency review |
+| NTF-010 | NORMAL and PERSISTENT modes | APPROVED | NOT_IMPLEMENTED | 14 | none | Settings tests |
+| NTF-011 | Persistent mode Premium-only | APPROVED | NOT_IMPLEMENTED | 14 | none | Entitlement tests |
+| NTF-012 | LIGHT/NORMAL/INTENSIVE reminder presets | APPROVED | NOT_IMPLEMENTED | 14 | none | Reminder tests |
+| NTF-013 | Reminders do not consume extra daily quota | APPROVED | NOT_IMPLEMENTED | 14 | none | Quota ITs |
+| NTF-014 | No reminders outside working hours | APPROVED | NOT_IMPLEMENTED | 14 | none | Scheduler tests |
+| NTF-015 | No exactly-once push delivery promise | APPROVED | NOT_IMPLEMENTED | 14 | none | Design review |
+| OFF-001 | Offline learning Premium-only | APPROVED | NOT_IMPLEMENTED | 15 | none | Entitlement tests |
+| OFF-002 | Offline auth 7/30/90 days by product | APPROVED | NOT_IMPLEMENTED | 15 | none | Authorization tests |
+| OFF-003 | Offline auth cannot exceed entitlement validity | APPROVED | NOT_IMPLEMENTED | 15 | none | Authorization tests |
+| OFF-004 | Backend remains online source of truth | APPROVED | NOT_IMPLEMENTED | 15 | none | Sync tests |
+| OFF-005 | Do not silently discard offline answers on expiry | APPROVED | NOT_IMPLEMENTED | 15 | none | Sync tests |
+| RST-001 | Optional user-authorized restriction | APPROVED | NOT_IMPLEMENTED | 16 | none | Consent tests |
+| RST-002 | Free 1 app, Premium 3 apps | APPROVED | NOT_IMPLEMENTED | 16 | none | Entitlement tests |
+| RST-003 | Explicit user authorization | APPROVED | NOT_IMPLEMENTED | 16 | none | Consent tests |
+| RST-004 | Disable path and emergency access | APPROVED | NOT_IMPLEMENTED | 16 | none | Safety review |
+| RST-005 | Tied to Daily Challenge eligibility | APPROVED | NOT_IMPLEMENTED | 16 | none | Integration tests |
+| RST-006 | Never restrict emergency or critical functions | APPROVED | NOT_IMPLEMENTED | 16 | none | Safety review |
+| RST-007 | Backend cannot directly block mobile apps | APPROVED | NOT_IMPLEMENTED | 16 | none | Architecture review |
+| RST-008 | Native prototype required | APPROVED | NOT_IMPLEMENTED | 16 | none | Feasibility report |
+
+## Counts
+
+| Prefix | Count |
+|---|---:|
+| MEM | 8 |
+| SUB | 19 |
+| DEV | 10 |
+| VOC | 18 |
+| AI | 11 |
+| LRN | 13 |
+| CHL | 11 |
+| NTF | 15 |
+| OFF | 5 |
+| RST | 8 |
+| Total | 118 |

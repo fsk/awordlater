@@ -1,0 +1,19 @@
+# Architecture decision records
+
+No ADR convention existed before Phase 7.1. New records use this format:
+
+- Identifier: `ADR-NNN`
+- Status: APPROVED, PROPOSED, or SUPERSEDED
+- Context, decision, consequences
+
+ADRs record approved architectural decisions. They do not convert OPEN implementation choices into accepted ones.
+
+| ADR | Title | Status |
+|---|---|---|
+| [ADR-001](ADR-001-backend-owned-business-rules.md) | Backend-owned business rules | APPROVED |
+| [ADR-002](ADR-002-centralized-entitlement-resolution.md) | Centralized entitlement resolution | APPROVED |
+| [ADR-003](ADR-003-subscription-lifecycle-and-history.md) | Subscription lifecycle and transaction history | APPROVED |
+| [ADR-004](ADR-004-multilingual-vocabulary-modeling.md) | Multilingual vocabulary modeling | APPROVED |
+| [ADR-005](ADR-005-shared-ai-dictionary-and-caching.md) | Shared AI dictionary and caching | APPROVED with PROPOSED cache |
+| [ADR-006](ADR-006-postgresql-notification-scheduling.md) | PostgreSQL-backed notification scheduling | APPROVED |
+| [ADR-007](ADR-007-offline-entitlement-architecture.md) | Offline entitlement architecture | APPROVED |

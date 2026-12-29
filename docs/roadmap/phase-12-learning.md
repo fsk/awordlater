@@ -1,0 +1,59 @@
+# Phase 12 — Flashcards and learning
+
+## Objective
+
+Make flashcard practice a backend-supported learning loop with history, selection, and learned-word management.
+
+## Scope
+
+- Flashcard practice
+- Learning history
+- Non-repeating random selection
+- Spaced repetition
+- Learned word management
+
+## Out of scope
+
+Daily Challenge scoring, push delivery, offline packages. Pronunciation remains native TTS.
+
+## Dependencies
+
+Phase 10 vocabulary, recycle, learned exclusions, language-pair locks.
+
+## Expected database impact
+
+Learning history and progress structures. Learned flag on vocabulary. New Flyway files.
+
+## Expected API impact
+
+Practice, answer/self-assessment, learned mark, learned filter. Current `GET /v1/words` remains until clients migrate.
+
+## Business invariants
+
+LRN-001–LRN-010. Self-assessment writes history and does not increment challenge counters. Suggestion after five distinct local correct days does not auto-mark learned. Backend owns the algorithm.
+
+## Unit tests
+
+Cycle exhaustion, learned exclusion, suggestion trigger, Free versus Premium selection mode.
+
+## Integration tests
+
+Practice session, history persistence, restore learned word to pool.
+
+## Concurrency tests
+
+Concurrent self-assessments on the same word; selection versus delete.
+
+## Security considerations
+
+History is owner-scoped. Do not expose other users' learning data.
+
+## Acceptance criteria
+
+- Free and Premium can practice without a daily flashcard cap.
+- Free selection does not repeat until the eligible pool is exhausted.
+- Learned words leave active study and can return.
+
+## Outstanding decisions
+
+OD-002 algorithm. OD-003 whether flashcard Remembered counts toward the five-day suggestion. Addition insertion into an active cycle.

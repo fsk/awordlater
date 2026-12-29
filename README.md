@@ -40,4 +40,20 @@ native/ios/StudyView.swift ve native/android/StudyScreen.kt bağımsız ekran bi
 ## Yayın öncesi
 
 Yerel API'yi doğrudan internete açmayın. TLS, giriş denemesi sınırları, e-posta doğrulama, şifre yenileme, sosyal giriş, mağaza ve reklam doğrulaması, zamanlanmış plan yönetimi, eski plan ve oturum temizliği henüz eklenmedi. Premium varsayılan olarak kapalı. Üretim veritabanında ayrı kısıtlı yetkili kullanıcı kullanın.
-# awordlater
+
+## Documentation
+
+Product specifications and the implementation roadmap are written in English.
+
+| Area | Location |
+|---|---|
+| Product index | [docs/product/README.md](docs/product/README.md) |
+| Current architecture | [docs/architecture.md](docs/architecture.md) |
+| Current API contract | [docs/api-contract.md](docs/api-contract.md) |
+| Target design | [docs/design/target-architecture.md](docs/design/target-architecture.md) |
+| Gap analysis | [docs/design/current-state-gap-analysis.md](docs/design/current-state-gap-analysis.md) |
+| Roadmap | [docs/roadmap/README.md](docs/roadmap/README.md) |
+| ADRs | [docs/adr/README.md](docs/adr/README.md) |
+| Quality gates | [docs/quality/quality-gates.md](docs/quality/quality-gates.md) |
+
+Approved future behavior is not implemented until the corresponding roadmap phase lands. Historical refactoring and review records remain under `docs/`.
