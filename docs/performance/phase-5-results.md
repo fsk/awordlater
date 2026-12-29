@@ -111,3 +111,7 @@ Unexpected failures: 0. Timeouts: 0.
 | Mixed | 20.28 ms | 32.20 ms | 63.17 ms | 946 |
 
 Final counts after each mutating workload reflected only that workload. The next scenario restored the initial fixture counts before timing.
+
+## Phase 6 timeout semantics
+
+Phase 6 records submission, worker start, worker completion, and collection timestamps. A task that finishes after `min(start + taskTimeout, workloadDeadline)` is reported as a timeout even if collection happens later. A task that finished within its deadline stays successful when collected later. Cancellation does not claim to reverse an already committed business operation. The expensive Phase 5 benchmark suite was not rerun. Timeout correctness is covered by `ConcurrentWorkloadRunnerTest`.

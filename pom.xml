@@ -20,6 +20,9 @@
         <checkstyle.version>3.6.0</checkstyle.version>
         <spotbugs.version>4.9.3.2</spotbugs.version>
         <jacoco.version>0.8.13</jacoco.version>
+        <pitest.version>1.19.1</pitest.version>
+        <pitest-junit5.version>1.2.2</pitest-junit5.version>
+        <skipITs>false</skipITs>
     </properties>
     <dependencies>
         <dependency>
@@ -141,19 +144,29 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <destFile>${project.build.directory}/jacoco-unit.exec</destFile>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>prepare-agent-integration</id>
                         <goals>
                             <goal>prepare-agent-integration</goal>
                         </goals>
+                        <configuration>
+                            <destFile>${project.build.directory}/jacoco-integration.exec</destFile>
+                        </configuration>
                     </execution>
                     <execution>
-                        <id>report</id>
+                        <id>report-unit</id>
                         <phase>verify</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <outputDirectory>${project.reporting.outputDirectory}/jacoco-unit</outputDirectory>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>report-integration</id>
@@ -161,6 +174,71 @@
                         <goals>
                             <goal>report-integration</goal>
                         </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <dataFile>${project.build.directory}/jacoco-integration.exec</dataFile>
+                            <outputDirectory>${project.reporting.outputDirectory}/jacoco-integration</outputDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>merge</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>merge</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <fileSets>
+                                <fileSet>
+                                    <directory>${project.build.directory}</directory>
+                                    <includes>
+                                        <include>jacoco-unit.exec</include>
+                                        <include>jacoco-integration.exec</include>
+                                    </includes>
+                                </fileSet>
+                            </fileSets>
+                            <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>report-merged</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+                            <outputDirectory>${project.reporting.outputDirectory}/jacoco-merged</outputDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-merged</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.90</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.75</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
                     </execution>
                 </executions>
                 <configuration>
@@ -226,6 +304,28 @@
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>require-jacoco-execution-data</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <target>
+                                <available file="${project.build.directory}/jacoco-unit.exec" property="jacoco.unit.present"/>
+                                <available file="${project.build.directory}/jacoco-integration.exec" property="jacoco.it.present"/>
+                                <fail unless="jacoco.unit.present" message="Missing JaCoCo unit execution data: target/jacoco-unit.exec"/>
+                                <fail unless="jacoco.it.present" message="Missing JaCoCo integration execution data: target/jacoco-integration.exec"/>
+                            </target>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -307,6 +407,75 @@
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <configuration>
                             <skipITs>true</skipITs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <configuration>
+                            <skip>true</skip>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <argLine>-Dpitest=true</argLine>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest-junit5.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>life.awordlater.plan.service.ReminderPlanner</param>
+                                <param>life.awordlater.plan.service.PlanService</param>
+                                <param>life.awordlater.plan.entity.PlanEntity</param>
+                                <param>life.awordlater.usage.service.UsageService</param>
+                                <param>life.awordlater.account.service.AccountService</param>
+                                <param>life.awordlater.account.dto.request.CredentialsRequest</param>
+                                <param>life.awordlater.word.entity.WordEntity</param>
+                                <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
+                                <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>
+                                <param>life.awordlater.shared.exception.SafeDiagnostics</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>life.awordlater.plan.service.*</param>
+                                <param>life.awordlater.plan.entity.*</param>
+                                <param>life.awordlater.usage.service.*</param>
+                                <param>life.awordlater.account.service.AccountServiceTest</param>
+                                <param>life.awordlater.account.dto.request.*</param>
+                                <param>life.awordlater.word.entity.*</param>
+                                <param>life.awordlater.shared.exception.*</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>**.*IT</param>
+                                <param>**.*Perf</param>
+                            </excludedTestClasses>
+                            <threads>2</threads>
+                            <timeoutConstant>8000</timeoutConstant>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                            <timestampedReports>false</timestampedReports>
+                            <mutationEngine>gregor</mutationEngine>
+                            <argLine>-Dpitest=true</argLine>
                         </configuration>
                     </plugin>
                 </plugins>

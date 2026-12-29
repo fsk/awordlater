@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -27,8 +28,12 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -233,6 +238,47 @@ class ApiErrorContractIT {
         .doesNotContain("probe-secret")
         .doesNotContain("password");
 
+    assertEmpty(
+        mvc.perform(
+                get("/v1/words")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .accept(MediaType.APPLICATION_XML))
+            .andReturn(),
+        406);
+    assertEmpty(
+        mvc.perform(get("/internal").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        403);
+    assertEmpty(
+        mvc.perform(get("/v1/missing-route").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        404);
+    assertEmpty(
+        mvc.perform(
+                get("/v1/probe/json")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .accept(MediaType.APPLICATION_XML))
+            .andReturn(),
+        406);
+    assertEmpty(
+        mvc.perform(get("/v1/probe/header").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        400);
+    assertEmpty(
+        mvc.perform(get("/v1/probe/param").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        400);
+    assertEmpty(
+        mvc.perform(get("/v1/probe/upload").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        413);
+    assertEmpty(
+        mvc.perform(
+                get("/v1/probe/return-invalid")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andReturn(),
+        500);
+
     jdbc.update("update sessions set expires_at = now() - interval '1 minute'");
     assertEmpty(
         mvc.perform(get("/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn(),
@@ -290,11 +336,34 @@ class ApiErrorContractIT {
     }
   }
 
+  @Validated
   @RestController
   static class ProbeController {
     @GetMapping("/v1/probe/unexpected")
     void unexpected() {
       throw new IllegalStateException("probe-secret");
+    }
+
+    @GetMapping("/v1/probe/header")
+    void missingHeader(@RequestHeader("X-Required-Probe") String header) {}
+
+    @GetMapping("/v1/probe/param")
+    void missingParam(@RequestParam("required") String required) {}
+
+    @GetMapping("/v1/probe/upload")
+    void upload() {
+      throw new MaxUploadSizeExceededException(1);
+    }
+
+    @GetMapping(value = "/v1/probe/json", produces = MediaType.APPLICATION_JSON_VALUE)
+    Map<String, String> json() {
+      return Map.of("ok", "true");
+    }
+
+    @GetMapping("/v1/probe/return-invalid")
+    @NotBlank
+    String invalidReturn() {
+      return "";
     }
   }
 }

@@ -28,6 +28,11 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+logging:
+  level:
+    org.hibernate.SQL: warn
+    org.hibernate.orm.jdbc.bind: warn
+    org.hibernate.orm.jdbc.extract: warn
 server:
   error:
     include-message: never

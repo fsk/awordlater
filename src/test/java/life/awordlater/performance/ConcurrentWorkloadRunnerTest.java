@@ -117,6 +117,88 @@ class ConcurrentWorkloadRunnerTest {
   }
 
   @Test
+  void completedOverdueTaskIsNotCountedAsSuccessWhenCollectedLate() throws Exception {
+    ConcurrentWorkloadRunner runner = new ConcurrentWorkloadRunner(80L, 5_000L);
+    CountDownLatch firstStarted = new CountDownLatch(1);
+    ConcurrentWorkloadRunner.WorkloadRun run =
+        runner.run(
+            2,
+            List.of(
+                () -> {
+                  firstStarted.countDown();
+                  Thread.sleep(250);
+                  return null;
+                },
+                () -> {
+                  assertThat(firstStarted.await(1, TimeUnit.SECONDS)).isTrue();
+                  Thread.sleep(200);
+                  return null;
+                }));
+
+    assertThat(run.stats().successful()).isZero();
+    assertThat(run.stats().timeouts()).isEqualTo(2);
+  }
+
+  @Test
+  void delayedCollectionKeepsOnTimeSuccess() throws Exception {
+    ConcurrentWorkloadRunner runner = new ConcurrentWorkloadRunner(1_000L, 5_000L);
+    ConcurrentWorkloadRunner.WorkloadRun run =
+        runner.run(
+            1,
+            List.of(
+                () -> {
+                  Thread.sleep(50);
+                  return null;
+                },
+                success()));
+
+    assertThat(run.stats().successful()).isEqualTo(2);
+    assertThat(run.stats().timeouts()).isZero();
+  }
+
+  @Test
+  void queueWaitingIsBoundedByWorkloadTimeout() throws Exception {
+    ConcurrentWorkloadRunner runner = new ConcurrentWorkloadRunner(5_000L, 150L);
+    ConcurrentWorkloadRunner.WorkloadRun run =
+        runner.run(
+            1,
+            List.of(
+                () -> {
+                  Thread.sleep(400);
+                  return null;
+                },
+                success()));
+
+    assertThat(run.stats().timeouts()).isGreaterThanOrEqualTo(1);
+    assertThat(workerThreads()).isZero();
+  }
+
+  @Test
+  void completionBoundaryUsesRecordedMonotonicTimestamps() {
+    long started = 1_000_000L;
+    long taskTimeoutMs = 100L;
+    long taskTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(taskTimeoutMs);
+    long workloadDeadline = started + TimeUnit.MILLISECONDS.toNanos(1_000L);
+
+    assertThat(
+            ConcurrentWorkloadRunner.completedOnTime(
+                started, started + taskTimeoutNanos - 1, taskTimeoutMs, workloadDeadline))
+        .isTrue();
+    assertThat(
+            ConcurrentWorkloadRunner.completedOnTime(
+                started, started + taskTimeoutNanos, taskTimeoutMs, workloadDeadline))
+        .isTrue();
+    assertThat(
+            ConcurrentWorkloadRunner.completedOnTime(
+                started, started + taskTimeoutNanos + 1, taskTimeoutMs, workloadDeadline))
+        .isFalse();
+    assertThat(
+            ConcurrentWorkloadRunner.completedOnTime(
+                started, workloadDeadline + 1, 5_000L, workloadDeadline))
+        .isFalse();
+  }
+
+  @Test
   void interruptedCallerRestoresInterruptFlag() {
     ConcurrentWorkloadRunner runner = new ConcurrentWorkloadRunner(5_000L, 5_000L);
     Thread.currentThread().interrupt();

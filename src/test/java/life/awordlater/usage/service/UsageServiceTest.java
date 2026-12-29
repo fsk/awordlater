@@ -107,6 +107,31 @@ class UsageServiceTest {
             eq(false),
             eq(DAILY_LIMIT),
             eq(Instant.parse("2026-12-27T12:00:00Z")));
+    verify(accountLocks).lockRequired(ACCOUNT_ID);
+  }
+
+  @Test
+  void wordAdditionAtDailyLimitBoundaryIsAccepted() {
+    service =
+        new UsageService(
+            usage,
+            usageMapper,
+            accountLocks,
+            Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneId.of("UTC")),
+            new UsageProperties(1));
+    stubSuccessfulCharge();
+
+    service.chargeWordAddition(freeUtc);
+
+    verify(usage)
+        .charge(
+            eq(ACCOUNT_ID),
+            eq(LocalDate.parse("2026-12-27")),
+            eq(1),
+            eq(0),
+            eq(false),
+            eq(1),
+            any());
   }
 
   @Test

@@ -8,13 +8,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
@@ -22,9 +26,13 @@ import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,6 +47,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
+@Import(OptimisticLockingIT.WordLoadBarrierConfiguration.class)
 class OptimisticLockingIT {
 
   @Container @ServiceConnection
@@ -50,6 +59,7 @@ class OptimisticLockingIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;
+  @Autowired WordLoadBarrier wordLoadBarrier;
 
   @Test
   void independentTransactionsKeepTheWinnerAndRollBackTheStaleUpdate() throws Exception {
@@ -184,34 +194,36 @@ class OptimisticLockingIT {
                 .getContentAsString());
     UUID wordId = UUID.fromString(created.get("id").asText());
     var pool = Executors.newFixedThreadPool(2);
-    boolean sawConflict = false;
+    wordLoadBarrier.arm();
+    MvcResult left;
+    MvcResult right;
     try {
-      for (int attempt = 0; attempt < 20 && !sawConflict; attempt++) {
-        Future<MvcResult> first = pool.submit(() -> updateWord(token, wordId, "Winner", "Kazanan"));
-        Future<MvcResult> second =
-            pool.submit(() -> updateWord(token, wordId, "Loser", "Kaybeden"));
-        MvcResult left = first.get(10, TimeUnit.SECONDS);
-        MvcResult right = second.get(10, TimeUnit.SECONDS);
-        assertThat(List.of(left.getResponse().getStatus(), right.getResponse().getStatus()))
-            .contains(200);
-        assertThat(List.of(left.getResponse().getStatus(), right.getResponse().getStatus()))
-            .allMatch(status -> status == 200 || status == 409);
-        for (MvcResult result : List.of(left, right)) {
-          if (result.getResponse().getStatus() == 409) {
-            sawConflict = true;
-            assertThat(result.getResponse().getContentAsString()).isNullOrEmpty();
-            assertThat(result.getResponse().getHeader("X-Trace-Id")).isNotBlank();
-          }
-        }
-      }
+      Future<MvcResult> first = pool.submit(() -> updateWord(token, wordId, "Winner", "Kazanan"));
+      Future<MvcResult> second = pool.submit(() -> updateWord(token, wordId, "Loser", "Kaybeden"));
+      left = first.get(10, TimeUnit.SECONDS);
+      right = second.get(10, TimeUnit.SECONDS);
     } finally {
+      wordLoadBarrier.disarm();
       pool.shutdownNow();
     }
-    assertThat(sawConflict).isTrue();
+    List<Integer> statuses =
+        List.of(left.getResponse().getStatus(), right.getResponse().getStatus());
+    assertThat(statuses.stream().filter(status -> status == 200).count()).isEqualTo(1);
+    assertThat(statuses.stream().filter(status -> status == 409).count()).isEqualTo(1);
+    MvcResult conflict = left.getResponse().getStatus() == 409 ? left : right;
+    MvcResult success = left.getResponse().getStatus() == 200 ? left : right;
+    assertThat(conflict.getResponse().getContentAsString()).isNullOrEmpty();
+    assertThat(conflict.getResponse().getHeader("X-Trace-Id")).isNotBlank();
+    assertThat(success.getResponse().getHeader("X-Trace-Id")).isNotBlank();
 
     String persisted =
         jdbc.queryForObject("select word from words where id = ?", String.class, wordId);
-    assertThat(persisted).isIn("Winner", "Loser");
+    String winner = left.getResponse().getStatus() == 200 ? "Winner" : "Loser";
+    assertThat(persisted).isEqualTo(winner);
+    Integer meanings =
+        jdbc.queryForObject(
+            "select count(*) from word_meanings where word_id = ?", Integer.class, wordId);
+    assertThat(meanings).isEqualTo(1);
   }
 
   private MvcResult updateWord(String token, UUID wordId, String word, String meaning)
@@ -252,6 +264,49 @@ class OptimisticLockingIT {
       current = current.getCause();
     }
     return false;
+  }
+
+  @TestConfiguration
+  static class WordLoadBarrierConfiguration {
+    @Bean
+    WordLoadBarrier wordLoadBarrier() {
+      return new WordLoadBarrier();
+    }
+  }
+
+  static final class WordLoadBarrier implements BeanPostProcessor {
+    private final AtomicReference<CyclicBarrier> barrier = new AtomicReference<>();
+
+    void arm() {
+      barrier.set(new CyclicBarrier(2));
+    }
+
+    void disarm() {
+      barrier.set(null);
+    }
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName) {
+      if (!(bean instanceof WordRepository repository)) {
+        return bean;
+      }
+      return Proxy.newProxyInstance(
+          WordRepository.class.getClassLoader(),
+          new Class<?>[] {WordRepository.class},
+          (proxy, method, args) -> {
+            try {
+              Object result = method.invoke(repository, args);
+              CyclicBarrier current = barrier.get();
+              if (current != null && "findByIdAndOwnerId".equals(method.getName())) {
+                current.await(10, TimeUnit.SECONDS);
+              }
+              return result;
+            } catch (InvocationTargetException exception) {
+              Throwable cause = exception.getCause();
+              throw cause == null ? exception : cause;
+            }
+          });
+    }
   }
 
   private static void await(CountDownLatch latch) {

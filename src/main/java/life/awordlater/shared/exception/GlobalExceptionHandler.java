@@ -1,7 +1,10 @@
 package life.awordlater.shared.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ElementKind;
+import jakarta.validation.Path;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -10,26 +13,23 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionSystemException;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
 @RestControllerAdvice
 @RequiredArgsConstructor
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private final PersistenceExceptionClassifier classifier;
+  private final PersistenceErrorTranslator translator;
 
   @ExceptionHandler(ApplicationException.class)
   ResponseEntity<Void> handleApplication(
@@ -41,35 +41,15 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(status).build();
   }
 
-  @ExceptionHandler({
-    MethodArgumentNotValidException.class,
-    HandlerMethodValidationException.class,
-    ConstraintViolationException.class,
-    HttpMessageNotReadableException.class,
-    MethodArgumentTypeMismatchException.class,
-    MissingServletRequestParameterException.class
-  })
-  ResponseEntity<Void> handleValidation(Exception exception) {
-    return ResponseEntity.status(ErrorCode.VALIDATION_ERROR.status()).build();
-  }
-
-  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-  ResponseEntity<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException exception) {
-    HttpHeaders headers = new HttpHeaders();
-    if (exception.getSupportedHttpMethods() != null) {
-      headers.setAllow(exception.getSupportedHttpMethods());
+  @ExceptionHandler(ConstraintViolationException.class)
+  ResponseEntity<Void> handleConstraintViolation(
+      ConstraintViolationException exception, HttpServletRequest request) {
+    if (returnValueValidationFailure(exception)) {
+      logUnexpected(
+          ErrorCode.INTERNAL_SERVER_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, exception, request);
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
-    return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(headers).build();
-  }
-
-  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-  ResponseEntity<Void> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException exception) {
-    return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
-  }
-
-  @ExceptionHandler(NoResourceFoundException.class)
-  ResponseEntity<Void> handleMissingResource(NoResourceFoundException exception) {
-    return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    return ResponseEntity.status(ErrorCode.VALIDATION_ERROR.status()).build();
   }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -80,7 +60,7 @@ public class GlobalExceptionHandler {
         ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
         ErrorCode.OPTIMISTIC_LOCK_CONFLICT.status().value(),
         request.getMethod(),
-        SafeDiagnostics.sanitizePath(request.getRequestURI()),
+        SafeDiagnostics.diagnosticPath(request),
         MDC.get("traceId"));
     return ResponseEntity.status(ErrorCode.OPTIMISTIC_LOCK_CONFLICT.status()).build();
   }
@@ -88,59 +68,18 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<Void> handleIntegrity(
       DataIntegrityViolationException exception, HttpServletRequest request) {
-    PersistenceFailure failure = classifier.classify(exception);
-    if (failure.kind() == PersistenceFailure.Kind.DUPLICATE_EMAIL) {
-      return ResponseEntity.status(ErrorCode.EMAIL_ALREADY_EXISTS.status()).build();
-    }
-    if (failure.kind() == PersistenceFailure.Kind.PLAN_IDEMPOTENCY) {
-      return ResponseEntity.status(ErrorCode.PLAN_IDEMPOTENCY_CONFLICT.status()).build();
-    }
-    log.error(
-        "event=data_integrity_failure errorCode={} httpStatus={} diagnostics={} method={} path={} traceId={}",
-        ErrorCode.DATA_INTEGRITY_ERROR,
-        HttpStatus.INTERNAL_SERVER_ERROR.value(),
-        SafeDiagnostics.persistenceSummary(failure),
-        request.getMethod(),
-        SafeDiagnostics.sanitizePath(request.getRequestURI()),
-        MDC.get("traceId"));
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    return translatePersistence(exception, request, true);
   }
 
   @ExceptionHandler(TransactionSystemException.class)
   ResponseEntity<Void> handleTransaction(
       TransactionSystemException exception, HttpServletRequest request) {
-    Throwable cause = exception.getMostSpecificCause();
-    PersistenceFailure failure = classifier.classify(cause == null ? exception : cause);
-    if (failure.kind() == PersistenceFailure.Kind.DUPLICATE_EMAIL) {
-      return ResponseEntity.status(ErrorCode.EMAIL_ALREADY_EXISTS.status()).build();
-    }
-    if (failure.kind() == PersistenceFailure.Kind.PLAN_IDEMPOTENCY) {
-      return ResponseEntity.status(ErrorCode.PLAN_IDEMPOTENCY_CONFLICT.status()).build();
-    }
-    return handleDataAccessFailure(exception, failure, request);
+    return translatePersistence(exception, request, false);
   }
 
   @ExceptionHandler(DataAccessException.class)
   ResponseEntity<Void> handleDataAccess(DataAccessException exception, HttpServletRequest request) {
-    return handleDataAccessFailure(exception, classifier.classify(exception), request);
-  }
-
-  private ResponseEntity<Void> handleDataAccessFailure(
-      Exception exception, PersistenceFailure failure, HttpServletRequest request) {
-    ErrorCode errorCode =
-        failure.kind() == PersistenceFailure.Kind.CONNECTION
-            ? ErrorCode.DATABASE_UNAVAILABLE
-            : ErrorCode.INTERNAL_SERVER_ERROR;
-    log.error(
-        "event=persistence_failure errorCode={} httpStatus={} exceptionType={} diagnostics={} method={} path={} traceId={}",
-        errorCode,
-        errorCode.status().value(),
-        SafeDiagnostics.exceptionType(exception),
-        SafeDiagnostics.persistenceSummary(failure),
-        request.getMethod(),
-        SafeDiagnostics.sanitizePath(request.getRequestURI()),
-        MDC.get("traceId"));
-    return ResponseEntity.status(errorCode.status()).build();
+    return translatePersistence(exception, request, false);
   }
 
   @ExceptionHandler(ResponseStatusException.class)
@@ -155,6 +94,58 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
   }
 
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      Exception exception,
+      Object body,
+      HttpHeaders headers,
+      HttpStatusCode statusCode,
+      WebRequest request) {
+    if (statusCode.is5xxServerError()) {
+      HttpServletRequest servletRequest =
+          request instanceof ServletWebRequest servlet ? servlet.getRequest() : null;
+      logUnexpected(
+          ErrorCode.INTERNAL_SERVER_ERROR,
+          HttpStatus.valueOf(statusCode.value()),
+          exception,
+          servletRequest);
+    }
+    return new ResponseEntity<>(headers, statusCode);
+  }
+
+  private ResponseEntity<Void> translatePersistence(
+      Exception exception, HttpServletRequest request, boolean integrity) {
+    PersistenceFailure failure = classifier.classify(exception);
+    var conflict = translator.businessConflict(failure);
+    if (conflict.isPresent()) {
+      return ResponseEntity.status(conflict.get().status()).build();
+    }
+    ErrorCode errorCode =
+        integrity ? ErrorCode.DATA_INTEGRITY_ERROR : translator.infrastructure(failure);
+    log.error(
+        "event={} errorCode={} httpStatus={} exceptionType={} diagnostics={} method={} path={} traceId={}",
+        integrity ? "data_integrity_failure" : "persistence_failure",
+        errorCode,
+        errorCode.status().value(),
+        SafeDiagnostics.exceptionType(exception),
+        SafeDiagnostics.persistenceSummary(failure),
+        request.getMethod(),
+        SafeDiagnostics.diagnosticPath(request),
+        MDC.get("traceId"));
+    return ResponseEntity.status(errorCode.status()).build();
+  }
+
+  private static boolean returnValueValidationFailure(ConstraintViolationException exception) {
+    for (ConstraintViolation<?> violation : exception.getConstraintViolations()) {
+      for (Path.Node node : violation.getPropertyPath()) {
+        if (node.getKind() == ElementKind.RETURN_VALUE) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   private void logUnexpected(
       ErrorCode errorCode, HttpStatus status, Exception exception, HttpServletRequest request) {
     log.error(
@@ -162,8 +153,8 @@ public class GlobalExceptionHandler {
         errorCode,
         status.value(),
         SafeDiagnostics.exceptionType(exception),
-        request.getMethod(),
-        SafeDiagnostics.sanitizePath(request.getRequestURI()),
+        request == null ? "unknown" : request.getMethod(),
+        request == null ? "/" : SafeDiagnostics.diagnosticPath(request),
         MDC.get("traceId"));
   }
 }

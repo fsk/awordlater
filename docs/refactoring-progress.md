@@ -47,6 +47,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 4.2 Performance measurement and review fixes | COMPLETED | Review findings B1–B5 resolved. Baseline and after measurements recorded under `docs/performance/`. Evidence-based changes: session join projection, collection batch size 128, JDBC batch size 50. No V10 index migration. Phase 4.3 later marked those benchmark numbers SUPERSEDED. |
 | 4.3 Benchmark correctness and methodology | COMPLETED | Seven review findings resolved. Corrected harness remeasured datasets, session projection, verified batch sizes 16/32/64/128, JDBC batch 0/25/50/100, and concurrent workloads. Production defaults kept: join projection, batch fetch 128, JDBC batch 50. Historical Phase 4.2 numbers are SUPERSEDED. |
 | 5 Benchmark corrections and exception handling | COMPLETED | Session lookups share transactional proxies. Warm-up has one owner. Concurrent fixtures are restored per workload. HEAVY replay uses the 100,000-word premium account. Task timeouts use monotonic deadlines. Exception handling is centralized; public HTTP contracts stay unchanged. |
+| 6 Quality, coverage, mutation testing, and CI | COMPLETED | Seven review findings resolved. Merged JaCoCo, focused PIT profile, API isolation tests, and GitHub Actions workflows added. Public HTTP contracts stay unchanged. |
 
 ## Phase 3.1 review findings
 

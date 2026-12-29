@@ -10,7 +10,7 @@ RuntimeException
     └── BusinessException         expected business rejection
 ```
 
-`GlobalExceptionHandler` (`@RestControllerAdvice`) translates exceptions to empty responses. `PersistenceExceptionClassifier` reads SQLSTATE and PostgreSQL constraint names. `SafeDiagnostics` builds log fields without raw database messages.
+`GlobalExceptionHandler` (`@RestControllerAdvice`) extends Spring MVC `ResponseEntityExceptionHandler` and translates exceptions to empty responses. Framework client errors keep their status codes and headers. `PersistenceExceptionClassifier` reads SQLSTATE and PostgreSQL constraint names from the same `SQLException`. `PersistenceErrorTranslator` maps known persistence classifications to application error codes. `SafeDiagnostics` builds log fields without raw database messages.
 
 Services throw `BusinessException` for known business cases. They do not throw raw `RuntimeException` for those cases. Persistence failures that are not known business conflicts stay `ApplicationException` or reach the handler as data-access exceptions.
 
@@ -42,22 +42,24 @@ Authentication failures stay `UNAUTHORIZED`. The API does not distinguish unknow
 | Authenticated denial of a non-`/v1` path | 403 | empty |
 | Missing owned word | 404 | empty |
 | Unsupported method | 405 | empty, `Allow` preserved |
+| Not acceptable media type | 406 | empty |
 | Duplicate email, empty dictionary, plan replay mismatch, optimistic lock | 409 | empty |
+| Payload too large | 413 | empty |
 | Unsupported media type | 415 | empty |
 | Daily limit | 429 | empty |
 | Unexpected persistence or application failure | 500 | empty |
 
 ## Validation
 
-Jakarta validation failures, `HandlerMethodValidationException`, unreadable bodies, missing bodies, invalid UUIDs, and invalid collection elements return 400. Rejected values are not written to logs or responses. `IllegalArgumentException` and `NullPointerException` are not treated as validation errors.
+Jakarta validation failures, unreadable bodies, missing bodies, missing headers or parameters, invalid UUIDs, and invalid collection elements return 400. Rejected values are not written to logs or responses. `IllegalArgumentException` and `NullPointerException` are not treated as validation errors.
 
-Hibernate/Jakarta `ConstraintViolationException` from bean validation is 400. Database check constraints are persistence failures, not request-validation failures.
+`HandlerMethodValidationException` and `ConstraintViolationException` return 400 for invalid client input. Controller return-value validation failures return 500. Database check constraints are persistence failures, not request-validation failures.
 
 ## Authentication
 
 `BearerTokenFilter` authenticates a well-formed `Bearer` token. Missing header, malformed header, unknown token, expired session, and deleted account leave the request unauthenticated. `EmptyAuthenticationEntryPoint` returns 401 with an empty body. `EmptyAccessDeniedHandler` returns 403 with an empty body.
 
-A database failure during session lookup is not mapped to 401. The filter returns 500 and logs `authentication_persistence_failure` without the token or digest.
+A database failure during session lookup is not mapped to 401. The filter returns 500 and logs `authentication_persistence_failure` without the token or digest. Connection and transaction-creation failures use `DATABASE_UNAVAILABLE`. Other persistence failures use `INTERNAL_SERVER_ERROR`.
 
 Ownership mismatches for words remain 404.
 
@@ -107,7 +109,9 @@ Unexpected integrity, persistence, authentication-store, and application failure
 - sanitized `path`
 - `traceId`
 
-Logs never include passwords, password hashes, tokens, session digests, authorization headers, raw bodies, word contents, meanings, synonyms, SQL bind values, or raw PostgreSQL messages.
+Logs never include passwords, password hashes, tokens, session digests, authorization headers, raw bodies, word contents, meanings, synonyms, SQL bind values, or raw PostgreSQL messages. Diagnostic paths prefer the Spring route template, redact UUID segments, drop query strings, and replace CR/LF or other control characters.
+
+Hibernate `SqlExceptionHelper` can still write SQLSTATE, constraint names, and rejected column values to the Hibernate logger. Application loggers under `life.awordlater` do not copy those messages. SQL and bind logging stay at WARN.
 
 ## Trace identifiers
 

@@ -2,10 +2,16 @@ package life.awordlater.shared.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.BatchUpdateException;
 import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 
 class PersistenceExceptionClassifierTest {
 
@@ -45,6 +51,42 @@ class PersistenceExceptionClassifierTest {
         .isEqualTo(PersistenceFailure.Kind.CONNECTION);
     assertThat(classifier.classify(new CannotGetJdbcConnectionException("down")).kind())
         .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+    assertThat(classifier.classify(new CannotCreateTransactionException("tx")).kind())
+        .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+    assertThat(classifier.classify(new DataAccessResourceFailureException("down")).kind())
+        .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+  }
+
+  @Test
+  void nullThrowableStaysUnknown() {
+    PersistenceFailure failure = classifier.classify(null);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNKNOWN);
+    assertThat(failure.sqlState()).isNull();
+  }
+
+  @Test
+  void prefersLaterPostgresConstraintOverEarlierGenericSqlState() {
+    SQLException generic = new SQLException("fk", "23503");
+    generic.setNextException(postgres("23505", "uq_accounts_email"));
+
+    PersistenceFailure failure = classifier.classify(generic);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+    assertThat(failure.sqlState()).isEqualTo("23505");
+    assertThat(failure.constraintName()).isEqualTo("uq_accounts_email");
+  }
+
+  @Test
+  void prefersLaterPostgresSqlStateOverEarlierGenericSqlState() {
+    SQLException generic = new SQLException("fk", "23503");
+    generic.setNextException(postgres("23505", null));
+
+    PersistenceFailure failure = classifier.classify(generic);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNIQUE_VIOLATION);
+    assertThat(failure.sqlState()).isEqualTo("23505");
+    assertThat(failure.constraintName()).isNull();
   }
 
   @Test
@@ -67,5 +109,109 @@ class PersistenceExceptionClassifierTest {
 
     assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNIQUE_VIOLATION);
     assertThat(classifier.duplicateEmail(nested)).isFalse();
+  }
+
+  @Test
+  void keepsSqlStateAndConstraintOnTheSamePostgresException() {
+    SQLException first = new SQLException("generic unique", "23505");
+    PSQLException postgres = postgres("23505", "uq_accounts_email");
+    first.setNextException(postgres);
+    DataIntegrityViolationException wrapper =
+        new DataIntegrityViolationException("write failed", first);
+
+    PersistenceFailure failure = classifier.classify(wrapper);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+    assertThat(failure.sqlState()).isEqualTo("23505");
+    assertThat(failure.constraintName()).isEqualTo("uq_accounts_email");
+  }
+
+  @Test
+  void doesNotBorrowConstraintFromUnrelatedSqlException() {
+    SQLException uniqueWithoutConstraint = new SQLException("unique", "23505");
+    SQLException foreignKey = postgres("23503", "fk_words_owner");
+    uniqueWithoutConstraint.setNextException(foreignKey);
+
+    PersistenceFailure failure = classifier.classify(uniqueWithoutConstraint);
+
+    assertThat(failure.sqlState()).isEqualTo("23503");
+    assertThat(failure.constraintName()).isEqualTo("fk_words_owner");
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.FOREIGN_KEY);
+  }
+
+  @Test
+  void classifiesKnownPlanAndSessionConstraints() {
+    assertThat(classifier.classify(postgres("23505", "uq_plans_owner_client_plan")).kind())
+        .isEqualTo(PersistenceFailure.Kind.PLAN_IDEMPOTENCY);
+    PersistenceFailure session = classifier.classify(postgres("23505", "uq_sessions_token_digest"));
+    assertThat(session.kind()).isEqualTo(PersistenceFailure.Kind.UNIQUE_VIOLATION);
+    assertThat(session.expectedBusinessConflict()).isFalse();
+  }
+
+  @Test
+  void walksBatchUpdateAndTransactionWrappers() {
+    PSQLException postgres = postgres("23505", "uq_accounts_email");
+    BatchUpdateException batch = new BatchUpdateException("batch", "23505", new int[] {1});
+    batch.setNextException(postgres);
+    TransactionSystemException transaction = new TransactionSystemException("commit failed");
+    transaction.initCause(batch);
+
+    PersistenceFailure failure = classifier.classify(transaction);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+    assertThat(failure.constraintName()).isEqualTo("uq_accounts_email");
+  }
+
+  @Test
+  void postgresWithoutConstraintKeepsSqlState() {
+    PersistenceFailure failure = classifier.classify(postgres("23505", null));
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNIQUE_VIOLATION);
+    assertThat(failure.constraintName()).isNull();
+  }
+
+  @Test
+  void cyclicCauseAndNextExceptionChainsTerminate() {
+    SQLException first = new SQLException("first", "23505");
+    SQLException second = new SQLException("second", "23503");
+    first.initCause(second);
+    second.initCause(first);
+    first.setNextException(second);
+    second.setNextException(first);
+
+    PersistenceFailure failure = classifier.classify(first);
+
+    assertThat(failure.sqlState()).isIn("23505", "23503");
+    assertThat(failure.kind())
+        .isIn(PersistenceFailure.Kind.UNIQUE_VIOLATION, PersistenceFailure.Kind.FOREIGN_KEY);
+  }
+
+  @Test
+  void sqlExceptionWithoutSqlStateStaysUnknown() {
+    PersistenceFailure failure = classifier.classify(new SQLException("no state"));
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNKNOWN);
+    assertThat(failure.sqlState()).isNull();
+  }
+
+  @Test
+  void laterSqlStateIsUsedWhenTheFirstSqlExceptionHasNone() {
+    SQLException first = new SQLException("no state");
+    first.setNextException(new SQLException("unique", "23505"));
+
+    PersistenceFailure failure = classifier.classify(first);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNIQUE_VIOLATION);
+    assertThat(failure.sqlState()).isEqualTo("23505");
+  }
+
+  private static PSQLException postgres(String sqlState, String constraint) {
+    StringBuilder payload = new StringBuilder();
+    payload.append("SERROR\0C").append(sqlState).append("\0Mfailure\0");
+    if (constraint != null) {
+      payload.append('n').append(constraint).append('\0');
+    }
+    payload.append('\0');
+    return new PSQLException(new ServerErrorMessage(payload.toString()));
   }
 }

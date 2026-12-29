@@ -3,7 +3,10 @@ package life.awordlater;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.UUID;
+import javax.sql.DataSource;
 import life.awordlater.shared.exception.PersistenceExceptionClassifier;
 import life.awordlater.shared.exception.PersistenceFailure;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,7 @@ class PersistenceClassificationIT {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired PersistenceExceptionClassifier classifier;
+  @Autowired DataSource dataSource;
 
   @Test
   void classifiesRealPostgresConstraintFailures() {
@@ -120,5 +124,43 @@ class PersistenceClassificationIT {
               assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.CHECK_VIOLATION);
               assertThat(failure.constraintName()).isEqualTo("ck_word_meanings_not_blank");
             });
+  }
+
+  @Test
+  void classifiesJdbcBatchUniqueViolation() throws Exception {
+    UUID accountId = UUID.randomUUID();
+    String email = accountId + "@example.org";
+    jdbc.update(
+        """
+        insert into accounts(
+            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+        values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+        """,
+        accountId,
+        email);
+
+    try (Connection connection = dataSource.getConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                """
+                insert into accounts(
+                    id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+                values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+                """)) {
+      statement.setObject(1, UUID.randomUUID());
+      statement.setString(2, UUID.randomUUID() + "@example.org");
+      statement.addBatch();
+      statement.setObject(1, UUID.randomUUID());
+      statement.setString(2, email);
+      statement.addBatch();
+      assertThatThrownBy(statement::executeBatch)
+          .satisfies(
+              exception -> {
+                PersistenceFailure failure = classifier.classify(exception);
+                assertThat(failure.sqlState()).isEqualTo("23505");
+                assertThat(failure.constraintName()).isEqualTo("uq_accounts_email");
+                assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+              });
+    }
   }
 }

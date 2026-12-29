@@ -23,6 +23,7 @@ final class ConcurrentWorkloadRunner {
   private final long taskTimeoutMs;
   private final long workloadTimeoutMs;
   private final boolean monitoringEnabled;
+  private final NanoClock clock;
 
   ConcurrentWorkloadRunner(DataSource dataSource, JdbcTemplate jdbc) {
     this(
@@ -31,11 +32,16 @@ final class ConcurrentWorkloadRunner {
         Long.getLong("performance.hikari.sampleMs", 25L),
         Long.getLong("performance.taskTimeoutMs", 30_000L),
         Long.getLong("performance.workloadTimeoutMs", 120_000L),
-        true);
+        true,
+        NanoClock.system());
   }
 
   ConcurrentWorkloadRunner(long taskTimeoutMs, long workloadTimeoutMs) {
-    this(null, null, 25L, taskTimeoutMs, workloadTimeoutMs, false);
+    this(null, null, 25L, taskTimeoutMs, workloadTimeoutMs, false, NanoClock.system());
+  }
+
+  ConcurrentWorkloadRunner(long taskTimeoutMs, long workloadTimeoutMs, NanoClock clock) {
+    this(null, null, 25L, taskTimeoutMs, workloadTimeoutMs, false, clock);
   }
 
   private ConcurrentWorkloadRunner(
@@ -44,13 +50,15 @@ final class ConcurrentWorkloadRunner {
       long samplingIntervalMs,
       long taskTimeoutMs,
       long workloadTimeoutMs,
-      boolean monitoringEnabled) {
+      boolean monitoringEnabled,
+      NanoClock clock) {
     this.dataSource = dataSource;
     this.jdbc = jdbc;
     this.samplingIntervalMs = samplingIntervalMs;
     this.taskTimeoutMs = taskTimeoutMs;
     this.workloadTimeoutMs = workloadTimeoutMs;
     this.monitoringEnabled = monitoringEnabled;
+    this.clock = clock;
   }
 
   WorkloadRun run(int workers, List<Callable<Void>> tasks) throws InterruptedException {
@@ -66,16 +74,19 @@ final class ConcurrentWorkloadRunner {
     if (locks != null) {
       locks.start();
     }
-    long started = System.nanoTime();
+    long started = clock.nanoTime();
     long workloadDeadline = started + TimeUnit.MILLISECONDS.toNanos(workloadTimeoutMs);
     try {
       for (Callable<Void> task : tasks) {
         SubmittedTask submittedTask = new SubmittedTask();
+        submittedTask.submittedNanos.set(clock.nanoTime());
         submittedTask.future =
             pool.submit(
                 () -> {
-                  submittedTask.startedNanos.set(System.nanoTime());
-                  return execute(task);
+                  submittedTask.startedNanos.set(clock.nanoTime());
+                  RequestResult result = execute(task, clock);
+                  submittedTask.completedNanos.set(clock.nanoTime());
+                  return result;
                 });
         submitted.add(submittedTask);
       }
@@ -84,7 +95,7 @@ final class ConcurrentWorkloadRunner {
         results.add(collect(submittedTask, workloadDeadline));
       }
       return new WorkloadRun(
-          new WorkloadStats(results, System.nanoTime() - started),
+          new WorkloadStats(results, clock.nanoTime() - started),
           hikari == null ? java.util.Map.of("available", false) : hikari.report(),
           locks == null ? java.util.Map.of("available", false) : locks.report());
     } finally {
@@ -113,12 +124,16 @@ final class ConcurrentWorkloadRunner {
   }
 
   static RequestResult execute(Callable<?> task) {
-    long started = System.nanoTime();
+    return execute(task, NanoClock.system());
+  }
+
+  static RequestResult execute(Callable<?> task, NanoClock clock) {
+    long started = clock.nanoTime();
     try {
       task.call();
-      return RequestResult.success(System.nanoTime() - started);
+      return RequestResult.success(clock.nanoTime() - started);
     } catch (BusinessException exception) {
-      long elapsed = System.nanoTime() - started;
+      long elapsed = clock.nanoTime() - started;
       if (exception.errorCode() == ErrorCode.DAILY_LIMIT_EXCEEDED) {
         return RequestResult.rejection(
             WorkloadOutcome.EXPECTED_QUOTA_REJECTION, elapsed, exception.errorCode().name());
@@ -130,9 +145,9 @@ final class ConcurrentWorkloadRunner {
       return RequestResult.unexpected(elapsed, summary(exception));
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
-      return RequestResult.timeout(System.nanoTime() - started, "interrupted");
+      return RequestResult.timeout(clock.nanoTime() - started, "interrupted");
     } catch (Exception exception) {
-      return RequestResult.unexpected(System.nanoTime() - started, summary(exception));
+      return RequestResult.unexpected(clock.nanoTime() - started, summary(exception));
     }
   }
 
@@ -140,21 +155,22 @@ final class ConcurrentWorkloadRunner {
       throws InterruptedException {
     Future<RequestResult> future = submittedTask.future;
     if (future.isDone()) {
-      return completed(future);
+      return classifyCompleted(submittedTask, workloadDeadline);
     }
-    long now = System.nanoTime();
+    long now = clock.nanoTime();
     if (now >= workloadDeadline) {
-      return timeoutIfUnfinished(future, "workload timeout");
+      return timeoutIfUnfinished(submittedTask, workloadDeadline, "workload timeout");
     }
     while (submittedTask.startedNanos.get() == 0L && !future.isDone()) {
-      now = System.nanoTime();
+      now = clock.nanoTime();
       long queueRemaining = workloadDeadline - now;
       if (queueRemaining <= 0L) {
-        return timeoutIfUnfinished(future, "workload timeout");
+        return timeoutIfUnfinished(submittedTask, workloadDeadline, "workload timeout");
       }
       try {
-        return future.get(
+        future.get(
             Math.min(queueRemaining, TimeUnit.MILLISECONDS.toNanos(5)), TimeUnit.NANOSECONDS);
+        return classifyCompleted(submittedTask, workloadDeadline);
       } catch (TimeoutException ignored) {
         // Keep waiting until the worker starts or the workload deadline expires.
       } catch (InterruptedException exception) {
@@ -167,26 +183,29 @@ final class ConcurrentWorkloadRunner {
       }
     }
     if (future.isDone()) {
-      return completed(future);
+      return classifyCompleted(submittedTask, workloadDeadline);
     }
-    now = System.nanoTime();
+    now = clock.nanoTime();
     long started = submittedTask.startedNanos.get();
     long deadline =
         Math.min(workloadDeadline, started + TimeUnit.MILLISECONDS.toNanos(taskTimeoutMs));
     long remaining = deadline - now;
     if (remaining <= 0L) {
       return timeoutIfUnfinished(
-          future, now >= workloadDeadline ? "workload timeout" : "task timeout");
+          submittedTask,
+          workloadDeadline,
+          now >= workloadDeadline ? "workload timeout" : "task timeout");
     }
     try {
-      return future.get(remaining, TimeUnit.NANOSECONDS);
+      future.get(remaining, TimeUnit.NANOSECONDS);
+      return classifyCompleted(submittedTask, workloadDeadline);
     } catch (TimeoutException exception) {
       if (future.isDone()) {
-        return completed(future);
+        return classifyCompleted(submittedTask, workloadDeadline);
       }
       future.cancel(true);
       String reason =
-          System.nanoTime() >= workloadDeadline
+          clock.nanoTime() >= workloadDeadline
               ? "workload timeout"
               : submittedTask.startedNanos.get() == 0L ? "workload timeout" : "task timeout";
       return RequestResult.timeout(null, reason);
@@ -200,12 +219,36 @@ final class ConcurrentWorkloadRunner {
     }
   }
 
-  private static RequestResult timeoutIfUnfinished(Future<RequestResult> future, String reason)
+  private RequestResult classifyCompleted(SubmittedTask submittedTask, long workloadDeadline)
       throws InterruptedException {
-    if (future.isDone()) {
-      return completed(future);
+    submittedTask.collectedNanos.set(clock.nanoTime());
+    RequestResult result = completed(submittedTask.future);
+    long started = submittedTask.startedNanos.get();
+    long completedAt = submittedTask.completedNanos.get();
+    if (started == 0L || completedAt == 0L) {
+      return result;
     }
-    future.cancel(true);
+    if (!completedOnTime(started, completedAt, taskTimeoutMs, workloadDeadline)) {
+      String reason = completedAt > workloadDeadline ? "workload timeout" : "task timeout";
+      return RequestResult.timeout(result.elapsedNanos(), reason);
+    }
+    return result;
+  }
+
+  static boolean completedOnTime(
+      long startedNanos, long completedNanos, long taskTimeoutMs, long workloadDeadline) {
+    long executionDeadline = startedNanos + TimeUnit.MILLISECONDS.toNanos(taskTimeoutMs);
+    long deadline = Math.min(workloadDeadline, executionDeadline);
+    return completedNanos <= deadline;
+  }
+
+  private RequestResult timeoutIfUnfinished(
+      SubmittedTask submittedTask, long workloadDeadline, String reason)
+      throws InterruptedException {
+    if (submittedTask.future.isDone()) {
+      return classifyCompleted(submittedTask, workloadDeadline);
+    }
+    submittedTask.future.cancel(true);
     return RequestResult.timeout(null, reason);
   }
 
@@ -234,8 +277,11 @@ final class ConcurrentWorkloadRunner {
     return throwable.getClass().getSimpleName() + (message == null ? "" : ": " + message);
   }
 
-  private static final class SubmittedTask {
+  static final class SubmittedTask {
+    private final AtomicLong submittedNanos = new AtomicLong();
     private final AtomicLong startedNanos = new AtomicLong();
+    private final AtomicLong completedNanos = new AtomicLong();
+    private final AtomicLong collectedNanos = new AtomicLong();
     private Future<RequestResult> future;
   }
 

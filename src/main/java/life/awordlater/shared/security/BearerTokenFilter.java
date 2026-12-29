@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
 import life.awordlater.shared.exception.ErrorCode;
+import life.awordlater.shared.exception.PersistenceErrorTranslator;
+import life.awordlater.shared.exception.PersistenceExceptionClassifier;
+import life.awordlater.shared.exception.PersistenceFailure;
 import life.awordlater.shared.exception.SafeDiagnostics;
 import life.awordlater.shared.logging.TraceIdFilter;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +33,8 @@ public class BearerTokenFilter extends OncePerRequestFilter {
   private final TokenService tokens;
   private final AuthenticatedAccountLookup accounts;
   private final Clock clock;
+  private final PersistenceExceptionClassifier classifier;
+  private final PersistenceErrorTranslator translator;
 
   @Override
   protected void doFilterInternal(
@@ -49,13 +54,16 @@ public class BearerTokenFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                   });
         } catch (DataAccessException | TransactionException exception) {
+          PersistenceFailure failure = classifier.classify(exception);
+          ErrorCode errorCode = translator.infrastructure(failure);
           log.error(
-              "event=authentication_persistence_failure errorCode={} httpStatus={} exceptionType={} method={} path={} traceId={}",
-              ErrorCode.DATABASE_UNAVAILABLE,
+              "event=authentication_persistence_failure errorCode={} httpStatus={} exceptionType={} diagnostics={} method={} path={} traceId={}",
+              errorCode,
               HttpStatus.INTERNAL_SERVER_ERROR.value(),
               SafeDiagnostics.exceptionType(exception),
+              SafeDiagnostics.persistenceSummary(failure),
               request.getMethod(),
-              SafeDiagnostics.sanitizePath(request.getRequestURI()),
+              SafeDiagnostics.diagnosticPath(request),
               MDC.get(TraceIdFilter.TRACE_ID));
           response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
           return;

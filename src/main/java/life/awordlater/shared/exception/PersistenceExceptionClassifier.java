@@ -1,6 +1,12 @@
 package life.awordlater.shared.exception;
 
+import java.sql.BatchUpdateException;
 import java.sql.SQLException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -12,10 +18,11 @@ import org.springframework.transaction.CannotCreateTransactionException;
 public class PersistenceExceptionClassifier {
 
   public PersistenceFailure classify(Throwable throwable) {
-    SQLException sqlException = findSqlException(throwable);
-    String sqlState = sqlException == null ? null : sqlException.getSQLState();
-    String constraint = constraintName(sqlException);
     String exceptionType = throwable == null ? "unknown" : throwable.getClass().getSimpleName();
+    List<SQLException> sqlExceptions = collectSqlExceptions(throwable);
+    SQLException chosen = choose(sqlExceptions);
+    String sqlState = chosen == null ? null : chosen.getSQLState();
+    String constraint = constraintName(chosen);
     if (isConnectionFailure(throwable, sqlState)) {
       return new PersistenceFailure(
           PersistenceFailure.Kind.CONNECTION, sqlState, constraint, exceptionType);
@@ -61,39 +68,92 @@ public class PersistenceExceptionClassifier {
     if (sqlState != null && sqlState.startsWith("08")) {
       return true;
     }
-    Throwable current = throwable;
-    while (current != null) {
+    for (Throwable current : walk(throwable)) {
       if (current instanceof CannotGetJdbcConnectionException
           || current instanceof DataAccessResourceFailureException
           || current instanceof CannotCreateTransactionException) {
         return true;
       }
-      current = current.getCause();
     }
     return false;
   }
 
-  private static SQLException findSqlException(Throwable throwable) {
-    Throwable current = throwable;
-    while (current != null) {
-      if (current instanceof SQLException sqlException) {
-        return sqlException;
+  private static SQLException choose(List<SQLException> sqlExceptions) {
+    SQLException postgresWithConstraint = null;
+    SQLException postgresWithState = null;
+    SQLException withState = null;
+    for (SQLException sqlException : sqlExceptions) {
+      String sqlState = sqlException.getSQLState();
+      String constraint = constraintName(sqlException);
+      if (sqlException instanceof PSQLException && sqlState != null && constraint != null) {
+        postgresWithConstraint = sqlException;
+        break;
       }
-      current = current.getCause();
+      if (postgresWithState == null && sqlException instanceof PSQLException && sqlState != null) {
+        postgresWithState = sqlException;
+      }
+      if (withState == null && sqlState != null) {
+        withState = sqlException;
+      }
     }
-    return null;
+    if (postgresWithConstraint != null) {
+      return postgresWithConstraint;
+    }
+    if (postgresWithState != null) {
+      return postgresWithState;
+    }
+    if (withState != null) {
+      return withState;
+    }
+    return sqlExceptions.isEmpty() ? null : sqlExceptions.getFirst();
+  }
+
+  private static List<SQLException> collectSqlExceptions(Throwable throwable) {
+    List<SQLException> sqlExceptions = new ArrayList<>();
+    for (Throwable current : walk(throwable)) {
+      if (current instanceof SQLException sqlException) {
+        sqlExceptions.add(sqlException);
+      }
+    }
+    return sqlExceptions;
+  }
+
+  private static List<Throwable> walk(Throwable throwable) {
+    List<Throwable> ordered = new ArrayList<>();
+    if (throwable == null) {
+      return ordered;
+    }
+    ArrayDeque<Throwable> pending = new ArrayDeque<>();
+    Map<Throwable, Boolean> visited = new IdentityHashMap<>();
+    pending.add(throwable);
+    while (!pending.isEmpty()) {
+      Throwable current = pending.removeFirst();
+      if (current == null || visited.put(current, Boolean.TRUE) != null) {
+        continue;
+      }
+      ordered.add(current);
+      if (current.getCause() != null) {
+        pending.addLast(current.getCause());
+      }
+      if (current instanceof SQLException sqlException) {
+        SQLException next = sqlException.getNextException();
+        if (next != null) {
+          pending.addLast(next);
+        }
+      }
+      if (current instanceof BatchUpdateException batch && batch.getNextException() != null) {
+        pending.addLast(batch.getNextException());
+      }
+    }
+    return ordered;
   }
 
   private static String constraintName(SQLException sqlException) {
-    SQLException current = sqlException;
-    while (current != null) {
-      if (current instanceof PSQLException postgres) {
-        ServerErrorMessage message = postgres.getServerErrorMessage();
-        if (message != null && message.getConstraint() != null) {
-          return message.getConstraint();
-        }
+    if (sqlException instanceof PSQLException postgres) {
+      ServerErrorMessage message = postgres.getServerErrorMessage();
+      if (message != null && message.getConstraint() != null) {
+        return message.getConstraint();
       }
-      current = current.getNextException();
     }
     return null;
   }
