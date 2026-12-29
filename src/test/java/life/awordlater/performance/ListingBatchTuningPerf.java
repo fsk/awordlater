@@ -47,7 +47,7 @@ class ListingBatchTuningPerf {
         Path.of(
             System.getProperty(
                 "performance.listing.output",
-                "docs/performance/results/phase-4-3-listing-batch.json"));
+                "docs/performance/results/phase-5-listing-batch.json"));
     Files.createDirectories(output.getParent());
     mapper.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), report);
     assertThat(variants).isNotEmpty();
@@ -92,7 +92,6 @@ class ListingBatchTuningPerf {
       int verified) {
     int warmup = BenchmarkIterations.listingWarmup(account.dictionarySize());
     int samples = BenchmarkIterations.listingSamples(account.dictionarySize());
-    RepeatedMeasurements.warmup(warmup, () -> wordService.list(account.principal()));
     Map<String, Object> result =
         RepeatedMeasurements.measure(
             "listingBatch" + requested + "-" + account.dictionarySize(),

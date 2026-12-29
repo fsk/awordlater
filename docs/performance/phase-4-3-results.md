@@ -2,6 +2,8 @@
 
 These numbers come from the corrected harness. Phase 4.2 measurements are SUPERSEDED and are not used as a comparable baseline. HEAVY plan-creation numbers from Phase 4.2 are INVALID_FIXTURE.
 
+Phase 5 later marked the session, listing warm-up, ordinary-only HEAVY replay, and concurrent-workload numbers below as SUPERSEDED. Listing-batch warm-up also ran twice in `ListingBatchTuningPerf`. JDBC batch numbers were not remeasured in Phase 5.
+
 Machine-readable files:
 
 - `docs/performance/results/phase-4-3-measurements.json`

@@ -46,6 +46,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 4.1 Repository and persistence review | COMPLETED | Word ID projection, account lock encapsulation, write/read lock classification, multi-day concurrency, rollback cause checks, and usage input validation |
 | 4.2 Performance measurement and review fixes | COMPLETED | Review findings B1–B5 resolved. Baseline and after measurements recorded under `docs/performance/`. Evidence-based changes: session join projection, collection batch size 128, JDBC batch size 50. No V10 index migration. Phase 4.3 later marked those benchmark numbers SUPERSEDED. |
 | 4.3 Benchmark correctness and methodology | COMPLETED | Seven review findings resolved. Corrected harness remeasured datasets, session projection, verified batch sizes 16/32/64/128, JDBC batch 0/25/50/100, and concurrent workloads. Production defaults kept: join projection, batch fetch 128, JDBC batch 50. Historical Phase 4.2 numbers are SUPERSEDED. |
+| 5 Benchmark corrections and exception handling | COMPLETED | Session lookups share transactional proxies. Warm-up has one owner. Concurrent fixtures are restored per workload. HEAVY replay uses the 100,000-word premium account. Task timeouts use monotonic deadlines. Exception handling is centralized; public HTTP contracts stay unchanged. |
 
 ## Phase 3.1 review findings
 
@@ -88,23 +89,32 @@ Measured production changes:
 
 Rejected candidates: new indexes, listing DTO projection, `ORDER BY RANDOM()` scheduling, and pool-size increases.
 
+## Phase 5 review findings
+
+Independent follow-up after Phase 4.3 required five remaining benchmark corrections and production-grade exception handling.
+
+1. Historical `TwoQuerySessionLookup` is a Spring-managed test bean. Both session implementations now run through transactional proxies. `SessionLookupEquivalenceIT` checks valid, expired, missing, and deleted-account lookups.
+2. `RepeatedMeasurements.measure()` is the only warm-up owner. Listing, UUID projection, plan replay, session authentication, and listing-batch comparison record `actualInvocations = warmup + samples`.
+3. `ConcurrentWorkloadPerf` restores words, meanings, synonyms, plans, plan events, and usage before each independent workload. Restoration stays outside timed measurements. Every scenario started from 10,000 words.
+4. HEAVY plan replay uses the extra premium account with 100,000 words, `premium=true`, and timezone UTC.
+5. `ConcurrentWorkloadRunner` applies task timeout from execution start and workload timeout from monotonic elapsed time. Completed successes are not reclassified as timeouts.
+
+Exception handling now classifies PostgreSQL failures by SQLSTATE and constraint name. Duplicate email remains 409. Unrelated integrity failures stay 500. Public error bodies remain empty.
+
 ## Verification
 
 - `./mvnw clean verify` → BUILD SUCCESS
-- Surefire: 66 tests, Failsafe: 65 tests
+- Surefire: 91 tests, Failsafe: 75 tests, total 166
 - Checkstyle: 0
 - SpotBugs: 0
-- JaCoCo surefire line 301/330 (91.2%), branch 78/116 (67.2%)
-- JaCoCo integration line 217/330 (65.8%), branch 55/116 (47.4%)
-- Account write-lock SQL: word creation 1, single-day plan 1, multi-day plan 1, plan replay 1
-- Account SELECT SQL: word creation 1, single-day plan 1, multi-day plan 1, plan replay 1
-- Account read-lock SQL: 0 for those operations
-- Word ID retrieval after projection: 1 scalar query, 0 `WordEntity` loads, 0 collection loads
-- Benchmark correctness: `DatasetFixtureSelectionIT` 3/3, `ReplayMeasurementIT` 1/1, `CollectionBatchSizeIT` 1/1, `SqlStatementCaptureIT` 2/2, `LatencyStatsTest` 3/3, `WorkloadStatsTest` 9/9
-- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; each run exited 0
-- `./mvnw -Pperformance verify` → BUILD SUCCESS
-- `./mvnw -Pperformance verify -Dtest=Phase43MeasurementPerf` rerun after SQL capture isolation; BUILD SUCCESS
+- Spotless: clean
+- ArchUnit: 18 tests
+- JaCoCo surefire line 387/484 (80.0%), branch 126/202 (62.4%)
+- JaCoCo integration line 378/484 (78.1%), branch 110/202 (54.5%)
+- `UsageConcurrencyIT`, `ConcurrentRegistrationIT`, and `OptimisticLockingIT` repeated 3 additional times after the successful verify; each run exited 0
+- `./mvnw -Pperformance verify -Dtest=Phase43MeasurementPerf,ConcurrentWorkloadPerf` → SUCCESS
+- `./mvnw -Pperformance verify -Dtest=ListingBatchTuningPerf` → SUCCESS
 - Flyway V1–V9 files were left unchanged
 - smoke.py passed against an isolated application on port 18080 and disposable PostgreSQL on port 55432
 - localhost:8080 and :5432 were left running
-- Phase 4.2 benchmark numbers remain in `docs/performance/` and are marked SUPERSEDED
+- Phase 4.3 session, listing warm-up, HEAVY ordinary-only replay, listing-batch warm-up, and concurrent-workload numbers are marked SUPERSEDED

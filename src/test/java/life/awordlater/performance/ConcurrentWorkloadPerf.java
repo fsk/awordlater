@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import javax.sql.DataSource;
@@ -48,48 +49,123 @@ class ConcurrentWorkloadPerf {
   void measureConcurrentWorkloads() throws Exception {
     new DatasetGenerator(jdbc).generate(DatasetSpec.MEDIUM);
     BenchmarkAccounts selector = new BenchmarkAccounts(jdbc);
+    FixtureState state = new FixtureState(jdbc);
     List<BenchmarkAccounts.FixtureAccount> premiumAccounts =
         selector.premiumOrdinaryAccounts(DatasetSpec.MEDIUM, 8);
-    Map<UUID, ReplayFixtures.PreparedReplay> replayFixtures =
-        ReplayFixtures.loadForAccounts(jdbc, premiumAccounts);
+    Map<UUID, AccountSnapshot> snapshots = snapshot(premiumAccounts, state);
     ConcurrentWorkloadRunner runner = new ConcurrentWorkloadRunner(dataSource, jdbc);
     Map<String, Object> report = new LinkedHashMap<>();
     report.put("environment", BenchmarkEnvironment.capture(POSTGRES));
     report.put("dataset", "medium");
-    report.put("implementationVariant", "phase-4-3-corrected-harness");
+    report.put("implementationVariant", "phase-5-corrected-harness");
+    report.put(
+        "historicalStatus",
+        "Phase 4.3 concurrent workloads reused one mutated MEDIUM fixture and are SUPERSEDED.");
     List<String> failures = new ArrayList<>();
 
     for (int workers : List.of(1, 5, 10, 20)) {
       report.put(
           "wordCreate" + workers,
-          runScenario(runner, workers, false, premiumAccounts, this::createWord, failures));
+          runScenario(
+              runner,
+              workers,
+              false,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::createWord,
+              failures));
       report.put(
           "wordCreateSame" + workers,
-          runScenario(runner, workers, true, premiumAccounts, this::createWord, failures));
+          runScenario(
+              runner,
+              workers,
+              true,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::createWord,
+              failures));
       report.put(
           "planCreate" + workers,
-          runScenario(runner, workers, false, premiumAccounts, this::createPlan, failures));
+          runScenario(
+              runner,
+              workers,
+              false,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::createPlan,
+              failures));
       report.put(
           "planCreateSame" + workers,
-          runScenario(runner, workers, true, premiumAccounts, this::createPlan, failures));
+          runScenario(
+              runner,
+              workers,
+              true,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::createPlan,
+              failures));
       report.put(
           "planReplay" + workers,
-          runReplay(runner, workers, false, premiumAccounts, replayFixtures, failures));
+          runReplay(runner, workers, false, premiumAccounts, snapshots, selector, state, failures));
       report.put(
           "planReplaySame" + workers,
-          runReplay(runner, workers, true, premiumAccounts, replayFixtures, failures));
+          runReplay(runner, workers, true, premiumAccounts, snapshots, selector, state, failures));
       report.put(
           "usage" + workers,
-          runScenario(runner, workers, false, premiumAccounts, this::chargeUsage, failures));
+          runScenario(
+              runner,
+              workers,
+              false,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::chargeUsage,
+              failures));
       report.put(
           "usageSame" + workers,
-          runScenario(runner, workers, true, premiumAccounts, this::chargeUsage, failures));
+          runScenario(
+              runner,
+              workers,
+              true,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::chargeUsage,
+              failures));
       report.put(
           "mixed" + workers,
-          runScenario(runner, workers, false, premiumAccounts, this::mixed, failures));
+          runScenario(
+              runner,
+              workers,
+              false,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::mixed,
+              failures));
       report.put(
           "mixedSame" + workers,
-          runScenario(runner, workers, true, premiumAccounts, this::mixed, failures));
+          runScenario(
+              runner,
+              workers,
+              true,
+              premiumAccounts,
+              snapshots,
+              selector,
+              state,
+              this::mixed,
+              failures));
     }
 
     report.put("unexpectedScenarioFailures", failures);
@@ -97,7 +173,7 @@ class ConcurrentWorkloadPerf {
         Path.of(
             System.getProperty(
                 "performance.concurrent.output",
-                "docs/performance/results/phase-4-3-concurrent-workloads.json"));
+                "docs/performance/results/phase-5-concurrent-workloads.json"));
     Files.createDirectories(output.getParent());
     mapper.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), report);
     assertThat(failures).isEmpty();
@@ -108,9 +184,13 @@ class ConcurrentWorkloadPerf {
       int workers,
       boolean sameAccount,
       List<BenchmarkAccounts.FixtureAccount> accounts,
+      Map<UUID, AccountSnapshot> snapshots,
+      BenchmarkAccounts selector,
+      FixtureState state,
       Work work,
       List<String> failures)
       throws Exception {
+    Map<String, Integer> initial = restoreAndVerify(accounts, snapshots, selector, state);
     int tasks = Math.max(workers * 4, BenchmarkIterations.fastMode() ? 20 : 100);
     List<Callable<Void>> callables = new ArrayList<>();
     for (int i = 0; i < tasks; i++) {
@@ -126,6 +206,8 @@ class ConcurrentWorkloadPerf {
     result.put("postgresLocks", run.locks());
     result.put("accountType", "premium");
     result.put("dictionarySize", accounts.getFirst().dictionarySize());
+    result.put("initialCounts", initial);
+    result.put("finalCounts", state.tableCounts());
     if (run.stats().hasUnexpectedProblems()) {
       failures.add(workers + "/" + sameAccount + ": " + run.stats().errorSummaries());
     }
@@ -137,9 +219,14 @@ class ConcurrentWorkloadPerf {
       int workers,
       boolean sameAccount,
       List<BenchmarkAccounts.FixtureAccount> accounts,
-      Map<UUID, ReplayFixtures.PreparedReplay> fixtures,
+      Map<UUID, AccountSnapshot> snapshots,
+      BenchmarkAccounts selector,
+      FixtureState state,
       List<String> failures)
       throws Exception {
+    Map<String, Integer> initial = restoreAndVerify(accounts, snapshots, selector, state);
+    Map<UUID, ReplayFixtures.PreparedReplay> fixtures =
+        ReplayFixtures.loadForAccounts(jdbc, accounts);
     int tasks = Math.max(workers * 4, BenchmarkIterations.fastMode() ? 20 : 100);
     List<Callable<Void>> callables = new ArrayList<>();
     for (int i = 0; i < tasks; i++) {
@@ -160,10 +247,39 @@ class ConcurrentWorkloadPerf {
     result.put("postgresLocks", run.locks());
     result.put("timedOperation", "PlanService.createOrReplay");
     result.put("fixtureSqlIncluded", false);
+    result.put("initialCounts", initial);
+    result.put("finalCounts", state.tableCounts());
     if (run.stats().hasUnexpectedProblems()) {
       failures.add("replay " + workers + "/" + sameAccount + ": " + run.stats().errorSummaries());
     }
     return result;
+  }
+
+  private Map<String, Integer> restoreAndVerify(
+      List<BenchmarkAccounts.FixtureAccount> accounts,
+      Map<UUID, AccountSnapshot> snapshots,
+      BenchmarkAccounts selector,
+      FixtureState state) {
+    for (BenchmarkAccounts.FixtureAccount account : accounts) {
+      AccountSnapshot snapshot = snapshots.get(account.id());
+      state.restoreWords(account.id(), snapshot.wordIds());
+      state.restorePlans(account.id(), snapshot.planIds());
+      state.restoreUsage(account.id(), snapshot.usage());
+      selector.requireDictionarySize(account, account.dictionarySize());
+    }
+    return state.tableCounts();
+  }
+
+  private static Map<UUID, AccountSnapshot> snapshot(
+      List<BenchmarkAccounts.FixtureAccount> accounts, FixtureState state) {
+    Map<UUID, AccountSnapshot> snapshots = new LinkedHashMap<>();
+    for (BenchmarkAccounts.FixtureAccount account : accounts) {
+      snapshots.put(
+          account.id(),
+          new AccountSnapshot(
+              state.wordIds(account.id()), state.planIds(account.id()), state.usage(account.id())));
+    }
+    return snapshots;
   }
 
   private Void createWord(BenchmarkAccounts.FixtureAccount account, int task) {
@@ -198,6 +314,9 @@ class ConcurrentWorkloadPerf {
       List<BenchmarkAccounts.FixtureAccount> accounts, boolean sameAccount, int index) {
     return sameAccount ? accounts.getFirst() : accounts.get(index % accounts.size());
   }
+
+  private record AccountSnapshot(
+      Set<UUID> wordIds, Set<UUID> planIds, List<FixtureState.UsageRow> usage) {}
 
   @FunctionalInterface
   private interface Work {

@@ -125,6 +125,50 @@ class ArchitectureTest {
           .haveNameMatching(
               "jakarta\\.persistence\\.EntityManager|org\\.hibernate\\..*|java\\.sql\\..*|javax\\.sql\\..*");
 
+  @ArchTest
+  static final ArchRule repositoriesDoNotDependOnControllers =
+      noClasses()
+          .that()
+          .resideInAPackage("..repository..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..controller..");
+
+  @ArchTest
+  static final ArchRule mappersDoNotTranslateExceptions =
+      noClasses()
+          .that()
+          .resideInAPackage("..mapper..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..exception..");
+
+  @ArchTest
+  static final ArchRule controllersDoNotDependOnPersistenceClassification =
+      noClasses()
+          .that()
+          .resideInAPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleNameContaining("PersistenceExceptionClassifier");
+
+  @ArchTest
+  static final ArchRule exceptionAdviceStaysCentralized =
+      classes()
+          .that()
+          .areAnnotatedWith(org.springframework.web.bind.annotation.RestControllerAdvice.class)
+          .should()
+          .resideInAPackage("life.awordlater.shared.exception..");
+
+  @ArchTest
+  static final ArchRule servicesDoNotDependOnServletApis =
+      noClasses()
+          .that()
+          .resideInAPackage("..service..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("jakarta.servlet..", "org.springframework.http..");
+
   private static ArchCondition<JavaClass> useCentralMapperConfiguration() {
     return new ArchCondition<>("use CentralMapperConfig") {
       @Override

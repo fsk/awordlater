@@ -21,7 +21,7 @@ final class PostgresLockSampler implements AutoCloseable {
   }
 
   void start() {
-    if (!running.compareAndSet(false, true)) {
+    if (jdbc == null || !running.compareAndSet(false, true)) {
       return;
     }
     thread = new Thread(this::loop, "postgres-lock-sampler");
@@ -81,6 +81,9 @@ final class PostgresLockSampler implements AutoCloseable {
   }
 
   private synchronized void sampleOnce() {
+    if (jdbc == null) {
+      return;
+    }
     Integer waiting =
         jdbc.queryForObject(
             """

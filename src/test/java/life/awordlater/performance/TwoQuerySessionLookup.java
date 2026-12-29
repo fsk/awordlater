@@ -8,7 +8,7 @@ import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.shared.security.AccountPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 
-class TwoQuerySessionLookup {
+public class TwoQuerySessionLookup {
 
   private final SessionRepository sessions;
   private final AccountRepository accounts;

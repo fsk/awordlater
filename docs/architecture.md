@@ -104,6 +104,10 @@ External JSON is unchanged:
 - `GET /v1/me` still returns `{premium, day, zone, used:{additions, reminders}}`
 - Error responses keep empty bodies and the original status codes
 
+## Exception handling
+
+`life.awordlater.shared.exception` owns `ApplicationException`, `BusinessException`, `ErrorCode`, `PersistenceExceptionClassifier`, and `GlobalExceptionHandler`. Controllers do not catch business exceptions. Repositories do not choose HTTP statuses. Known unique constraints map to 409 only for `uq_accounts_email` and `uq_plans_owner_client_plan`. Other persistence failures stay 500. Authentication entry points return empty 401/403 bodies. Details are in `docs/exception-handling.md`.
+
 ## Time
 
 Storage is UTC. Daily quotas use `LocalDate.now(clock.withZone(userZone))`.

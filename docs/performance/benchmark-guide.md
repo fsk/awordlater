@@ -17,6 +17,12 @@ Correctness tests added in Phase 4.3:
 - `CollectionBatchSizeIT`
 - `ReplayMeasurementIT`
 
+Correctness tests added in Phase 5:
+
+- `RepeatedMeasurementsTest`
+- `ConcurrentWorkloadRunnerTest`
+- `SessionLookupEquivalenceIT`
+
 ## Fast performance suite
 
 ```bash
@@ -60,7 +66,10 @@ Ordinary account `n` uses UUID `10000000-0000-4000-8000-` plus 12 hex digits. Th
 ## Methodology
 
 - Warm-up and sample counts live in `BenchmarkIterations`
+- `RepeatedMeasurements.measure()` is the owner of warm-up. Callers must not warm up again before `measure()`.
 - Full-mode defaults: session 50/500, UUID projection 10/100, listing 5/30, plan creation 5/30, plan replay 10/100, usage 20/200, word writes 5/30
+- Concurrent workloads restore words, plans, and usage for the measured premium accounts before each independent scenario. Restoration is outside the timed block.
+- Concurrent task timeout starts when the worker begins the task. Queue wait is bounded by the overall workload deadline.
 - Elapsed time uses `System.nanoTime()`
 - Business timestamps use the injected clock
 - Percentiles use nearest-rank: `index = min(n-1, max(0, ceil(p * n) - 1))`
@@ -93,6 +102,7 @@ The class measures JDBC batch sizes 0, 25, 50, and 100. Full mode also isolates 
 - Listing batch comparison: `docs/performance/results/phase-4-3-listing-batch.json`
 - JDBC batch comparison: `docs/performance/results/phase-4-3-jdbc-batch.json`
 - Concurrent workloads: `docs/performance/results/phase-4-3-concurrent-workloads.json`
+- Phase 5 remeasurements: `docs/performance/results/phase-5-measurements.json` and `docs/performance/results/phase-5-concurrent-workloads.json`
 
 Override output files with `-Dperformance.output`, `-Dperformance.listing.output`, `-Dperformance.jdbc.output`, and `-Dperformance.concurrent.output`.
 

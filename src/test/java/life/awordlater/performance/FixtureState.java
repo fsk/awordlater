@@ -1,7 +1,9 @@
 package life.awordlater.performance;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -113,6 +115,46 @@ final class FixtureState {
             ownerId,
             clientPlanId);
     return count == null ? 0 : count;
+  }
+
+  int wordCount() {
+    return count("words");
+  }
+
+  int meaningCount() {
+    return count("word_meanings");
+  }
+
+  int synonymCount() {
+    return count("word_synonyms");
+  }
+
+  int planCount() {
+    return count("plans");
+  }
+
+  int eventCount() {
+    return count("plan_events");
+  }
+
+  int usageCount() {
+    return count("usage_daily");
+  }
+
+  Map<String, Integer> tableCounts() {
+    Map<String, Integer> counts = new LinkedHashMap<>();
+    counts.put("words", wordCount());
+    counts.put("wordMeanings", meaningCount());
+    counts.put("wordSynonyms", synonymCount());
+    counts.put("plans", planCount());
+    counts.put("planEvents", eventCount());
+    counts.put("usageDaily", usageCount());
+    return counts;
+  }
+
+  private int count(String table) {
+    Integer value = jdbc.queryForObject("select count(*) from " + table, Integer.class);
+    return value == null ? 0 : value;
   }
 
   int reminderTotal(UUID ownerId) {

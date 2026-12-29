@@ -4,15 +4,22 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class RepeatedMeasurements {
 
   private RepeatedMeasurements() {}
 
   static Map<String, Object> measure(String name, int warmup, int samples, TimedCall call) {
-    List<RequestResult> warmupResults = run(warmup, call);
+    AtomicInteger invocations = new AtomicInteger();
+    TimedCall counted =
+        () -> {
+          invocations.incrementAndGet();
+          call.run();
+        };
+    List<RequestResult> warmupResults = run(warmup, counted);
     failIfUnexpected(name + " warmup", warmupResults);
-    List<RequestResult> measured = run(samples, call);
+    List<RequestResult> measured = run(samples, counted);
     failIfUnexpected(name, measured);
     WorkloadStats stats = new WorkloadStats(measured, 0);
     Map<String, Object> report = new LinkedHashMap<>();
@@ -20,8 +27,17 @@ final class RepeatedMeasurements {
     report.put("warmupCount", warmup);
     report.put("measuredSamples", samples);
     report.put("successfulSampleCount", stats.successful());
+    report.put("actualInvocations", invocations.get());
     report.putAll(WorkloadStats.latencyReport(stats.successfulLatency()));
     report.put("percentileMethod", LatencyStats.PERCENTILE_METHOD);
+    if (invocations.get() != warmup + samples) {
+      throw new IllegalStateException(
+          name
+              + " invocation count mismatch: expected "
+              + (warmup + samples)
+              + " but observed "
+              + invocations.get());
+    }
     return report;
   }
 

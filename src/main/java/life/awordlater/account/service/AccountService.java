@@ -15,8 +15,10 @@ import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
 import life.awordlater.shared.configuration.properties.SessionProperties;
+import life.awordlater.shared.exception.ApplicationException;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
+import life.awordlater.shared.exception.PersistenceExceptionClassifier;
 import life.awordlater.shared.security.TokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +40,7 @@ public class AccountService {
   private final Clock clock;
   private final SessionProperties sessionProperties;
   private final SecurityProperties securityProperties;
+  private final PersistenceExceptionClassifier persistence;
   private String dummyHash;
 
   @PostConstruct
@@ -52,7 +55,7 @@ public class AccountService {
       throw new BusinessException(ErrorCode.VALIDATION_ERROR);
     }
     if (accounts.existsByEmail(input.normalizedEmail())) {
-      throw new BusinessException(ErrorCode.CONFLICT);
+      throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
     }
     try {
       AccountEntity account =
@@ -64,7 +67,10 @@ public class AccountService {
                   false));
       return issueToken(account.getId());
     } catch (DataIntegrityViolationException exception) {
-      throw new BusinessException(ErrorCode.CONFLICT, exception);
+      if (persistence.duplicateEmail(exception)) {
+        throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS, exception);
+      }
+      throw new ApplicationException(ErrorCode.DATA_INTEGRITY_ERROR, exception);
     }
   }
 

@@ -1,6 +1,5 @@
 package life.awordlater.shared.security;
 
-import jakarta.servlet.http.HttpServletResponse;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +22,11 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http, BearerTokenFilter bearerTokenFilter)
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http,
+      BearerTokenFilter bearerTokenFilter,
+      EmptyAuthenticationEntryPoint authenticationEntryPoint,
+      EmptyAccessDeniedHandler accessDeniedHandler)
       throws Exception {
     return http.csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
@@ -43,9 +46,9 @@ public class SecurityConfig {
                     .denyAll())
         .exceptionHandling(
             handling ->
-                handling.authenticationEntryPoint(
-                    (request, response, exception) ->
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
+                handling
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler))
         .addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class)
         .cors(Customizer.withDefaults())
         .build();

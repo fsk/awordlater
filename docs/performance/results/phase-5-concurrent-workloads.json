@@ -1,0 +1,4394 @@
+{
+  "environment" : {
+    "os" : "Mac OS X 15.2",
+    "arch" : "aarch64",
+    "java" : "21.0.2",
+    "processors" : 8,
+    "maxHeapBytes" : 4294967296,
+    "jvmArgs" : [ "-javaagent:/Users/fsk/.m2/repository/org/jacoco/org.jacoco.agent/0.8.13/org.jacoco.agent-0.8.13-runtime.jar=destfile=/Users/fsk/Desktop/coding/awordlater/target/jacoco.exec,excludes=**/*MapperImpl.class" ],
+    "postgresImage" : "postgres:17",
+    "mode" : "full",
+    "timestamp" : "2026-12-29T12:01:08.584773Z",
+    "capacityDisclaimer" : "Local Testcontainers results describe this environment and are not production capacity claims."
+  },
+  "dataset" : "medium",
+  "implementationVariant" : "phase-5-corrected-harness",
+  "historicalStatus" : "Phase 4.3 concurrent workloads reused one mutated MEDIUM fixture and are SUPERSEDED.",
+  "wordCreate1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 562.3075414578807,
+    "successfulRequestsPerSecond" : 562.3075414578807,
+    "wallClockMs" : 177.838625,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.071375,
+      "maxMs" : 11.016291,
+      "meanMs" : 1.74761333,
+      "stdDevMs" : 1.0698070381510187,
+      "p50Ms" : 1.58375,
+      "p95Ms" : 2.645458,
+      "p99Ms" : 4.622875
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 7,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 1.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677817190504291,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817216141583,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817243565041,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817268932250,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817294990083,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817324540541,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817351576958,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 7,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreateSame1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 825.0947008631126,
+    "successfulRequestsPerSecond" : 825.0947008631126,
+    "wallClockMs" : 121.198209,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.737375,
+      "maxMs" : 2.509041,
+      "meanMs" : 1.19732168,
+      "stdDevMs" : 0.3436165704574019,
+      "p50Ms" : 1.120667,
+      "p95Ms" : 1.878542,
+      "p99Ms" : 2.470666
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 2,
+      "averageActiveConnections" : 1.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677817428386833,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817455584541,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817484019458,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817511565916,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817537872291,
+        "active" : 2,
+        "idle" : 8,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planCreate1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 475.0955867377998,
+    "successfulRequestsPerSecond" : 475.0955867377998,
+    "wallClockMs" : 210.483959,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.338084,
+      "maxMs" : 8.627791,
+      "meanMs" : 2.08885665,
+      "stdDevMs" : 0.8147392884489805,
+      "p50Ms" : 1.969125,
+      "p95Ms" : 2.882208,
+      "p99Ms" : 5.274959
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 8,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.875,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677817602150333,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817631416583,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817657077833,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817682339083,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817707842166,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817735577375,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817762847208,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817789929333,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 8,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planCreateSame1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 538.025391075323,
+    "successfulRequestsPerSecond" : 538.025391075323,
+    "wallClockMs" : 185.864834,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.27475,
+      "maxMs" : 3.114,
+      "meanMs" : 1.84502003,
+      "stdDevMs" : 0.36509172364493475,
+      "p50Ms" : 1.790875,
+      "p95Ms" : 2.448209,
+      "p99Ms" : 2.852208
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 8,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.875,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677817859265000,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817884564250,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817909965916,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817935368125,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817960835916,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677817988049125,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818013238083,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818043072916,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 7,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planReplay1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 897.9209762196853,
+    "successfulRequestsPerSecond" : 897.9209762196853,
+    "wallClockMs" : 111.368375,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.452,
+      "maxMs" : 8.9405,
+      "meanMs" : 1.1043367099999999,
+      "stdDevMs" : 1.2557989429654162,
+      "p50Ms" : 0.728209,
+      "p95Ms" : 3.746833,
+      "p99Ms" : 6.26975
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.8,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818093595583,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818119460875,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818145850375,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818171015458,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818196595333,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planReplaySame1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1438.7505889885224,
+    "successfulRequestsPerSecond" : 1438.7505889885224,
+    "wallClockMs" : 69.50475,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.433292,
+      "maxMs" : 1.423792,
+      "meanMs" : 0.68719379,
+      "stdDevMs" : 0.16542159726145556,
+      "p50Ms" : 0.652958,
+      "p95Ms" : 0.942375,
+      "p99Ms" : 1.17325
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.6666666666666666,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818226313750,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818251752208,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818277895333,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "usage1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1868.4182165694017,
+    "successfulRequestsPerSecond" : 1868.4182165694017,
+    "wallClockMs" : 53.521208,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.383041,
+      "maxMs" : 1.346375,
+      "meanMs" : 0.52880127,
+      "stdDevMs" : 0.1212689646003857,
+      "p50Ms" : 0.508875,
+      "p95Ms" : 0.687125,
+      "p99Ms" : 0.901666
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.6666666666666666,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818314731541,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818340786083,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818366092583,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 708
+    }
+  },
+  "usageSame1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1837.7778428351132,
+    "successfulRequestsPerSecond" : 1837.7778428351132,
+    "wallClockMs" : 54.413541,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.392583,
+      "maxMs" : 1.058875,
+      "meanMs" : 0.5376487600000001,
+      "stdDevMs" : 0.12801081260731947,
+      "p50Ms" : 0.505958,
+      "p95Ms" : 0.77625,
+      "p99Ms" : 1.00975
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.6666666666666666,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818386135666,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818411719416,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818437096250,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 701
+    }
+  },
+  "mixed1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 764.8171331030147,
+    "successfulRequestsPerSecond" : 764.8171331030147,
+    "wallClockMs" : 130.750209,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.779,
+      "maxMs" : 2.237125,
+      "meanMs" : 1.29842132,
+      "stdDevMs" : 0.353442353125151,
+      "p50Ms" : 1.277208,
+      "p95Ms" : 1.928833,
+      "p99Ms" : 2.10725
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.6,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818459491583,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818484616750,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818510814666,
+        "active" : 1,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818539048083,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818564568875,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "mixedSame1" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 737.2431554511328,
+    "successfulRequestsPerSecond" : 737.2431554511328,
+    "wallClockMs" : 135.640459,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.764958,
+      "maxMs" : 2.641584,
+      "meanMs" : 1.34719371,
+      "stdDevMs" : 0.39808918385557,
+      "p50Ms" : 1.356292,
+      "p95Ms" : 1.972,
+      "p99Ms" : 2.451041
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 1,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 6,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 1,
+      "averageActiveConnections" : 0.8333333333333334,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818638657083,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818663781208,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818689945000,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818715091916,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818740145958,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818765463458,
+        "active" : 1,
+        "idle" : 9,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreate5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2350.4869915235563,
+    "successfulRequestsPerSecond" : 2350.4869915235563,
+    "wallClockMs" : 42.544375,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.273792,
+      "maxMs" : 4.979083,
+      "meanMs" : 2.08765959,
+      "stdDevMs" : 0.6661213143119569,
+      "p50Ms" : 1.865541,
+      "p95Ms" : 3.12325,
+      "p99Ms" : 4.508959
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 2.5,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818822352625,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818847525541,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreateSame5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1309.2718323663858,
+    "successfulRequestsPerSecond" : 1309.2718323663858,
+    "wallClockMs" : 76.378333,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.760292,
+      "maxMs" : 4.788042,
+      "meanMs" : 3.72791043,
+      "stdDevMs" : 0.32822678747516626,
+      "p50Ms" : 3.68425,
+      "p95Ms" : 4.240792,
+      "p99Ms" : 4.329916
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 3.3333333333333335,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677818916729166,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818941768583,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677818969395791,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 4,
+      "maxUngrantedLocks" : 4,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planCreate5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1285.589388868601,
+    "successfulRequestsPerSecond" : 1285.589388868601,
+    "wallClockMs" : 77.785334,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.929666,
+      "maxMs" : 10.0565,
+      "meanMs" : 3.71262879,
+      "stdDevMs" : 1.9206490361581414,
+      "p50Ms" : 2.946625,
+      "p95Ms" : 9.560667,
+      "p99Ms" : 10.047833
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 3.3333333333333335,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819045349708,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819074628791,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819099940250,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planCreateSame5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 571.8352541260458,
+    "successfulRequestsPerSecond" : 571.8352541260458,
+    "wallClockMs" : 174.875542,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 2.164334,
+      "maxMs" : 17.741416,
+      "meanMs" : 8.57523839,
+      "stdDevMs" : 2.2320471946670817,
+      "p50Ms" : 8.291333,
+      "p95Ms" : 11.672125,
+      "p99Ms" : 17.528541
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 7,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 4.285714285714286,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819166970416,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819192052375,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819217437208,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819243777750,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819271067500,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819296177250,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819324994375,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 7,
+      "maxWaitingSessions" : 4,
+      "maxUngrantedLocks" : 4,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planReplay5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 4840.45637952547,
+    "successfulRequestsPerSecond" : 4840.45637952547,
+    "wallClockMs" : 20.659209,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.667833,
+      "maxMs" : 1.6195,
+      "meanMs" : 0.99848004,
+      "stdDevMs" : 0.18645724757859167,
+      "p50Ms" : 0.983833,
+      "p95Ms" : 1.370167,
+      "p99Ms" : 1.491542
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819393415291,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planReplaySame5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1129.3394912300746,
+    "successfulRequestsPerSecond" : 1129.3394912300746,
+    "wallClockMs" : 88.547333,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.441958,
+      "maxMs" : 16.914208,
+      "meanMs" : 4.36273618,
+      "stdDevMs" : 3.8960953430051366,
+      "p50Ms" : 2.620083,
+      "p95Ms" : 13.697708,
+      "p99Ms" : 16.867125
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 3.75,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819434113708,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819459273416,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819485518791,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819514896416,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 4,
+      "maxUngrantedLocks" : 4,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "usage5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 5194.130632385405,
+    "successfulRequestsPerSecond" : 5194.130632385405,
+    "wallClockMs" : 19.2525,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.633041,
+      "maxMs" : 2.107167,
+      "meanMs" : 0.92950457,
+      "stdDevMs" : 0.2742672523212047,
+      "p50Ms" : 0.851041,
+      "p95Ms" : 1.254917,
+      "p99Ms" : 2.0455
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819540592166,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 708
+    }
+  },
+  "usageSame5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2545.643969136511,
+    "successfulRequestsPerSecond" : 2545.643969136511,
+    "wallClockMs" : 39.282791,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.062334,
+      "maxMs" : 2.620833,
+      "meanMs" : 1.91596751,
+      "stdDevMs" : 0.14355565582907226,
+      "p50Ms" : 1.916875,
+      "p95Ms" : 2.082042,
+      "p99Ms" : 2.244042
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 2.5,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819577627208,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819603730750,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 4,
+      "maxUngrantedLocks" : 4,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 701
+    }
+  },
+  "mixed5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2360.8082226950396,
+    "successfulRequestsPerSecond" : 2360.8082226950396,
+    "wallClockMs" : 42.358375,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.05375,
+      "maxMs" : 3.454125,
+      "meanMs" : 2.06648628,
+      "stdDevMs" : 0.5372873255856416,
+      "p50Ms" : 2.106875,
+      "p95Ms" : 2.836834,
+      "p99Ms" : 3.112167
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 6,
+      "averageActiveConnections" : 3.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819634600083,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819661963916,
+        "active" : 6,
+        "idle" : 4,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "mixedSame5" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 964.5701332915353,
+    "successfulRequestsPerSecond" : 964.5701332915353,
+    "wallClockMs" : 103.673125,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 2.364333,
+      "maxMs" : 6.285167,
+      "meanMs" : 5.06064544,
+      "stdDevMs" : 0.5067508212638258,
+      "p50Ms" : 5.142959,
+      "p95Ms" : 5.706667,
+      "p99Ms" : 6.009583
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 5,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 5,
+      "averageActiveConnections" : 3.75,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819725125625,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819750526541,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819780577166,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819805655750,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "maxWaitingSessions" : 4,
+      "maxUngrantedLocks" : 4,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreate10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 3407.4452679103842,
+    "successfulRequestsPerSecond" : 3407.4452679103842,
+    "wallClockMs" : 29.3475,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.046458,
+      "maxMs" : 6.489042,
+      "meanMs" : 2.81384542,
+      "stdDevMs" : 1.0002531199644569,
+      "p50Ms" : 2.661166,
+      "p95Ms" : 4.46025,
+      "p99Ms" : 5.334958
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819876564958,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819901771666,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreateSame10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1267.2758850477362,
+    "successfulRequestsPerSecond" : 1267.2758850477362,
+    "wallClockMs" : 78.909416,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.932291,
+      "maxMs" : 9.779041,
+      "meanMs" : 7.53359163,
+      "stdDevMs" : 1.1220483084113375,
+      "p50Ms" : 7.507709,
+      "p95Ms" : 8.999167,
+      "p99Ms" : 9.17825
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 6.25,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677819961827125,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677819987025375,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820012545833,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820037878041,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planCreate10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2127.5954297292783,
+    "successfulRequestsPerSecond" : 2127.5954297292783,
+    "wallClockMs" : 47.001417,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.772666,
+      "maxMs" : 10.294875,
+      "meanMs" : 4.43618832,
+      "stdDevMs" : 1.8353088495798573,
+      "p50Ms" : 3.963917,
+      "p95Ms" : 8.560208,
+      "p99Ms" : 9.8835
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820093433875,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820118547000,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 2,
+      "maxUngrantedLocks" : 1,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planCreateSame10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 743.2987013620266,
+    "successfulRequestsPerSecond" : 743.2987013620266,
+    "wallClockMs" : 134.535416,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 5.583541,
+      "maxMs" : 17.216042,
+      "meanMs" : 12.85858828,
+      "stdDevMs" : 1.542748058353121,
+      "p50Ms" : 12.924875,
+      "p95Ms" : 15.2975,
+      "p99Ms" : 15.611916
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 6,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 7.5,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820184634916,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820209823250,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820236723000,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820262947250,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820288166791,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820313739500,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planReplay10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 6687.882413116382,
+    "successfulRequestsPerSecond" : 6687.882413116382,
+    "wallClockMs" : 14.952416,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.737125,
+      "maxMs" : 2.725541,
+      "meanMs" : 1.40805421,
+      "stdDevMs" : 0.40221198067950076,
+      "p50Ms" : 1.335959,
+      "p95Ms" : 2.217958,
+      "p99Ms" : 2.352667
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820364086041,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 0,
+      "waitingSamplePercentage" : 0.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planReplaySame10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1967.3114674270666,
+    "successfulRequestsPerSecond" : 1967.3114674270666,
+    "wallClockMs" : 50.830792,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.131917,
+      "maxMs" : 6.56225,
+      "meanMs" : 4.86308995,
+      "stdDevMs" : 0.8593414312887875,
+      "p50Ms" : 4.866167,
+      "p95Ms" : 6.417958,
+      "p99Ms" : 6.558916
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 9,
+      "averageActiveConnections" : 4.5,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820400218666,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820425672875,
+        "active" : 9,
+        "idle" : 1,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "usage10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 6333.740761764069,
+    "successfulRequestsPerSecond" : 6333.740761764069,
+    "wallClockMs" : 15.788458,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.677334,
+      "maxMs" : 3.022875,
+      "meanMs" : 1.49734129,
+      "stdDevMs" : 0.43750031857358196,
+      "p50Ms" : 1.465542,
+      "p95Ms" : 2.0865,
+      "p99Ms" : 2.835833
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820470640166,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 1,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 708
+    }
+  },
+  "usageSame10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2301.785165597675,
+    "successfulRequestsPerSecond" : 2301.785165597675,
+    "wallClockMs" : 43.444541,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.509292,
+      "maxMs" : 5.662208,
+      "meanMs" : 4.1001533199999995,
+      "stdDevMs" : 0.6993390362892357,
+      "p50Ms" : 4.109375,
+      "p95Ms" : 5.2635,
+      "p99Ms" : 5.59525
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 1,
+      "averagePendingThreads" : 0.5,
+      "pendingSamplePercentage" : 50.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820506260750,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820533974875,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 1
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 701
+    }
+  },
+  "mixed10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1481.9077659717316,
+    "successfulRequestsPerSecond" : 1481.9077659717316,
+    "wallClockMs" : 67.480583,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.487791,
+      "maxMs" : 24.552666,
+      "meanMs" : 6.37424037,
+      "stdDevMs" : 4.016787345888064,
+      "p50Ms" : 5.089833,
+      "p95Ms" : 14.206667,
+      "p99Ms" : 18.368167
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 6.666666666666667,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820570799291,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820596275125,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820621715000,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 2,
+      "maxUngrantedLocks" : 2,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "mixedSame10" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 874.9467715194711,
+    "successfulRequestsPerSecond" : 874.9467715194711,
+    "wallClockMs" : 114.292667,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.7345,
+      "maxMs" : 12.835458,
+      "meanMs" : 10.84962209,
+      "stdDevMs" : 1.694890835497036,
+      "p50Ms" : 11.116916,
+      "p95Ms" : 11.989875,
+      "p99Ms" : 12.662959
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 10,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 7.4,
+      "maxPendingThreads" : 1,
+      "averagePendingThreads" : 0.2,
+      "pendingSamplePercentage" : 20.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820690601041,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820718827291,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 1
+      }, {
+        "timestampNanos" : 4677820744081750,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820770332291,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820798193833,
+        "active" : 7,
+        "idle" : 3,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 5,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 80.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreate20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 3539.4471383569885,
+    "successfulRequestsPerSecond" : 3539.4471383569885,
+    "wallClockMs" : 28.253,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.281,
+      "maxMs" : 12.614166,
+      "meanMs" : 5.10599503,
+      "stdDevMs" : 2.4141543641136405,
+      "p50Ms" : 4.60875,
+      "p95Ms" : 10.468708,
+      "p99Ms" : 12.339042
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 5,
+      "averagePendingThreads" : 2.5,
+      "pendingSamplePercentage" : 50.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820854910708,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820879992833,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 5
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 1,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "wordCreateSame20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1306.0826502423117,
+    "successfulRequestsPerSecond" : 1306.0826502423117,
+    "wallClockMs" : 76.564833,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.513542,
+      "maxMs" : 30.2845,
+      "meanMs" : 13.74328299,
+      "stdDevMs" : 4.615266713817491,
+      "p50Ms" : 14.429,
+      "p95Ms" : 21.349875,
+      "p99Ms" : 24.105417
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 6.666666666666667,
+      "maxPendingThreads" : 10,
+      "averagePendingThreads" : 6.666666666666667,
+      "pendingSamplePercentage" : 66.66666666666667,
+      "approximatePressureMs" : 50,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677820934124500,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677820959531041,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      }, {
+        "timestampNanos" : 4677820984823208,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10100,
+      "wordMeanings" : 20100,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planCreate20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2660.92495827071,
+    "successfulRequestsPerSecond" : 2660.92495827071,
+    "wallClockMs" : 37.580917,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.737041,
+      "maxMs" : 14.882166,
+      "meanMs" : 6.89999954,
+      "stdDevMs" : 2.8514661609748044,
+      "p50Ms" : 6.590666,
+      "p95Ms" : 12.361917,
+      "p99Ms" : 13.65925
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 10,
+      "averagePendingThreads" : 5.0,
+      "pendingSamplePercentage" : 50.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821062280250,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821087332416,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 1,
+      "maxUngrantedLocks" : 2,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planCreateSame20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 669.9649397967495,
+    "successfulRequestsPerSecond" : 669.9649397967495,
+    "wallClockMs" : 149.261542,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 2.494333,
+      "maxMs" : 55.231,
+      "meanMs" : 25.33261003,
+      "stdDevMs" : 10.133030947529594,
+      "p50Ms" : 24.462333,
+      "p95Ms" : 41.543208,
+      "p99Ms" : 53.644041
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 6,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 7.5,
+      "maxPendingThreads" : 11,
+      "averagePendingThreads" : 6.5,
+      "pendingSamplePercentage" : 66.66666666666667,
+      "approximatePressureMs" : 100,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821144940916,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821170965416,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      }, {
+        "timestampNanos" : 4677821196125666,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      }, {
+        "timestampNanos" : 4677821223205458,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 11
+      }, {
+        "timestampNanos" : 4677821254139541,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 8
+      }, {
+        "timestampNanos" : 4677821282396291,
+        "active" : 5,
+        "idle" : 5,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 200,
+      "planEvents" : 900,
+      "usageDaily" : 700
+    }
+  },
+  "planReplay20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 5914.549662048546,
+    "successfulRequestsPerSecond" : 5914.549662048546,
+    "wallClockMs" : 16.907458,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.940708,
+      "maxMs" : 9.770375,
+      "meanMs" : 3.00123831,
+      "stdDevMs" : 1.9890342209251675,
+      "p50Ms" : 2.385917,
+      "p95Ms" : 7.161417,
+      "p99Ms" : 9.547375
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821342831125,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 2,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "planReplaySame20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 1902.0190845551715,
+    "successfulRequestsPerSecond" : 1902.0190845551715,
+    "wallClockMs" : 52.575708,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 3.472375,
+      "maxMs" : 22.900083,
+      "meanMs" : 8.835154130000001,
+      "stdDevMs" : 3.385289789489612,
+      "p50Ms" : 9.216917,
+      "p95Ms" : 14.037416,
+      "p99Ms" : 18.912833
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 3.3333333333333335,
+      "maxPendingThreads" : 10,
+      "averagePendingThreads" : 3.3333333333333335,
+      "pendingSamplePercentage" : 33.333333333333336,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821380217083,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821407760291,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      }, {
+        "timestampNanos" : 4677821432818458,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "timedOperation" : "PlanService.createOrReplay",
+    "fixtureSqlIncluded" : false,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    }
+  },
+  "usage20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 6708.970302541687,
+    "successfulRequestsPerSecond" : 6708.970302541687,
+    "wallClockMs" : 14.905417,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 0.586209,
+      "maxMs" : 9.088542,
+      "meanMs" : 2.6372732599999997,
+      "stdDevMs" : 1.7433183331558888,
+      "p50Ms" : 2.1295,
+      "p95Ms" : 6.460542,
+      "p99Ms" : 7.675292
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 0,
+      "averageActiveConnections" : 0.0,
+      "maxPendingThreads" : 0,
+      "averagePendingThreads" : 0.0,
+      "pendingSamplePercentage" : 0.0,
+      "approximatePressureMs" : 0,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821451545875,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 1,
+      "maxWaitingSessions" : 0,
+      "maxUngrantedLocks" : 1,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 708
+    }
+  },
+  "usageSame20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2495.97523992562,
+    "successfulRequestsPerSecond" : 2495.97523992562,
+    "wallClockMs" : 40.0645,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.095959,
+      "maxMs" : 11.928459,
+      "meanMs" : 7.21449168,
+      "stdDevMs" : 1.7776871293980074,
+      "p50Ms" : 7.776584,
+      "p95Ms" : 8.081416,
+      "p99Ms" : 11.906917
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 10,
+      "averagePendingThreads" : 5.0,
+      "pendingSamplePercentage" : 50.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821484866583,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821510819416,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 701
+    }
+  },
+  "mixed20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 2745.948270947769,
+    "successfulRequestsPerSecond" : 2745.948270947769,
+    "wallClockMs" : 36.417292,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.265959,
+      "maxMs" : 15.582333,
+      "meanMs" : 6.40734966,
+      "stdDevMs" : 3.0515727128136367,
+      "p50Ms" : 5.85575,
+      "p95Ms" : 12.004208,
+      "p99Ms" : 14.202458
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : false,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 5.0,
+      "maxPendingThreads" : 10,
+      "averagePendingThreads" : 5.0,
+      "pendingSamplePercentage" : 50.0,
+      "approximatePressureMs" : 25,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821544375500,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821571953000,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 2,
+      "maxWaitingSessions" : 3,
+      "maxUngrantedLocks" : 3,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "mixedSame20" : {
+    "attemptedRequests" : 100,
+    "successfulRequests" : 100,
+    "expectedRejections" : 0,
+    "unexpectedFailures" : 0,
+    "timeouts" : 0,
+    "errorPercentage" : 0.0,
+    "attemptedRequestsPerSecond" : 945.9828022029329,
+    "successfulRequestsPerSecond" : 945.9828022029329,
+    "wallClockMs" : 105.710167,
+    "successfulLatency" : {
+      "sampleCount" : 100,
+      "empty" : false,
+      "minMs" : 1.983958,
+      "maxMs" : 72.60125,
+      "meanMs" : 19.10252164,
+      "stdDevMs" : 10.201847880249218,
+      "p50Ms" : 20.282833,
+      "p95Ms" : 32.196458,
+      "p99Ms" : 63.167
+    },
+    "rejectionLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "failedLatency" : {
+      "sampleCount" : 0,
+      "empty" : true,
+      "minMs" : null,
+      "maxMs" : null,
+      "meanMs" : null,
+      "stdDevMs" : null,
+      "p50Ms" : null,
+      "p95Ms" : null,
+      "p99Ms" : null
+    },
+    "errorSummaries" : [ ],
+    "percentileMethod" : "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples",
+    "workers" : 20,
+    "sameAccount" : true,
+    "hikari" : {
+      "available" : true,
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 4,
+      "samplingDurationMs" : 0.0,
+      "configuredMaximumPoolSize" : 10,
+      "maxActiveConnections" : 10,
+      "averageActiveConnections" : 7.5,
+      "maxPendingThreads" : 11,
+      "averagePendingThreads" : 8.0,
+      "pendingSamplePercentage" : 75.0,
+      "approximatePressureMs" : 75,
+      "zeroPendingDoesNotProveNoWait" : "A zero pending sample does not prove that no connection wait occurred between samples.",
+      "samples" : [ {
+        "timestampNanos" : 4677821629071875,
+        "active" : 0,
+        "idle" : 10,
+        "total" : 10,
+        "pending" : 0
+      }, {
+        "timestampNanos" : 4677821658749416,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 11
+      }, {
+        "timestampNanos" : 4677821685220291,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 10
+      }, {
+        "timestampNanos" : 4677821713826750,
+        "active" : 10,
+        "idle" : 0,
+        "total" : 10,
+        "pending" : 11
+      } ]
+    },
+    "postgresLocks" : {
+      "samplingIntervalMs" : 25,
+      "sampleCount" : 3,
+      "maxWaitingSessions" : 8,
+      "maxUngrantedLocks" : 8,
+      "waitingSamplePercentage" : 100.0,
+      "interpretation" : "PostgreSQL lock waits are sampled independently from Hikari pending threads."
+    },
+    "accountType" : "premium",
+    "dictionarySize" : 100,
+    "initialCounts" : {
+      "words" : 10000,
+      "wordMeanings" : 20000,
+      "wordSynonyms" : 13334,
+      "plans" : 100,
+      "planEvents" : 700,
+      "usageDaily" : 700
+    },
+    "finalCounts" : {
+      "words" : 10050,
+      "wordMeanings" : 20050,
+      "wordSynonyms" : 13334,
+      "plans" : 150,
+      "planEvents" : 800,
+      "usageDaily" : 700
+    }
+  },
+  "unexpectedScenarioFailures" : [ ]
+}

@@ -49,7 +49,7 @@ public class PlanService {
     }
     List<UUID> wordIds = words.findIdsByOwnerId(account.id());
     if (wordIds.isEmpty()) {
-      throw new BusinessException(ErrorCode.CONFLICT);
+      throw new BusinessException(ErrorCode.EMPTY_DICTIONARY);
     }
     ReminderPlanner.Schedule schedule =
         planner.plan(startAt, body.minutes(), body.count(), wordIds, account.zone());
@@ -66,7 +66,7 @@ public class PlanService {
   private List<ReminderEventResponse> replay(
       PlanEntity existing, Instant startAt, PlanRequest body) {
     if (!existing.matchesRequest(startAt, body.minutes(), body.count())) {
-      throw new BusinessException(ErrorCode.CONFLICT);
+      throw new BusinessException(ErrorCode.PLAN_IDEMPOTENCY_CONFLICT);
     }
     return planMapper.toResponses(existing.getEvents());
   }

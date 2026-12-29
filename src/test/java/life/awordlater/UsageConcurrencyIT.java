@@ -189,7 +189,7 @@ class UsageConcurrencyIT {
                         account, clientPlanId, index % 2 == 0 ? first : second));
 
     assertThat(outcome.successes()).isEqualTo(4);
-    assertThat(outcome.rejections(ErrorCode.CONFLICT)).isEqualTo(4);
+    assertThat(outcome.rejections(ErrorCode.PLAN_IDEMPOTENCY_CONFLICT)).isEqualTo(4);
     assertThat(outcome.rejected()).isEqualTo(4);
     assertThat(outcome.unexpected()).isEmpty();
     assertThat(planCount(account.id())).isEqualTo(1);

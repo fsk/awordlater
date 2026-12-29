@@ -123,7 +123,7 @@ class WordIdProjectionIT {
                     new PlanRequest(FixedClockConfiguration.PLAN_START, 12, 2)))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.CONFLICT);
+        .isEqualTo(ErrorCode.EMPTY_DICTIONARY);
   }
 
   private UUID saveWord(UUID ownerId, String word, List<String> meanings, List<String> synonyms) {

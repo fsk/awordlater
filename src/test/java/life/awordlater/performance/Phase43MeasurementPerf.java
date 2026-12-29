@@ -16,8 +16,6 @@ import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import life.awordlater.FixedClockConfiguration;
-import life.awordlater.account.repository.AccountRepository;
-import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.account.service.SessionAccountLookup;
 import life.awordlater.plan.dto.request.PlanRequest;
 import life.awordlater.plan.service.PlanService;
@@ -42,7 +40,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
-@Import({FixedClockConfiguration.class, SqlCaptureConfiguration.class})
+@Import({
+  FixedClockConfiguration.class,
+  SqlCaptureConfiguration.class,
+  SessionLookupBenchmarkConfiguration.class
+})
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class Phase43MeasurementPerf {
 
@@ -56,8 +58,7 @@ class Phase43MeasurementPerf {
   @Autowired PlanService planService;
   @Autowired UsageService usageService;
   @Autowired SessionAccountLookup sessions;
-  @Autowired SessionRepository sessionRepository;
-  @Autowired AccountRepository accounts;
+  @Autowired TwoQuerySessionLookup previousSessions;
   @Autowired TransactionTemplate transactions;
   @Autowired EntityManagerFactory entityManagerFactory;
   @Autowired DataSource dataSource;
@@ -68,10 +69,10 @@ class Phase43MeasurementPerf {
     ExplainCollector explains = new ExplainCollector(jdbc, mapper);
     Map<String, Object> report = new LinkedHashMap<>();
     report.put("environment", BenchmarkEnvironment.capture(POSTGRES));
-    report.put("implementationVariant", "phase-4-3-corrected-harness");
+    report.put("implementationVariant", "phase-5-corrected-harness");
     report.put(
         "historicalStatus",
-        "Phase 4.2 measurements are SUPERSEDED. HEAVY plan creation was INVALID_FIXTURE.");
+        "Phase 4.2 measurements are SUPERSEDED. Phase 4.3 session, listing warm-up, and ordinary-only replay numbers are SUPERSEDED.");
     List<Map<String, Object>> datasets = new ArrayList<>();
     List<String> limitations = new ArrayList<>();
 
@@ -92,7 +93,7 @@ class Phase43MeasurementPerf {
     Path output =
         Path.of(
             System.getProperty(
-                "performance.output", "docs/performance/results/phase-4-3-measurements.json"));
+                "performance.output", "docs/performance/results/phase-5-measurements.json"));
     Files.createDirectories(output.getParent());
     mapper.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), report);
     assertThat(datasets).isNotEmpty();
@@ -130,6 +131,9 @@ class Phase43MeasurementPerf {
     dataset.put("wordWrites", measureWordWrites(selector.firstPremiumOrdinary(spec), state));
     dataset.put("planCreation", measurePlanCreation(spec, selector, state));
     dataset.put("planReplay", measurePlanReplay(selector.firstPremiumOrdinary(spec), state));
+    if (spec.hasExtraPremiumDictionary()) {
+      dataset.put("planReplayHeavy", measurePlanReplay(selector.extraPremium(spec), state));
+    }
     dataset.put("schedulingAllIds", measureIdLoadCost(listingAccount));
     dataset.put("executionPlans", collectPlans(explains, ordinary.id()));
     return dataset;
@@ -139,7 +143,6 @@ class Phase43MeasurementPerf {
     int warmup = BenchmarkIterations.listingWarmup(account.dictionarySize());
     int samples = BenchmarkIterations.listingSamples(account.dictionarySize());
     Statistics statistics = statistics();
-    RepeatedMeasurements.warmup(warmup, () -> wordService.list(account.principal()));
     Map<String, Object> result =
         RepeatedMeasurements.measure(
             "wordListing", warmup, samples, () -> wordService.list(account.principal()));
@@ -166,9 +169,6 @@ class Phase43MeasurementPerf {
     int warmup = BenchmarkIterations.warmup(BenchmarkIterations.Scenario.ID_PROJECTION);
     int samples = BenchmarkIterations.samples(BenchmarkIterations.Scenario.ID_PROJECTION);
     Statistics statistics = statistics();
-    RepeatedMeasurements.warmup(
-        warmup,
-        () -> transactions.executeWithoutResult(status -> words.findIdsByOwnerId(account.id())));
     Map<String, Object> result =
         RepeatedMeasurements.measure(
             "wordIdProjection",
@@ -202,7 +202,7 @@ class Phase43MeasurementPerf {
             String.class,
             java.sql.Timestamp.from(FixedClockConfiguration.NOW));
     Instant now = FixedClockConfiguration.NOW;
-    TwoQuerySessionLookup previous = new TwoQuerySessionLookup(sessionRepository, accounts);
+    TwoQuerySessionLookup previous = previousSessions;
     int warmup = BenchmarkIterations.warmup(BenchmarkIterations.Scenario.SESSION);
     int samples = BenchmarkIterations.samples(BenchmarkIterations.Scenario.SESSION);
     Map<String, Object> result = new LinkedHashMap<>();
@@ -238,6 +238,34 @@ class Phase43MeasurementPerf {
     var legacy = previous.findActiveByTokenDigest(validDigest, now);
     assertThat(current).isEqualTo(legacy);
     assertThat(current).isPresent();
+    assertThat(sessions.findActiveByTokenDigest(expiredDigest, now)).isEmpty();
+    assertThat(previous.findActiveByTokenDigest(expiredDigest, now)).isEmpty();
+    assertThat(sessions.findActiveByTokenDigest("b".repeat(64), now)).isEmpty();
+    assertThat(previous.findActiveByTokenDigest("b".repeat(64), now)).isEmpty();
+    UUID missingAccountId = UUID.fromString("10000000-0000-4000-8000-00000000aa01");
+    String missingAccountDigest = "c".repeat(64);
+    jdbc.update(
+        """
+        insert into accounts(
+            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+        values (?, 'missing-account@example.org', 'benchmark-hash', 'UTC', false, ?, ?, 0)
+        """,
+        missingAccountId,
+        java.sql.Timestamp.from(now),
+        java.sql.Timestamp.from(now));
+    jdbc.update(
+        """
+        insert into sessions(id, token_digest, owner_id, expires_at, created_at, updated_at)
+        values (gen_random_uuid(), ?, ?, ?, ?, ?)
+        """,
+        missingAccountDigest,
+        missingAccountId,
+        java.sql.Timestamp.from(now.plusSeconds(60)),
+        java.sql.Timestamp.from(now),
+        java.sql.Timestamp.from(now));
+    jdbc.update("delete from accounts where id = ?", missingAccountId);
+    assertThat(sessions.findActiveByTokenDigest(missingAccountDigest, now)).isEmpty();
+    assertThat(previous.findActiveByTokenDigest(missingAccountDigest, now)).isEmpty();
     sql().clear();
     sessions.findActiveByTokenDigest(validDigest, now);
     result.put("currentSql", SqlMetrics.capture(sql()));
@@ -245,6 +273,10 @@ class Phase43MeasurementPerf {
     previous.findActiveByTokenDigest(validDigest, now);
     result.put("previousSql", SqlMetrics.capture(sql()));
     result.put("equivalentPrincipal", true);
+    result.put("equivalentExpired", true);
+    result.put("equivalentMissing", true);
+    result.put("equivalentMissingAccount", true);
+    result.put("previousTransactional", true);
     result.put("passwordHashExposed", false);
     return result;
   }
@@ -549,6 +581,7 @@ class Phase43MeasurementPerf {
 
   private Map<String, Object> measurePlanReplay(
       BenchmarkAccounts.FixtureAccount account, FixtureState state) {
+    new BenchmarkAccounts(jdbc).requireDictionarySize(account, account.dictionarySize());
     Set<UUID> originalPlans = state.planIds(account.id());
     List<FixtureState.UsageRow> usage = state.usage(account.id());
     int warmup = BenchmarkIterations.warmup(BenchmarkIterations.Scenario.PLAN_REPLAY);
@@ -562,15 +595,12 @@ class Phase43MeasurementPerf {
       planService.createOrReplay(account.principal(), clientPlanId, request);
       int remindersBefore = state.reminderTotal(account.id());
       int plansBefore = state.planCount(account.id(), clientPlanId);
-      RepeatedMeasurements.warmup(
-          warmup, () -> planService.createOrReplay(account.principal(), clientPlanId, request));
       Map<String, Object> sample =
           RepeatedMeasurements.measure(
               "planReplay" + count,
-              0,
+              warmup,
               samples,
               () -> planService.createOrReplay(account.principal(), clientPlanId, request));
-      sample.put("warmupCount", warmup);
       sql().clear();
       var events = planService.createOrReplay(account.principal(), clientPlanId, request);
       sample.put("requestedReminderCount", count);
@@ -579,8 +609,15 @@ class Phase43MeasurementPerf {
       sample.put("planCountUnchanged", state.planCount(account.id(), clientPlanId) == plansBefore);
       sample.put("sql", SqlMetrics.capture(sql()));
       sample.put("timedOperation", "PlanService.createOrReplay");
+      sample.put("dictionarySize", account.dictionarySize());
       assertThat(events).hasSize(count);
+      assertThat(events).extracting(event -> event.at()).isSorted();
       assertThat(state.reminderTotal(account.id())).isEqualTo(remindersBefore);
+      assertThat(
+              sql().statements().stream()
+                  .map(SqlStatementCapture::normalize)
+                  .noneMatch(statement -> statement.contains(" from words")))
+          .isTrue();
       result.put("count" + count, sample);
     }
     state.restorePlans(account.id(), originalPlans);
