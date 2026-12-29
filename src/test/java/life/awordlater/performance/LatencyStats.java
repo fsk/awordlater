@@ -4,6 +4,9 @@ import java.util.Arrays;
 
 final class LatencyStats {
 
+  static final String PERCENTILE_METHOD =
+      "nearest-rank: index = min(n-1, max(0, ceil(p * n) - 1)) on sorted nanosecond samples";
+
   private final long[] samplesNanos;
 
   LatencyStats(long[] samplesNanos) {
@@ -11,15 +14,59 @@ final class LatencyStats {
     Arrays.sort(this.samplesNanos);
   }
 
+  boolean empty() {
+    return samplesNanos.length == 0;
+  }
+
   int samples() {
     return samplesNanos.length;
   }
 
-  double p50Ms() {
+  Double minMs() {
+    return empty() ? null : nanosToMs(samplesNanos[0]);
+  }
+
+  Double maxMs() {
+    return empty() ? null : nanosToMs(samplesNanos[samplesNanos.length - 1]);
+  }
+
+  Double meanMs() {
+    if (empty()) {
+      return null;
+    }
+    double sum = 0;
+    for (long sample : samplesNanos) {
+      sum += sample;
+    }
+    return nanosToMs(sum / samplesNanos.length);
+  }
+
+  Double stdDevMs() {
+    if (samplesNanos.length < 2) {
+      return null;
+    }
+    double meanNanos = 0;
+    for (long sample : samplesNanos) {
+      meanNanos += sample;
+    }
+    meanNanos /= samplesNanos.length;
+    double variance = 0;
+    for (long sample : samplesNanos) {
+      double delta = sample - meanNanos;
+      variance += delta * delta;
+    }
+    variance /= samplesNanos.length - 1;
+    return nanosToMs(Math.sqrt(variance));
+  }
+
+  Double p50Ms() {
     return percentileMs(0.50);
   }
 
-  double p95Ms() {
+  Double p95Ms() {
+    if (samplesNanos.length < 20) {
+      return null;
+    }
     return percentileMs(0.95);
   }
 
@@ -30,17 +77,16 @@ final class LatencyStats {
     return percentileMs(0.99);
   }
 
-  double minMs() {
-    return samplesNanos[0] / 1_000_000.0;
-  }
-
-  double maxMs() {
-    return samplesNanos[samplesNanos.length - 1] / 1_000_000.0;
-  }
-
-  private double percentileMs(double percentile) {
+  private Double percentileMs(double percentile) {
+    if (empty()) {
+      return null;
+    }
     int index =
         Math.min(samplesNanos.length - 1, (int) Math.ceil(percentile * samplesNanos.length) - 1);
-    return samplesNanos[Math.max(index, 0)] / 1_000_000.0;
+    return nanosToMs(samplesNanos[Math.max(index, 0)]);
+  }
+
+  private static double nanosToMs(double nanos) {
+    return nanos / 1_000_000.0;
   }
 }

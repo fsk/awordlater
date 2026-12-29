@@ -17,7 +17,6 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "words")
@@ -47,7 +46,6 @@ public class WordEntity extends VersionedEntity {
               foreignKey = @ForeignKey(name = "fk_word_meanings_word")))
   @OrderColumn(name = "position")
   @Column(name = "meaning", nullable = false, length = 300)
-  @BatchSize(size = 128)
   private List<String> meanings = new ArrayList<>();
 
   @ElementCollection(fetch = FetchType.LAZY)
@@ -60,7 +58,6 @@ public class WordEntity extends VersionedEntity {
               foreignKey = @ForeignKey(name = "fk_word_synonyms_word")))
   @OrderColumn(name = "position")
   @Column(name = "synonym", nullable = false, length = 150)
-  @BatchSize(size = 128)
   private List<String> synonyms = new ArrayList<>();
 
   @Builder

@@ -1,5 +1,7 @@
 # Phase 4.2 results
 
+**SUPERSEDED.** Independent Phase 4.3 review found fixture, sample-count, replay-boundary, batch-size labeling, Hikari sampling, and SQL-count problems. HEAVY plan creation is **INVALID_FIXTURE**. Batch-size comparisons that labeled results from a system property are **SUPERSEDED**. These historical numbers remain for traceability.
+
 These numbers were collected **after** the evidence-based production changes. Baseline numbers are in `docs/performance/phase-4-2-baseline.md`. Machine-readable after results: `docs/performance/results/phase-4-2-after.json`.
 
 ## Implemented changes

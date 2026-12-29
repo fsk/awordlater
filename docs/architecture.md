@@ -116,7 +116,7 @@ The only secondary words index is `idx_words_owner_updated ON words(owner_id, up
 
 `UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. Plan creation reads dictionary identifiers through `WordRepository.findIdsByOwnerId` and does not load `WordEntity` instances or meaning/synonym collections for scheduling.
 
-Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `@BatchSize(128)`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
+Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `hibernate.default_batch_fetch_size=128`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
 
 Native quota upserts still bypass Hibernate. `currentUsage()` reads counters through a constructor projection so a previously loaded `UsageDailyEntity` cannot return stale counts. `clearAutomatically` stays false, so unrelated managed entities remain managed.
 

@@ -1,5 +1,7 @@
 # Phase 4.2 baseline measurements
 
+**SUPERSEDED.** Independent Phase 4.3 review found fixture, sample-count, replay-boundary, batch-size labeling, Hikari sampling, and SQL-count problems. HEAVY plan creation is **INVALID_FIXTURE**. These historical numbers remain for traceability and are not a comparable baseline for Phase 4.3.
+
 These numbers were collected **before** production performance optimizations. Review findings B1–B5 were already implemented. Word listing still used `WordEntity` loading with `@BatchSize(32)`. Session authentication still issued two queries. Hibernate JDBC batching was disabled.
 
 Machine-readable source: `docs/performance/results/phase-4-2-baseline.json`.

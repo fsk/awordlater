@@ -44,7 +44,8 @@ The project has never been deployed. Development continues on a clean schema.
 | 3 Daily usage quota consistency | COMPLETED | UsageService owns local dates and explicit charge APIs; PostgreSQL upsert enforces insert and update limits; word/plan writes share the quota transaction |
 | 3.1 Quota review fixes | COMPLETED | Account locking is once per business operation; concurrency assertions are exact; service-level rollback and persistence-context reads are covered |
 | 4.1 Repository and persistence review | COMPLETED | Word ID projection, account lock encapsulation, write/read lock classification, multi-day concurrency, rollback cause checks, and usage input validation |
-| 4.2 Performance measurement and review fixes | COMPLETED | Review findings B1–B5 resolved. Baseline and after measurements recorded under `docs/performance/`. Evidence-based changes: session join projection, `@BatchSize(128)`, JDBC batch size 50. No V10 index migration. |
+| 4.2 Performance measurement and review fixes | COMPLETED | Review findings B1–B5 resolved. Baseline and after measurements recorded under `docs/performance/`. Evidence-based changes: session join projection, collection batch size 128, JDBC batch size 50. No V10 index migration. Phase 4.3 later marked those benchmark numbers SUPERSEDED. |
+| 4.3 Benchmark correctness and methodology | COMPLETED | Seven review findings resolved. Corrected harness remeasured datasets, session projection, verified batch sizes 16/32/64/128, JDBC batch 0/25/50/100, and concurrent workloads. Production defaults kept: join projection, batch fetch 128, JDBC batch 50. Historical Phase 4.2 numbers are SUPERSEDED. |
 
 ## Phase 3.1 review findings
 
@@ -90,7 +91,7 @@ Rejected candidates: new indexes, listing DTO projection, `ORDER BY RANDOM()` sc
 ## Verification
 
 - `./mvnw clean verify` → BUILD SUCCESS
-- Surefire: 54 tests, Failsafe: 58 tests
+- Surefire: 66 tests, Failsafe: 65 tests
 - Checkstyle: 0
 - SpotBugs: 0
 - JaCoCo surefire line 301/330 (91.2%), branch 78/116 (67.2%)
@@ -99,8 +100,11 @@ Rejected candidates: new indexes, listing DTO projection, `ORDER BY RANDOM()` sc
 - Account SELECT SQL: word creation 1, single-day plan 1, multi-day plan 1, plan replay 1
 - Account read-lock SQL: 0 for those operations
 - Word ID retrieval after projection: 1 scalar query, 0 `WordEntity` loads, 0 collection loads
-- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; 12/12 each run
-- `./mvnw -Pperformance verify` → BUILD SUCCESS, 4 performance tests
+- Benchmark correctness: `DatasetFixtureSelectionIT` 3/3, `ReplayMeasurementIT` 1/1, `CollectionBatchSizeIT` 1/1, `SqlStatementCaptureIT` 2/2, `LatencyStatsTest` 3/3, `WorkloadStatsTest` 9/9
+- `UsageConcurrencyIT` repeated 3 additional times after the successful verify; each run exited 0
+- `./mvnw -Pperformance verify` → BUILD SUCCESS
+- `./mvnw -Pperformance verify -Dtest=Phase43MeasurementPerf` rerun after SQL capture isolation; BUILD SUCCESS
 - Flyway V1–V9 files were left unchanged
 - smoke.py passed against an isolated application on port 18080 and disposable PostgreSQL on port 55432
 - localhost:8080 and :5432 were left running
+- Phase 4.2 benchmark numbers remain in `docs/performance/` and are marked SUPERSEDED

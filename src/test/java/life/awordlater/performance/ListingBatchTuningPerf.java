@@ -3,163 +3,151 @@ package life.awordlater.performance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManagerFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import javax.sql.DataSource;
-import life.awordlater.FixedClockConfiguration;
-import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.SqlStatementCapture;
 import life.awordlater.word.service.WordService;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest
 @Testcontainers
-@Import({FixedClockConfiguration.class, ListingBatchTuningPerf.SqlCaptureConfiguration.class})
 class ListingBatchTuningPerf {
 
-  @Container @ServiceConnection
+  @Container
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
-  @Autowired JdbcTemplate jdbc;
-  @Autowired WordService wordService;
-  @Autowired ObjectMapper mapper;
-  @Autowired DataSource dataSource;
-
   @Test
-  void measureHeavyDictionaryListing() throws Exception {
-    new DatasetGenerator(jdbc).generate(DatasetSpec.HEAVY_PREMIUM);
-    AccountPrincipal heavy =
-        new AccountPrincipal(
-            UUID.fromString("10000000-0000-4000-8000-00000000ffff"), ZoneId.of("UTC"), true);
-    for (int i = 0; i < 2; i++) {
-      wordService.list(heavy);
+  void compareEffectiveBatchSizes() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    List<Map<String, Object>> variants = new ArrayList<>();
+    for (int requested : batchSizes()) {
+      try (ConfigurableApplicationContext context =
+          IsolatedBenchmarkSupport.start(
+              POSTGRES, "spring.jpa.properties.hibernate.default_batch_fetch_size=" + requested)) {
+        variants.addAll(measureVariant(context, requested));
+      }
     }
-    SqlStatementCapture sql = (SqlStatementCapture) dataSource;
-    long[] samples = new long[5];
-    int sqlCount = 0;
-    int meaningQueries = 0;
-    int returned = 0;
-    for (int i = 0; i < samples.length; i++) {
-      sql.clear();
-      long started = System.nanoTime();
-      var response = wordService.list(heavy);
-      samples[i] = System.nanoTime() - started;
-      sqlCount = sql.statements().size();
-      meaningQueries =
-          (int)
-              sql.statements().stream()
-                  .map(SqlStatementCapture::normalize)
-                  .filter(statement -> statement.contains("word_meanings"))
-                  .count();
-      returned = response.size();
-    }
-    java.util.Arrays.sort(samples);
-    Map<String, Object> result = new LinkedHashMap<>();
-    result.put("batchSize", System.getProperty("performance.batchSize", "128"));
-    result.put("samples", samples.length);
-    result.put("p50Ms", samples[samples.length / 2] / 1_000_000.0);
-    result.put("minMs", samples[0] / 1_000_000.0);
-    result.put("maxMs", samples[samples.length - 1] / 1_000_000.0);
-    result.put("sqlStatements", sqlCount);
-    result.put("meaningQueries", meaningQueries);
-    result.put("returnedWords", returned);
-    result.put("projectionCandidate", measureProjectionCandidate(heavy.id()));
+    Map<String, Object> report = new LinkedHashMap<>();
+    report.put("environment", BenchmarkEnvironment.capture(POSTGRES));
+    report.put("implementationVariant", "isolated-default-batch-fetch-size");
+    report.put("variants", variants);
     Path output =
         Path.of(
             System.getProperty(
                 "performance.listing.output",
-                "docs/performance/results/phase-4-2-listing-batch-"
-                    + System.getProperty("performance.batchSize", "128")
-                    + ".json"));
+                "docs/performance/results/phase-4-3-listing-batch.json"));
     Files.createDirectories(output.getParent());
-    mapper.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), result);
-    assertThat(returned).isEqualTo(100_000);
+    mapper.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), report);
+    assertThat(variants).isNotEmpty();
   }
 
-  private Map<String, Object> measureProjectionCandidate(java.util.UUID ownerId) {
-    for (int i = 0; i < 2; i++) {
-      loadProjection(ownerId);
+  private List<Integer> batchSizes() {
+    if (BenchmarkIterations.fastMode()) {
+      return List.of(32, 128);
     }
-    long[] samples = new long[5];
-    int words = 0;
-    for (int i = 0; i < samples.length; i++) {
-      long started = System.nanoTime();
-      words = loadProjection(ownerId);
-      samples[i] = System.nanoTime() - started;
+    return List.of(16, 32, 64, 128);
+  }
+
+  private List<Map<String, Object>> measureVariant(
+      ConfigurableApplicationContext context, int requested) {
+    JdbcTemplate jdbc = context.getBean(JdbcTemplate.class);
+    WordService wordService = context.getBean(WordService.class);
+    EntityManagerFactory entityManagerFactory = context.getBean(EntityManagerFactory.class);
+    DataSource dataSource = context.getBean(DataSource.class);
+    SqlStatementCapture sql = wrap(dataSource);
+    int verified = CollectionBatchSizeInspector.verifiedEffectiveBatchSize(entityManagerFactory);
+    if (verified != requested) {
+      throw new IllegalStateException(
+          "requested batch size " + requested + " but Hibernate reported " + verified);
     }
-    java.util.Arrays.sort(samples);
-    Map<String, Object> result = new LinkedHashMap<>();
-    result.put("samples", samples.length);
-    result.put("p50Ms", samples[samples.length / 2] / 1_000_000.0);
-    result.put("minMs", samples[0] / 1_000_000.0);
-    result.put("maxMs", samples[samples.length - 1] / 1_000_000.0);
-    result.put("returnedWords", words);
-    result.put("sqlStatements", 3);
+    List<Map<String, Object>> results = new ArrayList<>();
+    for (DatasetCase datasetCase : datasetCases()) {
+      new DatasetGenerator(jdbc).generate(datasetCase.spec);
+      BenchmarkAccounts.FixtureAccount account =
+          new BenchmarkAccounts(jdbc).dictionary(datasetCase.spec, datasetCase.dictionarySize);
+      results.add(
+          measureListing(wordService, entityManagerFactory, sql, account, requested, verified));
+    }
+    return results;
+  }
+
+  private Map<String, Object> measureListing(
+      WordService wordService,
+      EntityManagerFactory entityManagerFactory,
+      SqlStatementCapture sql,
+      BenchmarkAccounts.FixtureAccount account,
+      int requested,
+      int verified) {
+    int warmup = BenchmarkIterations.listingWarmup(account.dictionarySize());
+    int samples = BenchmarkIterations.listingSamples(account.dictionarySize());
+    RepeatedMeasurements.warmup(warmup, () -> wordService.list(account.principal()));
+    Map<String, Object> result =
+        RepeatedMeasurements.measure(
+            "listingBatch" + requested + "-" + account.dictionarySize(),
+            warmup,
+            samples,
+            () -> wordService.list(account.principal()));
+    Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+    statistics.setStatisticsEnabled(true);
+    sql.clear();
+    statistics.clear();
+    var response = wordService.list(account.principal());
+    int meaningQueries = count(sql, "word_meanings");
+    result.put("requestedBatchSize", requested);
+    result.put("verifiedEffectiveBatchSize", verified);
+    result.put("dataset", account.dataset());
+    result.put("accountType", account.accountType());
+    result.put("dictionarySize", account.dictionarySize());
+    result.put("returnedWords", response.size());
+    result.put("meaningQueries", meaningQueries);
+    result.put("synonymQueries", count(sql, "word_synonyms"));
+    result.put("entityLoads", statistics.getEntityLoadCount());
+    result.put("collectionLoads", statistics.getCollectionLoadCount());
+    result.put("sql", SqlMetrics.capture(sql));
+    assertThat(response).hasSize(account.dictionarySize());
+    assertThat(verified).isEqualTo(requested);
     return result;
   }
 
-  private int loadProjection(java.util.UUID ownerId) {
-    var words =
-        jdbc.query(
-            """
-            select id, word, language, synonyms_specified
-            from words
-            where owner_id = ?
-            order by updated_at desc
-            """,
-            (rs, rowNum) -> rs.getObject("id", java.util.UUID.class),
-            ownerId);
-    jdbc.query(
-        """
-        select m.word_id, m.position, m.meaning
-        from word_meanings m
-        join words w on w.id = m.word_id
-        where w.owner_id = ?
-        order by m.word_id, m.position
-        """,
-        rs -> {},
-        ownerId);
-    jdbc.query(
-        """
-        select s.word_id, s.position, s.synonym
-        from word_synonyms s
-        join words w on w.id = s.word_id
-        where w.owner_id = ?
-        order by s.word_id, s.position
-        """,
-        rs -> {},
-        ownerId);
-    return words.size();
+  private List<DatasetCase> datasetCases() {
+    if (BenchmarkIterations.fastMode()) {
+      return List.of(
+          new DatasetCase(DatasetSpec.SMALL, 100),
+          new DatasetCase(DatasetSpec.HEAVY_PREMIUM, 100_000));
+    }
+    return List.of(
+        new DatasetCase(DatasetSpec.SMALL, 100),
+        new DatasetCase(DatasetSpec.LARGE, 1_000),
+        new DatasetCase(DatasetSpec.TEN_THOUSAND, 10_000),
+        new DatasetCase(DatasetSpec.HEAVY_PREMIUM, 100_000));
   }
 
-  @TestConfiguration
-  static class SqlCaptureConfiguration {
-    @Bean
-    static BeanPostProcessor sqlCaptureProcessor() {
-      return new BeanPostProcessor() {
-        @Override
-        public Object postProcessAfterInitialization(Object bean, String beanName) {
-          if (bean instanceof DataSource candidate && !(bean instanceof SqlStatementCapture)) {
-            return new SqlStatementCapture(candidate);
-          }
-          return bean;
-        }
-      };
+  private static SqlStatementCapture wrap(DataSource dataSource) {
+    if (dataSource instanceof SqlStatementCapture capture) {
+      return capture;
     }
+    throw new IllegalStateException("SQL capture was not installed");
   }
+
+  private static int count(SqlStatementCapture sql, String fragment) {
+    return (int)
+        sql.statements().stream()
+            .map(SqlStatementCapture::normalize)
+            .filter(statement -> statement.contains(fragment))
+            .count();
+  }
+
+  private record DatasetCase(DatasetSpec spec, int dictionarySize) {}
 }

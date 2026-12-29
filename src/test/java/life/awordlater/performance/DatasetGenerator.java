@@ -16,8 +16,8 @@ final class DatasetGenerator {
     long started = System.nanoTime();
     truncate();
     insertOrdinaryAccounts(spec);
-    if (spec.heavyPremiumWords > 0) {
-      insertHeavyPremiumAccount(spec);
+    if (spec.hasExtraPremiumDictionary()) {
+      insertExtraPremiumAccount();
     }
     insertSessions(spec);
     insertWords(spec);
@@ -73,7 +73,7 @@ final class DatasetGenerator {
         spec.ordinaryAccounts);
   }
 
-  private void insertHeavyPremiumAccount(DatasetSpec spec) {
+  private void insertExtraPremiumAccount() {
     jdbc.update(
         """
         insert into accounts(
@@ -117,7 +117,7 @@ final class DatasetGenerator {
         from generate_series(1, ?) g
         """,
         spec.ordinaryAccounts);
-    if (spec.heavyPremiumWords > 0) {
+    if (spec.hasExtraPremiumDictionary()) {
       jdbc.update(
           """
           insert into sessions(id, token_digest, owner_id, expires_at, created_at, updated_at)
@@ -160,7 +160,7 @@ final class DatasetGenerator {
         ) generated
         """,
         spec.wordsPerOrdinaryAccount, spec.ordinaryAccounts, spec.wordsPerOrdinaryAccount);
-    if (spec.heavyPremiumWords > 0) {
+    if (spec.hasExtraPremiumDictionary()) {
       jdbc.update(
           """
           insert into words(
@@ -181,7 +181,7 @@ final class DatasetGenerator {
               0
           from generate_series(1, ?) w
           """,
-          spec.heavyPremiumWords);
+          spec.extraPremiumWords);
     }
   }
 

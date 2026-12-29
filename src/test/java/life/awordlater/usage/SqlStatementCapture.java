@@ -7,6 +7,7 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,9 +17,21 @@ import org.springframework.jdbc.datasource.DelegatingDataSource;
 public final class SqlStatementCapture extends DelegatingDataSource {
 
   private final List<String> statements = new ArrayList<>();
-  private int executions;
-  private int batchExecutions;
+  private int preparedStatements;
+  private int executeCalls;
+  private int executeQueryCalls;
+  private int executeUpdateCalls;
+  private int executeBatchCalls;
+  private int executeLargeBatchCalls;
   private int batchedStatements;
+  private int failedExecutions;
+  private int logicalInserts;
+  private int logicalUpdates;
+  private int logicalDeletes;
+  private int unknownBatchCounts;
+  private int connectionAcquisitions;
+  private int connectionTimeouts;
+  private long connectionAcquisitionNanos;
 
   public SqlStatementCapture(DataSource target) {
     super(target);
@@ -26,25 +39,96 @@ public final class SqlStatementCapture extends DelegatingDataSource {
 
   public synchronized void clear() {
     statements.clear();
-    executions = 0;
-    batchExecutions = 0;
+    preparedStatements = 0;
+    executeCalls = 0;
+    executeQueryCalls = 0;
+    executeUpdateCalls = 0;
+    executeBatchCalls = 0;
+    executeLargeBatchCalls = 0;
     batchedStatements = 0;
+    failedExecutions = 0;
+    logicalInserts = 0;
+    logicalUpdates = 0;
+    logicalDeletes = 0;
+    unknownBatchCounts = 0;
+    connectionAcquisitions = 0;
+    connectionTimeouts = 0;
+    connectionAcquisitionNanos = 0;
   }
 
   public synchronized List<String> statements() {
     return List.copyOf(statements);
   }
 
+  public synchronized int preparedStatements() {
+    return preparedStatements;
+  }
+
   public synchronized int executions() {
-    return executions;
+    return executeCalls + executeQueryCalls + executeUpdateCalls;
+  }
+
+  public synchronized int executeCalls() {
+    return executeCalls;
+  }
+
+  public synchronized int executeQueryCalls() {
+    return executeQueryCalls;
+  }
+
+  public synchronized int executeUpdateCalls() {
+    return executeUpdateCalls;
   }
 
   public synchronized int batchExecutions() {
-    return batchExecutions;
+    return executeBatchCalls + executeLargeBatchCalls;
+  }
+
+  public synchronized int executeBatchCalls() {
+    return executeBatchCalls;
+  }
+
+  public synchronized int executeLargeBatchCalls() {
+    return executeLargeBatchCalls;
   }
 
   public synchronized int batchedStatements() {
     return batchedStatements;
+  }
+
+  public synchronized int failedExecutions() {
+    return failedExecutions;
+  }
+
+  public synchronized int logicalInserts() {
+    return logicalInserts;
+  }
+
+  public synchronized int logicalUpdates() {
+    return logicalUpdates;
+  }
+
+  public synchronized int logicalDeletes() {
+    return logicalDeletes;
+  }
+
+  public synchronized int unknownBatchCounts() {
+    return unknownBatchCounts;
+  }
+
+  public synchronized int connectionAcquisitions() {
+    return connectionAcquisitions;
+  }
+
+  public synchronized int connectionTimeouts() {
+    return connectionTimeouts;
+  }
+
+  public synchronized Double averageConnectionAcquisitionMs() {
+    if (connectionAcquisitions == 0) {
+      return null;
+    }
+    return (connectionAcquisitionNanos / (double) connectionAcquisitions) / 1_000_000.0;
   }
 
   public synchronized long accountSelectCount() {
@@ -65,12 +149,24 @@ public final class SqlStatementCapture extends DelegatingDataSource {
 
   @Override
   public Connection getConnection() throws SQLException {
-    return wrap(super.getConnection());
+    return wrap(acquire(() -> super.getConnection()));
   }
 
   @Override
   public Connection getConnection(String username, String password) throws SQLException {
-    return wrap(super.getConnection(username, password));
+    return wrap(acquire(() -> super.getConnection(username, password)));
+  }
+
+  private Connection acquire(SqlSupplier<Connection> supplier) throws SQLException {
+    long started = System.nanoTime();
+    try {
+      Connection connection = supplier.get();
+      recordAcquisition(System.nanoTime() - started, false);
+      return connection;
+    } catch (SQLException exception) {
+      recordAcquisition(System.nanoTime() - started, isTimeout(exception));
+      throw exception;
+    }
   }
 
   private Connection wrap(Connection connection) {
@@ -84,16 +180,78 @@ public final class SqlStatementCapture extends DelegatingDataSource {
   private synchronized void record(String sql) {
     if (sql != null && !sql.isBlank()) {
       statements.add(sql);
+      preparedStatements++;
     }
   }
 
-  private synchronized void recordExecution() {
-    executions++;
+  private synchronized void recordAcquisition(long nanos, boolean timeout) {
+    connectionAcquisitions++;
+    connectionAcquisitionNanos += nanos;
+    if (timeout) {
+      connectionTimeouts++;
+    }
   }
 
-  private synchronized void recordBatch(int size) {
-    batchExecutions++;
-    batchedStatements += size;
+  private synchronized void recordSuccess(String method, String sql, Object result) {
+    switch (method) {
+      case "execute" -> executeCalls++;
+      case "executeQuery" -> executeQueryCalls++;
+      case "executeUpdate", "executeLargeUpdate" -> {
+        executeUpdateCalls++;
+        if (result instanceof Number number) {
+          recordLogical(sql, number.longValue());
+        }
+      }
+      default -> {
+        // Other JDBC methods are not execution counters.
+      }
+    }
+  }
+
+  private synchronized void recordBatch(String method, String sql, int pending, Object result) {
+    if ("executeLargeBatch".equals(method)) {
+      executeLargeBatchCalls++;
+    } else {
+      executeBatchCalls++;
+    }
+    batchedStatements += pending;
+    if (result instanceof int[] counts) {
+      for (int count : counts) {
+        recordBatchCount(sql, count);
+      }
+    } else if (result instanceof long[] counts) {
+      for (long count : counts) {
+        recordBatchCount(sql, count);
+      }
+    }
+  }
+
+  private synchronized void recordFailure() {
+    failedExecutions++;
+  }
+
+  private void recordBatchCount(String sql, long count) {
+    if (count == Statement.SUCCESS_NO_INFO || count == Statement.EXECUTE_FAILED) {
+      unknownBatchCounts++;
+      return;
+    }
+    if (count >= 0) {
+      recordLogical(sql, count);
+    }
+  }
+
+  private void recordLogical(String sql, long count) {
+    if (count <= 0 || sql == null) {
+      return;
+    }
+    String normalized = normalize(sql);
+    if (normalized.startsWith("insert ")) {
+      logicalInserts += count;
+    } else if (normalized.startsWith("update ")) {
+      logicalUpdates += count;
+    } else if (normalized.startsWith("delete ")) {
+      logicalDeletes += count;
+    }
   }
 
   public static String normalize(String sql) {
@@ -123,6 +281,25 @@ public final class SqlStatementCapture extends DelegatingDataSource {
         || normalized.endsWith(" from accounts");
   }
 
+  private static boolean isTimeout(SQLException exception) {
+    String message = exception.getMessage();
+    return message != null && message.toLowerCase(Locale.ROOT).contains("timeout");
+  }
+
+  private static boolean isExecution(String name) {
+    return "execute".equals(name)
+        || "executeQuery".equals(name)
+        || "executeUpdate".equals(name)
+        || "executeLargeUpdate".equals(name)
+        || "executeBatch".equals(name)
+        || "executeLargeBatch".equals(name);
+  }
+
+  @FunctionalInterface
+  private interface SqlSupplier<T> {
+    T get() throws SQLException;
+  }
+
   private final class ConnectionHandler implements InvocationHandler {
 
     private final Connection target;
@@ -133,18 +310,19 @@ public final class SqlStatementCapture extends DelegatingDataSource {
 
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-      if ("prepareStatement".equals(method.getName())
+      if (("prepareStatement".equals(method.getName()) || "prepareCall".equals(method.getName()))
           && args != null
           && args[0] instanceof String sql) {
-        record(sql);
-      }
-      if ("prepareCall".equals(method.getName()) && args != null && args[0] instanceof String sql) {
         record(sql);
       }
       try {
         Object result = method.invoke(target, args);
         if (result instanceof PreparedStatement preparedStatement) {
-          return wrapStatement(preparedStatement);
+          String sql = args != null && args[0] instanceof String text ? text : null;
+          return wrapPrepared(preparedStatement, sql);
+        }
+        if (result instanceof Statement statement) {
+          return wrapStatement(statement);
         }
         return result;
       } catch (InvocationTargetException exception) {
@@ -153,21 +331,31 @@ public final class SqlStatementCapture extends DelegatingDataSource {
     }
   }
 
-  private PreparedStatement wrapStatement(PreparedStatement statement) {
+  private PreparedStatement wrapPrepared(PreparedStatement statement, String sql) {
     return (PreparedStatement)
         Proxy.newProxyInstance(
             PreparedStatement.class.getClassLoader(),
             new Class<?>[] {PreparedStatement.class},
-            new StatementHandler(statement));
+            new StatementHandler(statement, sql));
+  }
+
+  private Statement wrapStatement(Statement statement) {
+    return (Statement)
+        Proxy.newProxyInstance(
+            Statement.class.getClassLoader(),
+            new Class<?>[] {Statement.class},
+            new StatementHandler(statement, null));
   }
 
   private final class StatementHandler implements InvocationHandler {
 
-    private final PreparedStatement target;
+    private final Statement target;
+    private String sql;
     private int pendingBatch;
 
-    private StatementHandler(PreparedStatement target) {
+    private StatementHandler(Statement target, String sql) {
       this.target = target;
+      this.sql = sql;
     }
 
     @Override
@@ -175,18 +363,34 @@ public final class SqlStatementCapture extends DelegatingDataSource {
       String name = method.getName();
       if ("addBatch".equals(name)) {
         pendingBatch++;
+        if (args != null && args.length > 0 && args[0] instanceof String text) {
+          sql = text;
+          record(text);
+        }
+      }
+      if ("clearBatch".equals(name)) {
+        pendingBatch = 0;
       }
       try {
         Object result = method.invoke(target, args);
-        if ("execute".equals(name) || "executeUpdate".equals(name) || "executeQuery".equals(name)) {
-          recordExecution();
-        }
-        if ("executeBatch".equals(name) || "executeLargeBatch".equals(name)) {
-          recordBatch(pendingBatch);
-          pendingBatch = 0;
+        if (isExecution(name)) {
+          if ("executeBatch".equals(name) || "executeLargeBatch".equals(name)) {
+            recordBatch(name, sql, pendingBatch, result);
+            pendingBatch = 0;
+          } else {
+            String executedSql =
+                args != null && args.length > 0 && args[0] instanceof String text ? text : sql;
+            recordSuccess(name, executedSql, result);
+          }
         }
         return result;
       } catch (InvocationTargetException exception) {
+        if (isExecution(name)) {
+          recordFailure();
+          if ("executeBatch".equals(name) || "executeLargeBatch".equals(name)) {
+            pendingBatch = 0;
+          }
+        }
         throw exception.getCause();
       }
     }
