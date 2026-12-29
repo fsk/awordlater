@@ -32,22 +32,22 @@ jobs:
       - name: Verify
         run: ./mvnw -B -ntp clean verify
       - name: Publish test reports
-        if: always()
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-reports
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
             target/surefire-reports/
             target/failsafe-reports/
       - name: Publish coverage reports
-        if: always()
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-reports
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
             target/site/jacoco-unit/
             target/site/jacoco-integration/
@@ -56,12 +56,30 @@ jobs:
             target/jacoco-integration.exec
             target/jacoco-merged.exec
       - name: Publish static analysis reports
-        if: always()
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: static-analysis-reports
           retention-days: 14
+          if-no-files-found: error
+          path: |
+            target/checkstyle-result.xml
+            target/spotbugsXml.xml
+      - name: Publish diagnostic reports
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: diagnostic-reports
+          retention-days: 14
           if-no-files-found: warn
           path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+            target/site/jacoco-unit/
+            target/site/jacoco-integration/
+            target/site/jacoco-merged/
+            target/jacoco-unit.exec
+            target/jacoco-integration.exec
+            target/jacoco-merged.exec
             target/checkstyle-result.xml
             target/spotbugsXml.xml

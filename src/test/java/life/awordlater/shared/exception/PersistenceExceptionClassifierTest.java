@@ -195,6 +195,62 @@ class PersistenceExceptionClassifierTest {
   }
 
   @Test
+  void preciseSqlStateBeatsGenericTransactionAndResourceWrappers() {
+    PSQLException unique = postgres("23505", "uq_accounts_email");
+    CannotCreateTransactionException transaction =
+        new CannotCreateTransactionException("tx", unique);
+    DataAccessResourceFailureException resource =
+        new DataAccessResourceFailureException(
+            "resource", postgres("23514", "ck_word_meanings_not_blank"));
+
+    PersistenceFailure uniqueFailure = classifier.classify(transaction);
+    PersistenceFailure checkFailure = classifier.classify(resource);
+
+    assertThat(uniqueFailure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+    assertThat(uniqueFailure.sqlState()).isEqualTo("23505");
+    assertThat(uniqueFailure.constraintName()).isEqualTo("uq_accounts_email");
+    assertThat(checkFailure.kind()).isEqualTo(PersistenceFailure.Kind.CHECK_VIOLATION);
+    assertThat(checkFailure.constraintName()).isEqualTo("ck_word_meanings_not_blank");
+    assertThat(transaction.getCause()).isSameAs(unique);
+  }
+
+  @Test
+  void connectionSqlStateAndGenuineConnectionWrappersStayConnectionFailures() {
+    CannotCreateTransactionException connection =
+        new CannotCreateTransactionException("tx", new SQLException("conn", "08006"));
+
+    assertThat(classifier.classify(connection).kind())
+        .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+    assertThat(classifier.classify(new SQLException("conn", "08001")).kind())
+        .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+    assertThat(classifier.classify(new CannotCreateTransactionException("tx")).kind())
+        .isEqualTo(PersistenceFailure.Kind.CONNECTION);
+  }
+
+  @Test
+  void unknownStructuredMetadataIsNotReclassifiedAsConnection() {
+    CannotCreateTransactionException wrapped =
+        new CannotCreateTransactionException("tx", new SQLException("mystery", "99999"));
+
+    PersistenceFailure failure = classifier.classify(wrapped);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.UNKNOWN);
+    assertThat(failure.sqlState()).isEqualTo("99999");
+  }
+
+  @Test
+  void conflictingNestedMetadataPrefersPostgresConstraint() {
+    SQLException generic = new SQLException("conn", "08006");
+    generic.setNextException(postgres("23505", "uq_accounts_email"));
+    CannotCreateTransactionException wrapped = new CannotCreateTransactionException("tx", generic);
+
+    PersistenceFailure failure = classifier.classify(wrapped);
+
+    assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.DUPLICATE_EMAIL);
+    assertThat(failure.constraintName()).isEqualTo("uq_accounts_email");
+  }
+
+  @Test
   void laterSqlStateIsUsedWhenTheFirstSqlExceptionHasNone() {
     SQLException first = new SQLException("no state");
     first.setNextException(new SQLException("unique", "23505"));

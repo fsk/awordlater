@@ -91,7 +91,7 @@ public class AccountService {
     sessions.deleteByTokenDigest(tokens.digest(requireToken(authorizationHeader)));
   }
 
-  public String requireToken(String authorizationHeader) {
+  private String requireToken(String authorizationHeader) {
     if (authorizationHeader == null || !authorizationHeader.matches("Bearer [a-f0-9]{64}")) {
       throw new BusinessException(ErrorCode.UNAUTHORIZED);
     }

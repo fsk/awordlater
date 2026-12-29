@@ -23,15 +23,16 @@ public class PersistenceExceptionClassifier {
     SQLException chosen = choose(sqlExceptions);
     String sqlState = chosen == null ? null : chosen.getSQLState();
     String constraint = constraintName(chosen);
-    if (isConnectionFailure(throwable, sqlState)) {
+    if (sqlState != null && !sqlState.isBlank()) {
+      return new PersistenceFailure(
+          kind(sqlState, constraint), sqlState, constraint, exceptionType);
+    }
+    if (hasConnectionWrapper(throwable)) {
       return new PersistenceFailure(
           PersistenceFailure.Kind.CONNECTION, sqlState, constraint, exceptionType);
     }
-    if (sqlState == null) {
-      return new PersistenceFailure(
-          PersistenceFailure.Kind.UNKNOWN, null, constraint, exceptionType);
-    }
-    return new PersistenceFailure(kind(sqlState, constraint), sqlState, constraint, exceptionType);
+    return new PersistenceFailure(
+        PersistenceFailure.Kind.UNKNOWN, sqlState, constraint, exceptionType);
   }
 
   public boolean duplicateEmail(Throwable throwable) {
@@ -64,10 +65,7 @@ public class PersistenceExceptionClassifier {
     return PersistenceFailure.Kind.UNIQUE_VIOLATION;
   }
 
-  private static boolean isConnectionFailure(Throwable throwable, String sqlState) {
-    if (sqlState != null && sqlState.startsWith("08")) {
-      return true;
-    }
+  private static boolean hasConnectionWrapper(Throwable throwable) {
     for (Throwable current : walk(throwable)) {
       if (current instanceof CannotGetJdbcConnectionException
           || current instanceof DataAccessResourceFailureException

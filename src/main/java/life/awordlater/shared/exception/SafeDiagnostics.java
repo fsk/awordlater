@@ -6,6 +6,8 @@ import org.springframework.web.servlet.HandlerMapping;
 
 public final class SafeDiagnostics {
 
+  public static final String UNRESOLVED_ROUTE = "UNRESOLVED_ROUTE";
+
   private static final Pattern UUID_SEGMENT =
       Pattern.compile(
           "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
@@ -33,13 +35,13 @@ public final class SafeDiagnostics {
 
   public static String diagnosticPath(HttpServletRequest request) {
     if (request == null) {
-      return "/";
+      return UNRESOLVED_ROUTE;
     }
     Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     if (pattern instanceof String template && !template.isBlank()) {
       return sanitize(template);
     }
-    return sanitizePath(request.getRequestURI());
+    return UNRESOLVED_ROUTE;
   }
 
   public static String sanitizePath(String path) {

@@ -106,7 +106,7 @@ External JSON is unchanged:
 
 ## Exception handling
 
-`life.awordlater.shared.exception` owns `ApplicationException`, `BusinessException`, `ErrorCode`, `PersistenceExceptionClassifier`, `PersistenceErrorTranslator`, and `GlobalExceptionHandler`. Controllers do not catch business exceptions. Repositories do not choose HTTP statuses. Known unique constraints map to 409 only for `uq_accounts_email` and `uq_plans_owner_client_plan`. Other persistence failures stay 500. Authentication entry points return empty 401/403 bodies. Details are in `docs/exception-handling.md`. Quality gates and CI are in `docs/quality/`.
+`life.awordlater.shared.exception` owns `ApplicationException`, `BusinessException`, `ErrorCode`, `PersistenceExceptionClassifier`, `PersistenceErrorTranslator`, and `GlobalExceptionHandler`. Controllers do not catch business exceptions. Repositories do not choose HTTP statuses. Known unique constraints map to 409 only for `uq_accounts_email` and `uq_plans_owner_client_plan`. Other persistence failures stay 500. Authentication entry points return empty 401/403 bodies. Details are in `docs/exception-handling.md`. The public endpoint inventory is in `docs/api-contract.md`. Quality gates and CI are in `docs/quality/`.
 
 ## Time
 

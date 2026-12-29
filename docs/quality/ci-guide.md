@@ -50,8 +50,8 @@ Mutation testing:
 | `static-analysis-reports` | Checkstyle and SpotBugs XML |
 | `mutation-reports` | `target/pit-reports/` |
 
-Artifacts are retained for 14 days and uploaded even when tests fail, when the files exist.
+Successful builds upload `test-reports`, `coverage-reports`, and `static-analysis-reports` with `if-no-files-found: error`. Failed builds upload `diagnostic-reports` with `if-no-files-found: warn`. Artifacts are retained for 14 days.
 
-## Local syntax check
+## Hosted verification
 
-Validate workflow YAML locally before relying on GitHub. A successful local parse is not a GitHub-hosted run. This repository has not claimed a completed GitHub Actions execution unless one actually ran.
+Commit `319fba0c3b0a76ee1d63935dc3bdf0d5d14c4d48` completed GitHub Actions run `52523380408` successfully on `master`. Later unpushed Phase 7 workflow changes remain pending external verification. A local YAML parse is not a hosted run.

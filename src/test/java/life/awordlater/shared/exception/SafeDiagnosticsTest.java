@@ -44,6 +44,31 @@ class SafeDiagnosticsTest {
   }
 
   @Test
+  void diagnosticPathUsesUnresolvedFallbackWhenTemplateIsMissing() {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/v1/words/privacy-path-MARKER");
+    request.setQueryString("secret=privacy-query-MARKER");
+
+    assertThat(SafeDiagnostics.diagnosticPath(request))
+        .isEqualTo(SafeDiagnostics.UNRESOLVED_ROUTE)
+        .doesNotContain("privacy-path-MARKER")
+        .doesNotContain("privacy-query-MARKER");
+  }
+
+  @Test
+  void diagnosticPathSanitizesTrustedTemplates() {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/words");
+    request.setAttribute(
+        HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE,
+        "/v1/words\r\nforged=true" + "x".repeat(200));
+
+    String path = SafeDiagnostics.diagnosticPath(request);
+
+    assertThat(path).doesNotContain("\r").doesNotContain("\n");
+    assertThat(path.length()).isLessThanOrEqualTo(128);
+  }
+
+  @Test
   void sanitizeRemovesControlCharactersAndTruncates() {
     String injected = "/v1/words\r\nforged=true" + "x".repeat(200);
 
@@ -60,7 +85,7 @@ class SafeDiagnosticsTest {
 
   @Test
   void diagnosticFallbacksStaySafe() {
-    assertThat(SafeDiagnostics.diagnosticPath(null)).isEqualTo("/");
+    assertThat(SafeDiagnostics.diagnosticPath(null)).isEqualTo(SafeDiagnostics.UNRESOLVED_ROUTE);
     assertThat(SafeDiagnostics.sanitizePath(null)).isEqualTo("/");
     assertThat(SafeDiagnostics.sanitizePath("  ")).isEqualTo("/");
     assertThat(SafeDiagnostics.sanitize(null)).isEqualTo("/");
@@ -71,6 +96,13 @@ class SafeDiagnosticsTest {
 
     MockHttpServletRequest blankTemplate = new MockHttpServletRequest("GET", "/v1/words");
     blankTemplate.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, " ");
-    assertThat(SafeDiagnostics.diagnosticPath(blankTemplate)).isEqualTo("/v1/words");
+    assertThat(SafeDiagnostics.diagnosticPath(blankTemplate))
+        .isEqualTo(SafeDiagnostics.UNRESOLVED_ROUTE);
+
+    MockHttpServletRequest encoded =
+        new MockHttpServletRequest("GET", "/v1/words/%70rivacy-encoded-MARKER");
+    assertThat(SafeDiagnostics.diagnosticPath(encoded))
+        .isEqualTo(SafeDiagnostics.UNRESOLVED_ROUTE)
+        .doesNotContain("privacy-encoded-MARKER");
   }
 }

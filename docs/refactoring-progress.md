@@ -48,6 +48,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 4.3 Benchmark correctness and methodology | COMPLETED | Seven review findings resolved. Corrected harness remeasured datasets, session projection, verified batch sizes 16/32/64/128, JDBC batch 0/25/50/100, and concurrent workloads. Production defaults kept: join projection, batch fetch 128, JDBC batch 50. Historical Phase 4.2 numbers are SUPERSEDED. |
 | 5 Benchmark corrections and exception handling | COMPLETED | Session lookups share transactional proxies. Warm-up has one owner. Concurrent fixtures are restored per workload. HEAVY replay uses the 100,000-word premium account. Task timeouts use monotonic deadlines. Exception handling is centralized; public HTTP contracts stay unchanged. |
 | 6 Quality, coverage, mutation testing, and CI | COMPLETED | Seven review findings resolved. Merged JaCoCo, focused PIT profile, API isolation tests, and GitHub Actions workflows added. Public HTTP contracts stay unchanged. |
+| 7 Final backend review | COMPLETED | Six remaining review findings addressed. Logging privacy, unresolved-route diagnostics, classifier precedence, deterministic planner tests, and fail-closed coverage gates landed. Public HTTP contracts stay unchanged. |
 
 ## Phase 3.1 review findings
 

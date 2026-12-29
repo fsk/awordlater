@@ -67,6 +67,14 @@ Ownership mismatches for words remain 404.
 
 Classification uses `SQLException.getSQLState()` and `PSQLException.getServerErrorMessage().getConstraint()`. Message text is not parsed.
 
+Precedence:
+
+1. Structured SQLSTATE and PostgreSQL constraint metadata from the exception chain, including nested JDBC and `BatchUpdateException` links
+2. Generic connection wrappers (`CannotGetJdbcConnectionException`, `DataAccessResourceFailureException`, `CannotCreateTransactionException`) only when no SQLSTATE is present
+3. Unknown, when neither structured metadata nor a connection wrapper exists
+
+A precise integrity SQLSTATE is not reclassified as `CONNECTION` merely because a transaction or resource wrapper is also present. Genuine connection failures without SQLSTATE remain `CONNECTION`. The original cause is preserved.
+
 | SQLSTATE | Kind |
 |---|---|
 | 23505 | unique violation; constraint decides business mapping |
@@ -109,9 +117,9 @@ Unexpected integrity, persistence, authentication-store, and application failure
 - sanitized `path`
 - `traceId`
 
-Logs never include passwords, password hashes, tokens, session digests, authorization headers, raw bodies, word contents, meanings, synonyms, SQL bind values, or raw PostgreSQL messages. Diagnostic paths prefer the Spring route template, redact UUID segments, drop query strings, and replace CR/LF or other control characters.
+Logs never include passwords, password hashes, tokens, session digests, authorization headers, raw bodies, word contents, meanings, synonyms, SQL bind values, or raw PostgreSQL messages. Diagnostic paths prefer the Spring route template. When a trusted template is unavailable, logs use `UNRESOLVED_ROUTE` instead of the raw request URI. Control characters are removed and values are length-limited.
 
-Hibernate `SqlExceptionHelper` can still write SQLSTATE, constraint names, and rejected column values to the Hibernate logger. Application loggers under `life.awordlater` do not copy those messages. SQL and bind logging stay at WARN.
+`RejectedValueLogFilter` drops log events whose message or throwable text contains PostgreSQL rejected-value details such as `Detail:`, `Key (`, or `Failing row`. Application logs still record SQLSTATE, constraint identifiers, error codes, and trace ids. Hibernate SQL and bind logging stay at WARN. PostgreSQL server-side logs remain outside application control.
 
 ## Trace identifiers
 

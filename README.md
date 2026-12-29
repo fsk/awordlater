@@ -29,7 +29,7 @@ Kök adres http://127.0.0.1:8080/v1. JSON kullanılır. Kayıt ve giriş dışı
 | DELETE /words/{id} | Silme günlük hakkı iade etmez |
 | PUT /plans/{uuid} | {"start":"2030-01-01T08:00:00Z","minutes":600,"count":10} |
 
-Örnek tarihi önümüzdeki 24 saat içinde bir zamanla değiştirin. Her plan için istemci yeni UUID üretir. Ağ hatasında aynı UUID ve gövdeyle tekrar deneyin. Yanıt at ve wordId çiftlerinden oluşur. Mobil istemci sözlükten eşleştirir ve yerel bildirimi kurar. Plan tek seferliktir. Günlük 10 ekleme ve 10 bildirim hakkı hesap saat dilimine göre işlem görür. Plan oluşturulunca hak ayrılır, teslimat beklenmez. Premium günlük kotayı kaldırır. İstek başına süre en çok 1440 dakika, adet dakika sayısını aşamaz. Aralık zaman dilimlerine bölünür ve her birinden rastgele bir an seçilir.
+Örnek tarihi önümüzdeki 24 saat içinde bir zamanla değiştirin. Her plan için istemci yeni UUID üretir. Ağ hatasında aynı UUID ve gövdeyle tekrar deneyin. Yanıt at ve wordId çiftlerinden oluşur. Mobil istemci sözlükten eşleştirir ve yerel bildirimi kurar. Plan tek seferliktir. Günlük 10 ekleme ve 10 bildirim hakkı hesap saat dilimine göre işlem görür. Plan oluşturulunca hak ayrılır, teslimat beklenmez. Premium günlük kotayı kaldırır. İstek başına süre en çok 1440 dakika, adet dakika sayısını aşamaz. Aralık zaman dilimlerine bölünür ve her birinden rastgele bir an seçilir. Ayrıntılı sözleşme `docs/api-contract.md` içindedir.
 
 400 geçersiz veri, 401 oturum yok, 404 kayıt bulunamadı, 409 çakışma veya boş sözlük, 429 günlük limit.
 

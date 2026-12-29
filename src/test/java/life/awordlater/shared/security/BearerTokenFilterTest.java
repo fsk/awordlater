@@ -70,9 +70,12 @@ class BearerTokenFilterTest {
     assertThat(response.getStatus()).isEqualTo(500);
     assertThat(joinedLogs())
         .contains("DATABASE_UNAVAILABLE")
+        .contains("UNRESOLVED_ROUTE")
         .doesNotContain(TOKEN)
         .doesNotContain("Authorization")
-        .doesNotContain("digest-value");
+        .doesNotContain("digest-value")
+        .doesNotContain("privacy-path-MARKER")
+        .doesNotContain("privacy-query-MARKER");
   }
 
   @Test
@@ -115,8 +118,10 @@ class BearerTokenFilterTest {
   }
 
   private MockHttpServletResponse invoke() throws Exception {
-    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/words");
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/v1/words/privacy-path-MARKER");
     request.addHeader("Authorization", "Bearer " + TOKEN);
+    request.setQueryString("secret=privacy-query-MARKER");
     MockHttpServletResponse response = new MockHttpServletResponse();
     FilterChain chain = mock(FilterChain.class);
     filter.doFilter(request, response, chain);

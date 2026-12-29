@@ -252,6 +252,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>@{argLine}</argLine>
+                    <failIfNoTests>true</failIfNoTests>
                 </configuration>
             </plugin>
             <plugin>
@@ -267,6 +268,7 @@
                 </executions>
                 <configuration>
                     <argLine>@{argLine}</argLine>
+                    <failIfNoTests>true</failIfNoTests>
                 </configuration>
             </plugin>
             <plugin>
@@ -320,10 +322,14 @@
                         <configuration>
                             <skip>${skipITs}</skip>
                             <target>
-                                <available file="${project.build.directory}/jacoco-unit.exec" property="jacoco.unit.present"/>
-                                <available file="${project.build.directory}/jacoco-integration.exec" property="jacoco.it.present"/>
-                                <fail unless="jacoco.unit.present" message="Missing JaCoCo unit execution data: target/jacoco-unit.exec"/>
-                                <fail unless="jacoco.it.present" message="Missing JaCoCo integration execution data: target/jacoco-integration.exec"/>
+                                <available file="${project.build.testOutputDirectory}/life/awordlater/quality/QualityGateCheck.class" property="quality.gate.compiled"/>
+                                <fail unless="quality.gate.compiled" message="Quality gate checker was not compiled: life.awordlater.quality.QualityGateCheck"/>
+                                <java classname="life.awordlater.quality.QualityGateCheck" fork="true" failonerror="true">
+                                    <classpath>
+                                        <pathelement path="${project.build.testOutputDirectory}"/>
+                                    </classpath>
+                                    <arg file="${project.build.directory}"/>
+                                </java>
                             </target>
                         </configuration>
                     </execution>
