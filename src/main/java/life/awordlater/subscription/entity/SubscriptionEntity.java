@@ -73,6 +73,9 @@ public class SubscriptionEntity extends VersionedEntity {
   @Column(name = "billing_anchor_at", nullable = false)
   private Instant billingAnchorAt;
 
+  @Column(name = "current_period_start", nullable = false)
+  private Instant currentPeriodStart;
+
   @Column(name = "replaces_subscription_id")
   private UUID replacesSubscriptionId;
 
@@ -96,6 +99,7 @@ public class SubscriptionEntity extends VersionedEntity {
     this.expiresAt = expiresAt;
     this.autoRenewEnabled = autoRenewEnabled;
     this.billingAnchorAt = this.startedAt;
+    this.currentPeriodStart = this.startedAt;
     validateNewState();
   }
 
@@ -256,10 +260,12 @@ public class SubscriptionEntity extends VersionedEntity {
     this.cancelledAt = null;
   }
 
-  public void renew(Instant periodStart, Instant periodEnd, SubscriptionPlan nextPlan) {
+  public void renew(
+      Instant periodStart, Instant periodEnd, SubscriptionPlan nextPlan, Instant evaluatedAt) {
     Objects.requireNonNull(periodStart, "periodStart");
     Objects.requireNonNull(periodEnd, "periodEnd");
     Objects.requireNonNull(nextPlan, "nextPlan");
+    Objects.requireNonNull(evaluatedAt, "evaluatedAt");
     if (isLifetime() || nextPlan == SubscriptionPlan.LIFETIME) {
       throw new IllegalStateException("lifetime subscriptions cannot renew");
     }
@@ -269,12 +275,32 @@ public class SubscriptionEntity extends VersionedEntity {
     if (!periodEnd.isAfter(periodStart)) {
       throw new IllegalArgumentException("renewed billing period must be positive");
     }
-    this.plan = nextPlan;
-    this.startedAt = periodStart;
+    this.currentPeriodStart = periodStart;
+    if (!periodStart.isAfter(evaluatedAt) && periodStart.isAfter(this.startedAt)) {
+      this.startedAt = periodStart;
+    }
     this.expiresAt = periodEnd;
     this.status = SubscriptionStatus.ACTIVE;
     this.gracePeriodUntil = null;
+    if (nextPlan != this.plan && evaluatedAt.isBefore(periodStart)) {
+      this.pendingPlan = nextPlan;
+      this.pendingPlanEffectiveAt = periodStart;
+      return;
+    }
+    this.plan = nextPlan;
     clearPendingPlan();
+  }
+
+  public SubscriptionPlan effectivePlanAt(Instant at) {
+    Objects.requireNonNull(at, "at");
+    if (pendingPlan != null
+        && pendingPlanEffectiveAt != null
+        && !at.isBefore(pendingPlanEffectiveAt)
+        && expiresAt != null
+        && expiresAt.isAfter(pendingPlanEffectiveAt)) {
+      return pendingPlan;
+    }
+    return plan;
   }
 
   public void linkReplacement(UUID replacedSubscriptionId) {

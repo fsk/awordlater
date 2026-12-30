@@ -1,8 +1,8 @@
 # Database design
 
-Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, and Phase 8.4 lifecycle integrity. `accounts.premium` removal remains Phase 8.5.
+Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, Phase 8.4 lifecycle integrity, and Phase 8.4.1 financial integrity. `accounts.premium` removal remains Phase 8.5.
 
-Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. V1–V13 remain unchanged.
+Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. Phase 8.4.1 added V15. V1–V14 remain unchanged.
 
 Subscriptions, immutable transaction history, and purchase-request identity are persisted. No catalog, membership, or entitlement table is required.
 
@@ -32,6 +32,7 @@ Use `owner_id` for the account foreign key. Current tables already use `owner_id
 | `revoked_at` | `timestamptz` | `Instant` | yes | Revocation instant |
 | `refunded_at` | `timestamptz` | `Instant` | yes | Full-refund instant |
 | `billing_anchor_at` | `timestamptz` | `Instant` | no | Original mock billing anniversary |
+| `current_period_start` | `timestamptz` | `Instant` | no | Confirmed current billing-period start; V15 backfilled from `started_at` |
 | `replaces_subscription_id` | `uuid` | `UUID` | yes | Directly replaced recurring grant |
 | `created_at` | `timestamptz` | `Instant` | no | Audit |
 | `updated_at` | `timestamptz` | `Instant` | no | Audit |
@@ -54,7 +55,7 @@ PENDING is retained so a later store integration can persist an in-flight purcha
 - `ck_subscriptions_recurring_period` non-Lifetime rows require `expires_at is not null` and `expires_at > started_at`
 - `ck_subscriptions_grace_status` GRACE_PERIOD implies recurring plan, non-null `expires_at`, non-null `grace_period_until`, and `grace_period_until > expires_at`
 - `ck_subscriptions_grace_bounds` a present grace deadline requires a recurring plan, non-null `expires_at`, and `grace_period_until > expires_at`. Terminal rows may keep historical grace timestamps. Lifetime must not store grace.
-- `ck_subscriptions_pending_plan` both pending columns null, or both present on an occupying recurring row, opposite Monthly/Yearly target, `pending_plan_effective_at = expires_at`
+- `ck_subscriptions_pending_plan` both pending columns null, or both present on an occupying recurring row, opposite Monthly/Yearly target, `pending_plan_effective_at <= expires_at`. V15 relaxed equality so an early confirmed renewal may extend `expires_at` past the pending boundary.
 - `ck_subscriptions_cancelled` `cancelled_at` is null when `auto_renew_enabled = true`
 - `ck_subscriptions_revoked` status `REVOKED` iff `revoked_at` is not null
 - `ck_subscriptions_refunded` status `REFUNDED` iff `refunded_at` is not null
@@ -160,6 +161,8 @@ Do not unique `provider_transaction_id` globally. A purchase, partial refund, an
 | `idx_subscription_transactions_provider_transaction` | (`provider`, `provider_transaction_id`) where present | Refund correlation |
 | `idx_subscription_transactions_original` | (`original_transaction_id`) where present | Refunds against one original payment |
 | `idx_subscription_purchase_requests_owner_status` | (`owner_id`, `status`) | In-flight purchase lookup |
+| `uq_subscription_transactions_applied_charge` | (`provider`, `provider_transaction_id`) where APPLIED purchase, Lifetime, or renewal success | One applied financial charge per provider transaction |
+| `uq_subscription_transactions_applied_refund` | (`provider`, `provider_transaction_id`) where APPLIED full or partial refund | One applied refund operation per provider refund transaction |
 
 No speculative performance indexes were added. The extra unique parent key is the cost of composite ownership integrity.
 
@@ -190,6 +193,7 @@ Operational tables still cascade from `accounts`. Subscription ownership and his
 | V12 | `V12__create_subscription_indexes.sql` | 8.2 | Secondary indexes listed above |
 | V13 | `V13__strengthen_subscription_integrity.sql` | 8.3 | Drop redundant owner unique key; terminal auto-renew, Lifetime status, and identifier checks |
 | V14 | `V14__subscription_lifecycle_integrity.sql` | 8.4 | Billing anchor, replacement link, refund original reference, purchase-request identity |
-| V15 | `V15__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
+| V15 | `V15__strengthen_subscription_financial_integrity.sql` | 8.4.1 | Current billing period, purchase reservation recovery, applied charge and refund uniqueness |
+| V16 | `V16__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
 
 No `IF NOT EXISTS`. No backfill DML. No mock seed data. Hibernate `ddl-auto: validate` succeeds with `AccountEntity.premium` still mapped.

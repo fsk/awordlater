@@ -109,6 +109,8 @@ class EntitlementServiceTest {
     MockEnvironment environment = new MockEnvironment();
     environment.setActiveProfiles(profile);
     return new MockPaymentAccess(
-        new PaymentProperties(new PaymentProperties.Mock(enabled)), environment);
+        new PaymentProperties(
+            new PaymentProperties.Mock(enabled, java.time.Duration.ofMinutes(15))),
+        environment);
   }
 }

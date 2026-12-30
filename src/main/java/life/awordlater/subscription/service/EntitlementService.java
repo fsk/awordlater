@@ -28,7 +28,7 @@ public class EntitlementService {
         .findOccupyingByOwnerId(ownerId)
         .filter(subscription -> grantsInThisEnvironment(subscription.getProvider()))
         .filter(subscription -> subscription.grantsPremiumAt(evaluatedAt))
-        .map(membershipPolicy::premiumSnapshot)
+        .map(subscription -> membershipPolicy.premiumSnapshot(subscription, evaluatedAt))
         .orElseGet(membershipPolicy::freeSnapshot);
   }
 

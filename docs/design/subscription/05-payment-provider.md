@@ -18,22 +18,31 @@ Do not add Apple or Google classes. Do not add store SDKs.
 public interface PaymentProvider {
   SubscriptionProvider provider();
 
-  VerifiedPaymentEvent purchase(PurchaseRequest request);
+  VerifiedPaymentEvent purchase(PurchaseRequest request, UUID reservationId, Instant reservedAt);
 
-  VerifiedPaymentEvent failPurchase(PurchaseRequest request);
+  VerifiedPaymentEvent failPurchase(PurchaseRequest request, UUID reservationId, Instant reservedAt);
 
   VerifiedPaymentEvent renew(
       String providerSubscriptionId, SubscriptionPlan plan, Instant periodStart, Instant periodEnd);
 
   VerifiedPaymentEvent failRenewal(
-      String providerSubscriptionId, SubscriptionPlan plan, Instant periodStart, Instant periodEnd);
+      String providerSubscriptionId,
+      SubscriptionPlan plan,
+      Instant periodStart,
+      Instant periodEnd,
+      Instant occurredAt);
 
-  VerifiedPaymentEvent refundFull(String providerSubscriptionId, String originalTransactionId);
+  VerifiedPaymentEvent refundFull(
+      String providerSubscriptionId, String originalTransactionId, Instant occurredAt);
 
   VerifiedPaymentEvent refundPartial(
-      String providerSubscriptionId, String originalTransactionId, String amount);
+      String providerSubscriptionId,
+      String originalTransactionId,
+      String refundRequestId,
+      String amount,
+      Instant occurredAt);
 
-  VerifiedPaymentEvent revoke(String providerSubscriptionId);
+  VerifiedPaymentEvent revoke(String providerSubscriptionId, Instant occurredAt);
 }
 ```
 

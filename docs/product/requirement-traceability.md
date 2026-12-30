@@ -24,14 +24,14 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | SUB-003 | Free to Monthly/Yearly/Lifetime activates immediately | APPROVED | IMPLEMENTED | 8 | `SubscriptionService.purchase` | Lifecycle tests |
 | SUB-004 | Monthly↔Yearly activates at period end | APPROVED | IMPLEMENTED | 8 | `pending_plan` applied on confirmed renewal | Lifecycle tests |
 | SUB-005 | Monthly/Yearly to Lifetime activates immediately | APPROVED | IMPLEMENTED | 8 | Lifetime upgrade supersedes occupying recurring grant | Lifecycle tests |
-| SUB-006 | Lifetime cannot buy another subscription while valid | APPROVED | IMPLEMENTED | 8 | occupying Lifetime conflict | Lifecycle tests |
+| SUB-006 | Lifetime cannot buy another subscription while valid | APPROVED | IMPLEMENTED | 8 | occupying Lifetime conflict; eligibility is checked before a mock charge | Lifecycle tests |
 | SUB-007 | Cancel auto-renew keeps access until period end | APPROVED | IMPLEMENTED | 8 | `cancelAutoRenewal` | Lifecycle tests |
 | SUB-008 | Cancellation reversal where supported | APPROVED | IMPLEMENTED | 8 | `restoreAutoRenewal` | Lifecycle tests |
 | SUB-009 | 72-hour grace for failed recurring renewal | APPROVED | IMPLEMENTED | 8 | `Duration.ofHours(72)` from `expiresAt` | Lifecycle tests |
 | SUB-010 | Repeated failures do not extend original grace | APPROVED | IMPLEMENTED | 8 | `SubscriptionEntity.enterGracePeriod` | Entity and lifecycle tests |
 | SUB-011 | Voluntary non-renewal does not start grace | APPROVED | IMPLEMENTED | 8 | `auto_renew_enabled` guard | Entity and lifecycle tests |
 | SUB-012 | Lifetime does not use grace | APPROVED | IMPLEMENTED | 8 | `ck_subscriptions_lifetime` | Persistence and lifecycle tests |
-| SUB-013 | Support legally required and provider-approved refunds | APPROVED | PARTIAL | 8 | mock full/partial refund processing; legal review remains OPEN | Refund tests |
+| SUB-013 | Support legally required and provider-approved refunds | APPROVED | PARTIAL | 8 | mock refunds preserve original currency and remaining amount; cumulative equality applies full-refund entitlement consequences; legal review remains OPEN | Refund tests |
 | SUB-014 | Preserve vocabulary and history on refund | APPROVED | IMPLEMENTED | 8 | refund does not delete words | Refund ITs |
 | SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | IMPLEMENTED | 8 | `EntitlementService` after lifecycle commit | Entitlement tests |
 | SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | PARTIAL | 8 | `EntitlementService` reads subscriptions; public API still uses `accounts.premium` | Architecture review |

@@ -3,7 +3,6 @@ package life.awordlater;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import life.awordlater.account.repository.AccountRepository;
@@ -12,7 +11,6 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.exception.PersistenceExceptionClassifier;
 import life.awordlater.subscription.SubscriptionPersistenceSupport;
 import life.awordlater.subscription.entity.SubscriptionEntity;
-import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionStatus;
 import life.awordlater.subscription.provider.MockPaymentProvider;
@@ -69,27 +67,16 @@ class SubscriptionLifecycleRollbackIT {
   void historyConflictRollsBackSubscriptionInsert() {
     UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
     String requestId = "rb-" + ownerId;
-    jdbc.update(
-        """
-        insert into subscription_transactions(
-            id, owner_id, subscription_id, provider, provider_event_id, provider_transaction_id,
-            event_fingerprint, event_origin, event_type, status, amount, currency,
-            occurred_at, recorded_at)
-        values (?, ?, null, 'MOCK', ?, 'txn-pre', ?, 'PROVIDER', 'PURCHASE_FAILED', 'FAILED',
-            ?, 'USD', timestamptz '2026-01-15 12:00:00+00', timestamptz '2026-01-15 12:00:00+00')
-        """,
-        UUID.randomUUID(),
-        ownerId,
-        "purchase-" + requestId,
-        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        new BigDecimal("9.9900"));
+    subscriptions.purchase(ownerId, requestId, SubscriptionPlan.MONTHLY);
+    var original = SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, ownerId, requestId);
+    var conflict = mockPayments.conflict(original);
 
-    assertThatThrownBy(() -> subscriptions.purchase(ownerId, requestId, SubscriptionPlan.MONTHLY))
+    assertThatThrownBy(() -> subscriptions.apply(ownerId, conflict))
         .isInstanceOf(BusinessException.class)
         .extracting(ex -> ((BusinessException) ex).errorCode())
         .isEqualTo(ErrorCode.EVENT_PAYLOAD_CONFLICT);
-    assertThat(count("subscriptions", ownerId)).isZero();
-    assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
+    assertThat(count("subscriptions", ownerId)).isEqualTo(1);
+    assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
     assertThat(count("subscription_transactions", ownerId)).isEqualTo(1);
   }
 
@@ -97,7 +84,13 @@ class SubscriptionLifecycleRollbackIT {
   void invalidRefundDoesNotChangeSubscriptionState() {
     UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
     subscriptions.purchase(ownerId, "ok-" + ownerId, SubscriptionPlan.MONTHLY);
-    assertThatThrownBy(() -> subscriptions.refundPartial(ownerId, "txn-ok-" + ownerId, "99.0000"))
+    assertThatThrownBy(
+            () ->
+                subscriptions.refundPartial(
+                    ownerId,
+                    SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId),
+                    "bad-refund",
+                    "99.0000"))
         .isInstanceOf(BusinessException.class)
         .extracting(ex -> ((BusinessException) ex).errorCode())
         .isEqualTo(ErrorCode.INVALID_REFUND);
@@ -162,7 +155,13 @@ class SubscriptionLifecycleRollbackIT {
     subscriptions.purchase(ownerId, "pr-" + ownerId, SubscriptionPlan.MONTHLY);
     failHistoryInserts(null);
 
-    assertThatThrownBy(() -> subscriptions.refundPartial(ownerId, "txn-pr-" + ownerId, "1.0000"))
+    assertThatThrownBy(
+            () ->
+                subscriptions.refundPartial(
+                    ownerId,
+                    SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId),
+                    "pr-refund",
+                    "1.0000"))
         .isInstanceOf(RuntimeException.class)
         .satisfies(this::assertHistoryTriggerFailure);
     assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
@@ -177,7 +176,11 @@ class SubscriptionLifecycleRollbackIT {
     subscriptions.purchase(ownerId, "lt-" + ownerId, SubscriptionPlan.LIFETIME);
     failHistoryInserts("PREVIOUS_SUBSCRIPTION_RESTORED");
 
-    assertThatThrownBy(() -> subscriptions.refundFull(ownerId, "txn-lt-" + ownerId))
+    assertThatThrownBy(
+            () ->
+                subscriptions.refundFull(
+                    ownerId,
+                    SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId)))
         .isInstanceOf(RuntimeException.class)
         .satisfies(this::assertHistoryTriggerFailure);
     SubscriptionEntity lifetime = occupying(ownerId);
@@ -195,8 +198,7 @@ class SubscriptionLifecycleRollbackIT {
     UUID otherId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
     String requestId = "own-" + ownerId;
     subscriptions.purchase(ownerId, requestId, SubscriptionPlan.MONTHLY);
-    var event =
-        mockPayments.purchase(new PurchaseRequest(ownerId, requestId, SubscriptionPlan.MONTHLY));
+    var event = SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, ownerId, requestId);
 
     assertThatThrownBy(() -> subscriptions.apply(otherId, event))
         .isInstanceOf(BusinessException.class)

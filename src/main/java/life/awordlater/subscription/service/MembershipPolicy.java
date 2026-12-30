@@ -48,8 +48,12 @@ public class MembershipPolicy {
   }
 
   MembershipSnapshot premiumSnapshot(SubscriptionEntity subscription) {
+    return premiumSnapshot(subscription, subscription.getStartedAt());
+  }
+
+  MembershipSnapshot premiumSnapshot(SubscriptionEntity subscription, Instant evaluatedAt) {
     return MembershipSnapshot.premium(
-        subscription.getPlan(), premiumLimits, validUntil(subscription));
+        subscription.effectivePlanAt(evaluatedAt), premiumLimits, validUntil(subscription));
   }
 
   public Duration offlineAuthorizationCap(SubscriptionPlan plan) {

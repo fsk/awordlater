@@ -5,5 +5,6 @@ public enum EventProcessingOutcome {
   REPLAYED,
   CONFLICT,
   IGNORED,
-  UNRESOLVED
+  UNRESOLVED,
+  RECONCILIATION_REQUIRED
 }

@@ -53,6 +53,7 @@ class SubscriptionLifecycleQueryCountIT {
   @Autowired TransactionTemplate transactions;
   @Autowired DataSource dataSource;
   @Autowired MutableClockConfiguration.MutableClock clock;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @BeforeEach
   void resetClock() {
@@ -67,6 +68,14 @@ class SubscriptionLifecycleQueryCountIT {
     capture.clear();
     subscriptions.purchase(ownerId, "qc-" + ownerId, SubscriptionPlan.MONTHLY);
     int purchaseStatements = capture.preparedStatements();
+
+    capture.clear();
+    try {
+      subscriptions.purchase(ownerId, "qc-dup-" + ownerId, SubscriptionPlan.MONTHLY);
+    } catch (life.awordlater.shared.exception.BusinessException ignored) {
+      // eligibility rejection is measured below
+    }
+    int rejectedPurchaseStatements = capture.preparedStatements();
 
     capture.clear();
     subscriptions.purchase(ownerId, "qc-" + ownerId, SubscriptionPlan.MONTHLY);
@@ -101,7 +110,11 @@ class SubscriptionLifecycleQueryCountIT {
     int cancellationStatements = capture.preparedStatements();
 
     capture.clear();
-    subscriptions.refundPartial(ownerId, "txn-qc-" + ownerId, "1.0000");
+    subscriptions.refundPartial(
+        ownerId,
+        SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId),
+        "qc-partial",
+        "1.0000");
     int partialRefundStatements = capture.preparedStatements();
 
     capture.clear();
@@ -109,12 +122,14 @@ class SubscriptionLifecycleQueryCountIT {
     int lifetimeUpgradeStatements = capture.preparedStatements();
 
     capture.clear();
-    subscriptions.refundFull(ownerId, "txn-qc-life-" + ownerId);
+    subscriptions.refundFull(
+        ownerId, SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId));
     int lifetimeRefundRestoreStatements = capture.preparedStatements();
 
     LOG.info(
-        "SQL_COUNTS purchase={} replay={} entitlementPrepared={} entitlementSubscriptionSelects={} grace={} renewal={} cancellation={} partialRefund={} lifetimeUpgrade={} lifetimeRefundRestore={}",
+        "SQL_COUNTS purchase={} rejectedPurchase={} replay={} entitlementPrepared={} entitlementSubscriptionSelects={} grace={} renewal={} cancellation={} partialRefund={} lifetimeUpgrade={} lifetimeRefundRestore={}",
         purchaseStatements,
+        rejectedPurchaseStatements,
         replayStatements,
         entitlementStatements,
         entitlementSubscriptionSelects,
@@ -126,6 +141,7 @@ class SubscriptionLifecycleQueryCountIT {
         lifetimeRefundRestoreStatements);
 
     assertThat(purchaseStatements).isPositive();
+    assertThat(rejectedPurchaseStatements).isPositive();
     assertThat(replayStatements).isLessThan(purchaseStatements);
     assertThat(entitlementSubscriptionSelects).isEqualTo(1);
     assertThat(entitlementStatements).isEqualTo(1);

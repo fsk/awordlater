@@ -1,6 +1,8 @@
 package life.awordlater.subscription.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import life.awordlater.account.service.AccountLockService;
@@ -8,6 +10,7 @@ import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.entity.SubscriptionPurchaseRequestEntity;
+import life.awordlater.subscription.entity.SubscriptionTransactionEntity;
 import life.awordlater.subscription.model.EventProcessingOutcome;
 import life.awordlater.subscription.model.EventProcessingResult;
 import life.awordlater.subscription.model.MockBillingCalendar;
@@ -16,6 +19,7 @@ import life.awordlater.subscription.model.PurchaseRequestStatus;
 import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
+import life.awordlater.subscription.model.SubscriptionTransactionStatus;
 import life.awordlater.subscription.model.VerifiedPaymentEvent;
 import life.awordlater.subscription.provider.PaymentProvider;
 import life.awordlater.subscription.repository.SubscriptionRepository;
@@ -27,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SubscriptionService {
 
+  private static final Duration GRACE = Duration.ofHours(72);
+
   private final AccountLockService accountLocks;
   private final SubscriptionRepository subscriptions;
   private final SubscriptionTransactionRepository transactions;
@@ -35,6 +41,7 @@ public class SubscriptionService {
   private final SubscriptionHistoryWriter history;
   private final ObjectProvider<PaymentProvider> paymentProviders;
   private final MockPaymentAccess mockPaymentAccess;
+  private final ProviderTransactionGuard providerGuard;
   private final Clock clock;
 
   public SubscriptionService(
@@ -46,6 +53,7 @@ public class SubscriptionService {
       SubscriptionHistoryWriter history,
       ObjectProvider<PaymentProvider> paymentProviders,
       MockPaymentAccess mockPaymentAccess,
+      ProviderTransactionGuard providerGuard,
       Clock clock) {
     this.accountLocks = accountLocks;
     this.subscriptions = subscriptions;
@@ -55,32 +63,68 @@ public class SubscriptionService {
     this.history = history;
     this.paymentProviders = paymentProviders;
     this.mockPaymentAccess = mockPaymentAccess;
+    this.providerGuard = providerGuard;
     this.clock = clock;
   }
 
   public EventProcessingResult purchase(UUID ownerId, String requestId, SubscriptionPlan plan) {
     PaymentProvider provider = requireProvider();
     PurchaseRequest request = new PurchaseRequest(ownerId, requestId, plan);
-    SubscriptionPurchaseRequestEntity stored = purchaseRequests.accept(request);
+    SubscriptionPurchaseRequestEntity stored = purchaseRequests.reserve(request);
     if (stored.getStatus() == PurchaseRequestStatus.COMPLETED) {
-      return new EventProcessingResult(
-          EventProcessingOutcome.REPLAYED, stored.getSubscriptionId(), stored.getProviderEventId());
+      return purchaseRequests.completedReplay(stored);
     }
-    VerifiedPaymentEvent event =
-        stored.getStatus() == PurchaseRequestStatus.CHARGED
-            ? stored.chargedEvent()
-            : provider.purchase(request);
-    purchaseRequests.markCharged(ownerId, requestId, event);
-    EventProcessingResult result = events.apply(ownerId, event);
-    purchaseRequests.complete(ownerId, requestId, result.subscriptionId());
-    return result;
+    VerifiedPaymentEvent event;
+    if (stored.getStatus() == PurchaseRequestStatus.CHARGED
+        || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      event = stored.chargedEvent();
+    } else {
+      purchaseRequests.claim(ownerId, requestId);
+      providerGuard.requireNoActiveTransaction();
+      event = provider.purchase(request, stored.getId(), reservedAt(stored));
+      purchaseRequests.markCharged(ownerId, requestId, event);
+    }
+    try {
+      EventProcessingResult result = events.apply(ownerId, event);
+      if (result.outcome() == EventProcessingOutcome.APPLIED
+          || result.outcome() == EventProcessingOutcome.REPLAYED) {
+        purchaseRequests.complete(ownerId, requestId, result.subscriptionId());
+        return result;
+      }
+      purchaseRequests.requireReconciliation(ownerId, requestId);
+      return new EventProcessingResult(
+          EventProcessingOutcome.RECONCILIATION_REQUIRED,
+          result.subscriptionId(),
+          event.providerEventId());
+    } catch (BusinessException exception) {
+      purchaseRequests.requireReconciliation(ownerId, requestId);
+      throw exception;
+    }
+  }
+
+  public EventProcessingResult recoverPurchase(UUID ownerId, String requestId) {
+    SubscriptionPurchaseRequestEntity stored = purchaseRequests.require(ownerId, requestId);
+    if (stored.getStatus() == PurchaseRequestStatus.COMPLETED) {
+      return purchaseRequests.completedReplay(stored);
+    }
+    if (stored.getStatus() == PurchaseRequestStatus.FAILED) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    return purchase(ownerId, requestId, stored.getPlan());
   }
 
   public EventProcessingResult failPurchase(UUID ownerId, String requestId, SubscriptionPlan plan) {
     PaymentProvider provider = requireProvider();
     PurchaseRequest request = new PurchaseRequest(ownerId, requestId, plan);
-    purchaseRequests.accept(request);
-    VerifiedPaymentEvent event = provider.failPurchase(request);
+    SubscriptionPurchaseRequestEntity stored = purchaseRequests.reserve(request);
+    if (stored.getStatus() == PurchaseRequestStatus.COMPLETED
+        || stored.getStatus() == PurchaseRequestStatus.CHARGED
+        || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    purchaseRequests.claim(ownerId, requestId);
+    providerGuard.requireNoActiveTransaction();
+    VerifiedPaymentEvent event = provider.failPurchase(request, stored.getId(), reservedAt(stored));
     EventProcessingResult result = events.apply(ownerId, event);
     purchaseRequests.fail(ownerId, requestId);
     return result;
@@ -91,7 +135,7 @@ public class SubscriptionService {
   }
 
   public EventProcessingResult renew(UUID ownerId) {
-    SubscriptionEntity occupying = occupyingOutsideTransaction(ownerId);
+    SubscriptionEntity occupying = requireRenewable(ownerId);
     Instant periodStart = occupying.getExpiresAt();
     SubscriptionPlan nextPlan =
         occupying.getPendingPlan() == null ? occupying.getPlan() : occupying.getPendingPlan();
@@ -100,6 +144,7 @@ public class SubscriptionService {
             ? MockBillingCalendar.nextPeriodEnd(
                 nextPlan, occupying.getBillingAnchorAt(), occupying.getExpiresAt())
             : MockBillingCalendar.firstPeriodEnd(nextPlan, periodStart);
+    providerGuard.requireNoActiveTransaction();
     return events.apply(
         ownerId,
         requireProvider()
@@ -107,40 +152,61 @@ public class SubscriptionService {
   }
 
   public EventProcessingResult failRenewal(UUID ownerId) {
-    SubscriptionEntity occupying = occupyingOutsideTransaction(ownerId);
+    SubscriptionEntity occupying = requireRenewable(ownerId);
+    providerGuard.requireNoActiveTransaction();
     return events.apply(
         ownerId,
         requireProvider()
             .failRenewal(
                 occupying.getProviderSubscriptionId(),
                 occupying.getPlan(),
-                occupying.getStartedAt(),
+                occupying.getCurrentPeriodStart(),
+                occupying.getExpiresAt(),
                 occupying.getExpiresAt()));
   }
 
   public EventProcessingResult refundFull(UUID ownerId, String originalTransactionId) {
+    String providerSubscriptionId =
+        providerSubscriptionIdForOriginal(ownerId, originalTransactionId);
+    if (providerSubscriptionId == null) {
+      return new EventProcessingResult(EventProcessingOutcome.UNRESOLVED, null, null);
+    }
+    providerGuard.requireNoActiveTransaction();
     return events.apply(
         ownerId,
         requireProvider()
             .refundFull(
-                providerSubscriptionIdForOriginal(ownerId, originalTransactionId),
-                originalTransactionId));
+                providerSubscriptionId,
+                originalTransactionId,
+                originalOccurredAt(ownerId, originalTransactionId)));
   }
 
   public EventProcessingResult refundPartial(
-      UUID ownerId, String originalTransactionId, String amount) {
+      UUID ownerId, String originalTransactionId, String refundRequestId, String amount) {
+    String providerSubscriptionId =
+        providerSubscriptionIdForOriginal(ownerId, originalTransactionId);
+    if (providerSubscriptionId == null) {
+      return new EventProcessingResult(EventProcessingOutcome.UNRESOLVED, null, null);
+    }
+    BigDecimal parsed = requirePositiveRefundAmount(amount);
+    providerGuard.requireNoActiveTransaction();
     return events.apply(
         ownerId,
         requireProvider()
             .refundPartial(
-                providerSubscriptionIdForOriginal(ownerId, originalTransactionId),
+                providerSubscriptionId,
                 originalTransactionId,
-                amount));
+                refundRequestId,
+                parsed.toPlainString(),
+                originalOccurredAt(ownerId, originalTransactionId)));
   }
 
   public EventProcessingResult revoke(UUID ownerId) {
     SubscriptionEntity target = occupyingOrLatest(ownerId);
-    return events.apply(ownerId, requireProvider().revoke(target.getProviderSubscriptionId()));
+    providerGuard.requireNoActiveTransaction();
+    return events.apply(
+        ownerId,
+        requireProvider().revoke(target.getProviderSubscriptionId(), target.getStartedAt()));
   }
 
   @Transactional
@@ -152,8 +218,6 @@ public class SubscriptionService {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
     if (occupying.isExpiredAt(now)) {
-      occupying.expire(now);
-      subscriptions.saveAndFlush(occupying);
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
     if (!occupying.isAutoRenewEnabled()) {
@@ -205,6 +269,9 @@ public class SubscriptionService {
     if (occupying.isLifetime() || pendingPlan == SubscriptionPlan.LIFETIME) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
+    if (occupying.isExpiredAt(now) || !occupying.isAutoRenewEnabled()) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
     if (occupying.getPlan() == pendingPlan) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
@@ -224,10 +291,23 @@ public class SubscriptionService {
     return new EventProcessingResult(EventProcessingOutcome.APPLIED, occupying.getId(), null);
   }
 
-  private SubscriptionEntity occupyingOutsideTransaction(UUID ownerId) {
-    return subscriptions
-        .findOccupyingByOwnerId(ownerId)
-        .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
+  private SubscriptionEntity requireRenewable(UUID ownerId) {
+    SubscriptionEntity occupying =
+        subscriptions
+            .findOccupyingByOwnerId(ownerId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
+    Instant now = clock.instant();
+    if (occupying.isLifetime() || !occupying.isAutoRenewEnabled()) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    if (occupying.getExpiresAt() == null) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    Instant graceEnd = occupying.getExpiresAt().plus(GRACE);
+    if (!now.isBefore(graceEnd) && occupying.isExpiredAt(now)) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    return occupying;
   }
 
   private SubscriptionEntity occupyingOrLatest(UUID ownerId) {
@@ -239,20 +319,46 @@ public class SubscriptionService {
         .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
   }
 
+  private Instant originalOccurredAt(UUID ownerId, String originalTransactionId) {
+    return transactions
+        .findFirstByProviderAndProviderTransactionIdAndOwnerId(
+            requireProvider().provider(), originalTransactionId, ownerId)
+        .map(SubscriptionTransactionEntity::getOccurredAt)
+        .orElse(clock.instant());
+  }
+
   private String providerSubscriptionIdForOriginal(UUID ownerId, String originalTransactionId) {
     SubscriptionProvider provider = requireProvider().provider();
-    return transactions
-        .findFirstByProviderAndProviderTransactionId(provider, originalTransactionId)
-        .filter(transaction -> ownerId.equals(transaction.getOwnerId()))
-        .map(transaction -> transaction.getSubscriptionId())
+    var owned =
+        transactions.findFirstByProviderAndProviderTransactionIdAndOwnerId(
+            provider, originalTransactionId, ownerId);
+    if (owned.isEmpty()) {
+      if (transactions
+          .findFirstByProviderAndProviderTransactionId(provider, originalTransactionId)
+          .isPresent()) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND);
+      }
+      return null;
+    }
+    return owned
+        .filter(transaction -> transaction.getStatus() == SubscriptionTransactionStatus.APPLIED)
+        .map(SubscriptionTransactionEntity::getSubscriptionId)
         .flatMap(subscriptionId -> subscriptions.findByIdAndOwnerId(subscriptionId, ownerId))
         .map(SubscriptionEntity::getProviderSubscriptionId)
-        .orElseGet(
-            () ->
-                subscriptions
-                    .findOccupyingByOwnerId(ownerId)
-                    .map(SubscriptionEntity::getProviderSubscriptionId)
-                    .orElse(null));
+        .orElse(null);
+  }
+
+  private static BigDecimal requirePositiveRefundAmount(String amount) {
+    BigDecimal parsed;
+    try {
+      parsed = new BigDecimal(amount);
+    } catch (NumberFormatException | NullPointerException exception) {
+      throw new BusinessException(ErrorCode.INVALID_REFUND);
+    }
+    if (parsed.signum() <= 0) {
+      throw new BusinessException(ErrorCode.INVALID_REFUND);
+    }
+    return parsed;
   }
 
   private SubscriptionEntity requireOccupying(UUID ownerId) {
@@ -270,5 +376,9 @@ public class SubscriptionService {
       throw new BusinessException(ErrorCode.PAYMENT_PROVIDER_UNAVAILABLE);
     }
     return provider;
+  }
+
+  private static Instant reservedAt(SubscriptionPurchaseRequestEntity stored) {
+    return stored.getReservedAt();
   }
 }

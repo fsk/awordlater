@@ -19,7 +19,7 @@ After Phase 8:
 
 | File | Class | Method / member | Current responsibility | Future change | Phase | Regression risk | Tests |
 |---|---|---|---|---|---|---|---|
-| `src/main/resources/db/migration/V1__create_accounts.sql` | n/a | `premium boolean` line 6 | Creates the column | Leave V1 immutable. Drop in V15 during 8.5 | 8.5 | High if edited | Migration IT |
+| `src/main/resources/db/migration/V1__create_accounts.sql` | n/a | `premium boolean` line 6 | Creates the column | Leave V1 immutable. Drop in V16 during 8.5 | 8.5 | High if edited | Migration IT |
 | `src/main/java/life/awordlater/account/entity/AccountEntity.java` | `AccountEntity` | field `premium` lines 27-28; constructor lines 31-35 | Persists the flag | Remove field, constructor arg, getter use | 8.5 | High | PersistenceIT, Hibernate validate |
 | `src/main/java/life/awordlater/account/mapper/AccountMapper.java` | `AccountMapper` | `toEntity(..., boolean premium)` lines 14-15 | Registration mapping, always `false` from service | Drop premium parameter | 8.5 | Medium | AccountServiceTest |
 | `src/main/java/life/awordlater/account/service/AccountService.java` | `AccountService` | `register` lines 63-66 | Creates accounts with `premium=false` | Call mapper without premium | 8.5 | Low | Registration ITs |

@@ -1,12 +1,15 @@
 package life.awordlater.subscription.provider;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import life.awordlater.subscription.model.MockBillingCalendar;
+import life.awordlater.subscription.model.ProviderIdentifier;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionPlan;
@@ -28,7 +31,6 @@ public class MockPaymentProvider implements PaymentProvider {
   private final Map<String, VerifiedPaymentEvent> charges = new ConcurrentHashMap<>();
   private final Map<String, VerifiedPaymentEvent> notifications = new ConcurrentHashMap<>();
   private final AtomicInteger chargeCount = new AtomicInteger();
-  private final AtomicInteger eventSequence = new AtomicInteger();
 
   public MockPaymentProvider(Clock clock) {
     this.clock = clock;
@@ -40,21 +42,23 @@ public class MockPaymentProvider implements PaymentProvider {
   }
 
   @Override
-  public VerifiedPaymentEvent purchase(PurchaseRequest request) {
+  public VerifiedPaymentEvent purchase(
+      PurchaseRequest request, UUID reservationId, Instant reservedAt) {
+    String key = reservationId.toString();
     return charges.computeIfAbsent(
-        chargeKey(request),
+        key,
         ignored -> {
           chargeCount.incrementAndGet();
-          Instant occurredAt = clock.instant();
+          Instant occurredAt = reservedAt == null ? clock.instant() : reservedAt;
           Instant periodEnd =
               request.plan() == SubscriptionPlan.LIFETIME
                   ? null
                   : MockBillingCalendar.firstPeriodEnd(request.plan(), occurredAt);
           Instant periodStart = request.plan() == SubscriptionPlan.LIFETIME ? null : occurredAt;
           return event(
-              "purchase-" + request.requestId(),
-              "sub-" + request.requestId(),
-              "txn-" + request.requestId(),
+              identifier("pe", reservationId),
+              identifier("ps", reservationId),
+              identifier("pt", reservationId),
               null,
               request.plan() == SubscriptionPlan.LIFETIME
                   ? SubscriptionEventType.LIFETIME_ACTIVATED
@@ -69,12 +73,13 @@ public class MockPaymentProvider implements PaymentProvider {
   }
 
   @Override
-  public VerifiedPaymentEvent failPurchase(PurchaseRequest request) {
-    Instant occurredAt = clock.instant();
+  public VerifiedPaymentEvent failPurchase(
+      PurchaseRequest request, UUID reservationId, Instant reservedAt) {
+    Instant occurredAt = reservedAt == null ? clock.instant() : reservedAt;
     return event(
-        "purchase-failed-" + request.requestId(),
-        "sub-" + request.requestId(),
-        "txn-failed-" + request.requestId(),
+        identifier("pf", reservationId),
+        identifier("ps", reservationId),
+        identifier("ft", reservationId),
         null,
         SubscriptionEventType.PURCHASE_FAILED,
         request.plan(),
@@ -94,12 +99,16 @@ public class MockPaymentProvider implements PaymentProvider {
     String periodKey = periodEnd == null ? "open" : periodEnd.toString();
     return notifications.computeIfAbsent(
         "renew-" + providerSubscriptionId + "-" + periodKey,
-        eventId -> {
-          Instant occurredAt = clock.instant();
+        ignored -> {
+          Instant occurredAt = periodStart == null ? clock.instant() : periodStart;
+          UUID operationId =
+              UUID.nameUUIDFromBytes(
+                  ("renew:" + providerSubscriptionId + ":" + periodKey)
+                      .getBytes(StandardCharsets.UTF_8));
           return event(
-              eventId,
+              identifier("rn", operationId),
               providerSubscriptionId,
-              "txn-" + eventId,
+              identifier("rt", operationId),
               null,
               SubscriptionEventType.RENEWAL_SUCCEEDED,
               plan,
@@ -116,16 +125,22 @@ public class MockPaymentProvider implements PaymentProvider {
       String providerSubscriptionId,
       SubscriptionPlan plan,
       Instant periodStart,
-      Instant periodEnd) {
-    Instant occurredAt = clock.instant();
+      Instant periodEnd,
+      Instant occurredAt) {
+    String periodKey = periodEnd == null ? "open" : periodEnd.toString();
+    UUID operationId =
+        UUID.nameUUIDFromBytes(
+            ("renew-failed:" + providerSubscriptionId + ":" + periodKey)
+                .getBytes(StandardCharsets.UTF_8));
+    Instant stableOccurredAt = occurredAt == null ? periodEnd : occurredAt;
     return event(
-        nextEventId("renew-failed"),
+        identifier("rf", operationId),
         providerSubscriptionId,
-        nextEventId("txn-renew-failed"),
+        identifier("rft", operationId),
         null,
         SubscriptionEventType.RENEWAL_FAILED,
         plan,
-        occurredAt,
+        stableOccurredAt,
         periodStart,
         periodEnd,
         null,
@@ -134,19 +149,22 @@ public class MockPaymentProvider implements PaymentProvider {
 
   @Override
   public VerifiedPaymentEvent refundFull(
-      String providerSubscriptionId, String originalTransactionId) {
+      String providerSubscriptionId, String originalTransactionId, Instant occurredAt) {
     return notifications.computeIfAbsent(
         "refund-full-" + originalTransactionId,
-        eventId -> {
-          Instant occurredAt = clock.instant();
+        ignored -> {
+          Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
+          UUID operationId =
+              UUID.nameUUIDFromBytes(
+                  ("refund-full:" + originalTransactionId).getBytes(StandardCharsets.UTF_8));
           return event(
-              eventId,
+              identifier("rff", operationId),
               providerSubscriptionId,
-              "txn-" + eventId,
+              identifier("rftx", operationId),
               originalTransactionId,
               SubscriptionEventType.REFUND_FULL,
               null,
-              occurredAt,
+              stableOccurredAt,
               null,
               null,
               null,
@@ -156,36 +174,53 @@ public class MockPaymentProvider implements PaymentProvider {
 
   @Override
   public VerifiedPaymentEvent refundPartial(
-      String providerSubscriptionId, String originalTransactionId, String amount) {
-    Instant occurredAt = clock.instant();
-    return event(
-        nextEventId("refund-partial"),
-        providerSubscriptionId,
-        nextEventId("txn-refund-partial"),
-        originalTransactionId,
-        SubscriptionEventType.REFUND_PARTIAL,
-        null,
-        occurredAt,
-        null,
-        null,
-        new BigDecimal(amount),
-        CURRENCY);
+      String providerSubscriptionId,
+      String originalTransactionId,
+      String refundRequestId,
+      String amount,
+      Instant occurredAt) {
+    String operationKey = ProviderIdentifier.require(refundRequestId, "refund request id");
+    String originalKey = originalTransactionId == null ? "missing-original" : originalTransactionId;
+    return notifications.computeIfAbsent(
+        "refund-partial-" + originalKey + "-" + operationKey,
+        ignored -> {
+          Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
+          UUID operationId =
+              UUID.nameUUIDFromBytes(
+                  ("refund-partial:" + originalKey + ":" + operationKey)
+                      .getBytes(StandardCharsets.UTF_8));
+          return event(
+              identifier("rfp", operationId),
+              providerSubscriptionId,
+              identifier("rpt", operationId),
+              originalTransactionId,
+              SubscriptionEventType.REFUND_PARTIAL,
+              null,
+              stableOccurredAt,
+              null,
+              null,
+              new BigDecimal(amount),
+              CURRENCY);
+        });
   }
 
   @Override
-  public VerifiedPaymentEvent revoke(String providerSubscriptionId) {
+  public VerifiedPaymentEvent revoke(String providerSubscriptionId, Instant occurredAt) {
     return notifications.computeIfAbsent(
         "revoke-" + providerSubscriptionId,
-        eventId -> {
-          Instant occurredAt = clock.instant();
+        ignored -> {
+          Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
+          UUID operationId =
+              UUID.nameUUIDFromBytes(
+                  ("revoke:" + providerSubscriptionId).getBytes(StandardCharsets.UTF_8));
           return event(
-              eventId,
+              identifier("rv", operationId),
               providerSubscriptionId,
-              "txn-" + eventId,
+              identifier("rvt", operationId),
               null,
               SubscriptionEventType.REVOKED,
               null,
-              occurredAt,
+              stableOccurredAt,
               null,
               null,
               null,
@@ -245,12 +280,12 @@ public class MockPaymentProvider implements PaymentProvider {
         currency);
   }
 
-  private String nextEventId(String prefix) {
-    return prefix + "-" + eventSequence.incrementAndGet();
-  }
-
-  private static String chargeKey(PurchaseRequest request) {
-    return request.ownerId() + ":" + request.requestId();
+  static String identifier(String prefix, UUID operationId) {
+    String value = prefix + "-" + operationId;
+    if (value.length() > ProviderIdentifier.MAX_LENGTH) {
+      throw new IllegalStateException("generated provider identifier exceeds maximum length");
+    }
+    return value;
   }
 
   private static BigDecimal amount(SubscriptionPlan plan) {

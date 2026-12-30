@@ -53,6 +53,8 @@ class MockPaymentAccessTest {
       environment.setActiveProfiles(profiles);
     }
     return new MockPaymentAccess(
-        new PaymentProperties(new PaymentProperties.Mock(enabled)), environment);
+        new PaymentProperties(
+            new PaymentProperties.Mock(enabled, java.time.Duration.ofMinutes(15))),
+        environment);
   }
 }

@@ -1,6 +1,7 @@
 package life.awordlater.subscription;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import life.awordlater.account.entity.AccountEntity;
@@ -13,6 +14,7 @@ import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionTransactionStatus;
+import life.awordlater.subscription.model.VerifiedPaymentEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -46,7 +48,7 @@ public final class SubscriptionPersistenceSupport {
             SubscriptionProvider.MOCK,
             eventId,
             "provider-sub",
-            "provider-txn",
+            eventId,
             SubscriptionEventType.PURCHASE_SUCCEEDED,
             SubscriptionPlan.MONTHLY,
             START,
@@ -59,7 +61,7 @@ public final class SubscriptionPersistenceSupport {
         .subscriptionId(subscriptionId)
         .provider(SubscriptionProvider.MOCK)
         .providerEventId(eventId)
-        .providerTransactionId("provider-txn")
+        .providerTransactionId(eventId)
         .eventFingerprint(fingerprint)
         .eventOrigin(SubscriptionEventOrigin.PROVIDER)
         .eventType(SubscriptionEventType.PURCHASE_SUCCEEDED)
@@ -116,5 +118,57 @@ public final class SubscriptionPersistenceSupport {
   public static SubscriptionEntity monthly(UUID ownerId, String providerSubscriptionId) {
     return SubscriptionEntity.monthly(
         ownerId, SubscriptionProvider.MOCK, providerSubscriptionId, START, MONTH_END);
+  }
+
+  public static String latestChargeTransactionId(JdbcTemplate jdbc, UUID ownerId) {
+    return jdbc.queryForObject(
+        """
+        select t.provider_transaction_id
+        from subscription_transactions t
+        join subscriptions s on s.id = t.subscription_id
+        where t.owner_id = ?
+          and t.status = 'APPLIED'
+          and t.event_type in ('PURCHASE_SUCCEEDED', 'LIFETIME_ACTIVATED', 'RENEWAL_SUCCEEDED')
+        order by case when s.status in ('ACTIVE', 'GRACE_PERIOD') then 0 else 1 end,
+                 t.recorded_at desc, t.id desc
+        limit 1
+        """,
+        String.class,
+        ownerId);
+  }
+
+  public static VerifiedPaymentEvent chargedPurchaseEvent(
+      JdbcTemplate jdbc, UUID ownerId, String requestId) {
+    return jdbc.queryForObject(
+        """
+        select provider, provider_event_id, provider_subscription_id, provider_transaction_id,
+               plan, occurred_at, period_start, period_end, amount, currency
+        from subscription_purchase_requests
+        where owner_id = ? and request_id = ?
+        """,
+        (rs, rowNum) -> {
+          SubscriptionPlan plan = SubscriptionPlan.valueOf(rs.getString("plan"));
+          return new VerifiedPaymentEvent(
+              SubscriptionProvider.valueOf(rs.getString("provider")),
+              rs.getString("provider_event_id"),
+              rs.getString("provider_subscription_id"),
+              rs.getString("provider_transaction_id"),
+              null,
+              plan == SubscriptionPlan.LIFETIME
+                  ? SubscriptionEventType.LIFETIME_ACTIVATED
+                  : SubscriptionEventType.PURCHASE_SUCCEEDED,
+              plan,
+              rs.getTimestamp("occurred_at").toInstant(),
+              timestamp(rs.getTimestamp("period_start")),
+              timestamp(rs.getTimestamp("period_end")),
+              rs.getBigDecimal("amount"),
+              rs.getString("currency"));
+        },
+        ownerId,
+        requestId);
+  }
+
+  private static Instant timestamp(Timestamp value) {
+    return value == null ? null : value.toInstant();
   }
 }

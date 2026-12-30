@@ -22,8 +22,10 @@ public class SubscriptionEventProcessor {
     } catch (DataIntegrityViolationException exception) {
       PersistenceFailure failure = classifier.classify(exception);
       if ("23505".equals(failure.sqlState())
-          && "uq_subscription_transactions_provider_event".equals(failure.constraintName())) {
-        return applicator.replayExisting(ownerId, event);
+          && ("uq_subscription_transactions_provider_event".equals(failure.constraintName())
+              || "uq_subscription_transactions_applied_charge".equals(failure.constraintName())
+              || "uq_subscription_transactions_applied_refund".equals(failure.constraintName()))) {
+        return applicator.resolveDuplicate(ownerId, event);
       }
       throw exception;
     }

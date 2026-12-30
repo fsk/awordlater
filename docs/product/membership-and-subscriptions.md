@@ -11,6 +11,7 @@ IMPLEMENTED:
 - Premium bypasses the free daily addition and reminder caps and still records usage.
 - Subscription persistence, entitlement resolution, and mock lifecycle orchestration exist. Public HTTP authorization still uses `accounts.premium` until Phase 8.5.
 - A full Lifetime refund restores the directly replaced recurring subscription until its original valid paid expiration, with automatic renewal disabled, when that grant remains otherwise eligible.
+- Purchase eligibility is checked before a mock provider charge. Early renewal extends paid access without moving the entitlement start into the future. Cumulative partial refunds that equal the original payment apply the same entitlement consequences as a full refund of that payment. These mock-provider rules are not finalized commercial or legal policy.
 
 Do not remove or modify `accounts.premium` in documentation-only work. Replacement belongs to Phase 8.
 

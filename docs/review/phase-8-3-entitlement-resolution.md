@@ -32,7 +32,7 @@ Added constraints:
 
 V13 does not rewrite financial history. If a V12 database already contains a terminal row with auto-renew enabled, a Lifetime PENDING or EXPIRED row, or a padded provider identifier, Flyway fails and leaves the inconsistent row in place for explicit repair.
 
-The future `accounts.premium` removal migration is V15 in Phase 8.5.
+The future `accounts.premium` removal migration is V16 in Phase 8.5.
 
 PostgreSQL `[[:space:]]` checks reject ASCII padding. Java `Character.isWhitespace` also rejects additional Unicode separators such as NBSP. Application validation is therefore at least as strict as the database.
 
@@ -68,7 +68,7 @@ Offline caps: MONTHLY 7 days, YEARLY 30 days, LIFETIME 90 days. Later issuance m
 
 Phase 8.4: SubscriptionService, mock payment, purchase orchestration, abandoned PENDING cleanup.
 
-Phase 8.5: migrate authenticated callers to `EntitlementService`, derive `GET /v1/me.premium`, drop `accounts.premium` in V15.
+Phase 8.5: migrate authenticated callers to `EntitlementService`, derive `GET /v1/me.premium`, drop `accounts.premium` in V16.
 
 ## Verification
 

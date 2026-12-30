@@ -70,7 +70,7 @@ class FlywayUpgradeIT {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("14");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("15");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = POSTGRES.createConnection("");

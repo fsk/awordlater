@@ -147,7 +147,7 @@ class SubscriptionLifecycleIT {
     SubscriptionEntity yearly = occupying(ownerId);
     Instant originalExpiry = yearly.getExpiresAt();
     subscriptions.purchase(ownerId, "life-" + ownerId, SubscriptionPlan.LIFETIME);
-    String lifetimeTxn = "txn-life-" + ownerId;
+    String lifetimeTxn = SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId);
 
     var refunded = subscriptions.refundFull(ownerId, lifetimeTxn);
     assertThat(refunded.outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
@@ -169,7 +169,7 @@ class SubscriptionLifecycleIT {
   void directLifetimeRefundReplayDoesNotRequireAnOccupyingGrant() {
     UUID ownerId = owner();
     subscriptions.purchase(ownerId, "solo-" + ownerId, SubscriptionPlan.LIFETIME);
-    String lifetimeTxn = "txn-solo-" + ownerId;
+    String lifetimeTxn = SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId);
     assertThat(subscriptions.refundFull(ownerId, lifetimeTxn).outcome())
         .isEqualTo(EventProcessingOutcome.APPLIED);
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
@@ -183,12 +183,16 @@ class SubscriptionLifecycleIT {
     UUID ownerId = owner();
     var missing =
         subscriptions.apply(
-            ownerId, mockPayments.refundFull("sub-missing-" + ownerId, "txn-missing-" + ownerId));
+            ownerId,
+            mockPayments.refundFull(
+                "sub-missing-" + ownerId, "txn-missing-" + ownerId, clock.instant()));
     assertThat(missing.outcome()).isEqualTo(EventProcessingOutcome.UNRESOLVED);
     assertThat(historyCount(ownerId)).isZero();
 
     subscriptions.purchase(ownerId, "late-" + ownerId, SubscriptionPlan.MONTHLY);
-    var refunded = subscriptions.refundFull(ownerId, "txn-late-" + ownerId);
+    var refunded =
+        subscriptions.refundFull(
+            ownerId, SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId));
     assertThat(refunded.outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
   }
@@ -211,6 +215,7 @@ class SubscriptionLifecycleIT {
                 first.getProviderSubscriptionId(),
                 SubscriptionPlan.MONTHLY,
                 first.getStartedAt(),
+                firstEnd,
                 firstEnd));
     assertThat(staleFailure.outcome()).isEqualTo(EventProcessingOutcome.IGNORED);
     assertThat(occupying(ownerId).getExpiresAt()).isEqualTo(renewedEnd);
@@ -224,7 +229,8 @@ class SubscriptionLifecycleIT {
     Instant originalExpiry = occupying(ownerId).getExpiresAt();
     subscriptions.purchase(ownerId, "life-exp-" + ownerId, SubscriptionPlan.LIFETIME);
     clock.setInstant(originalExpiry);
-    subscriptions.refundFull(ownerId, "txn-life-exp-" + ownerId);
+    subscriptions.refundFull(
+        ownerId, SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId));
     assertThat(occupyingCount(ownerId)).isZero();
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
   }
@@ -233,7 +239,11 @@ class SubscriptionLifecycleIT {
   void partialRefundKeepsAccessAndRevocationRemovesIt() {
     UUID ownerId = owner();
     subscriptions.purchase(ownerId, "p-" + ownerId, SubscriptionPlan.MONTHLY);
-    subscriptions.refundPartial(ownerId, "txn-p-" + ownerId, "1.0000");
+    subscriptions.refundPartial(
+        ownerId,
+        SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId),
+        "partial-p",
+        "1.0000");
     assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
     subscriptions.revoke(ownerId);
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();

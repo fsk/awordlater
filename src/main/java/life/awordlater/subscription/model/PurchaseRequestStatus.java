@@ -4,5 +4,6 @@ public enum PurchaseRequestStatus {
   ACCEPTED,
   CHARGED,
   COMPLETED,
-  FAILED
+  FAILED,
+  RECONCILIATION_REQUIRED
 }

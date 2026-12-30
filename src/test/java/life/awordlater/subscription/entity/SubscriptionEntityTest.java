@@ -319,14 +319,36 @@ class SubscriptionEntityTest {
   }
 
   @Test
+  void earlyRenewalPreservesEntitlementStartAndDelaysPlanChange() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    Instant early = MONTH_END.minusSeconds(2 * 24 * 60 * 60);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.renew(MONTH_END, Instant.parse("2027-02-01T12:00:00Z"), SubscriptionPlan.YEARLY, early);
+
+    assertThat(monthly.getStartedAt()).isEqualTo(START);
+    assertThat(monthly.getPlan()).isEqualTo(SubscriptionPlan.MONTHLY);
+    assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
+    assertThat(monthly.grantsPremiumAt(early)).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END.minusNanos(1_000))).isTrue();
+    assertThat(monthly.effectivePlanAt(MONTH_END.minusNanos(1_000)))
+        .isEqualTo(SubscriptionPlan.MONTHLY);
+    assertThat(monthly.effectivePlanAt(MONTH_END)).isEqualTo(SubscriptionPlan.YEARLY);
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
+    assertThat(monthly.effectivePlanAt(START)).isEqualTo(SubscriptionPlan.MONTHLY);
+  }
+
+  @Test
   void renewsRestoresAndRejectsInvalidReplacementLinks() throws Exception {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
     monthly.enterGracePeriod(GRACE_END);
     monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
-    monthly.renew(MONTH_END, Instant.parse("2026-03-01T12:00:00Z"), SubscriptionPlan.YEARLY);
+    monthly.renew(
+        MONTH_END, Instant.parse("2026-03-01T12:00:00Z"), SubscriptionPlan.YEARLY, MONTH_END);
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
     assertThat(monthly.getPlan()).isEqualTo(SubscriptionPlan.YEARLY);
+    assertThat(monthly.getStartedAt()).isEqualTo(MONTH_END);
     assertThat(monthly.getGracePeriodUntil()).isNull();
     assertThat(monthly.getPendingPlan()).isNull();
     assertThat(monthly.getBillingAnchorAt()).isEqualTo(START);
@@ -407,7 +429,7 @@ class SubscriptionEntityTest {
             () ->
                 SubscriptionEntity.monthly(
                         OWNER, SubscriptionProvider.MOCK, "sub-r", START, MONTH_END)
-                    .renew(MONTH_END, START, SubscriptionPlan.MONTHLY))
+                    .renew(MONTH_END, START, SubscriptionPlan.MONTHLY, MONTH_END))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

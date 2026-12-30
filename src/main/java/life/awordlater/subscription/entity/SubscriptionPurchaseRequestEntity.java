@@ -46,7 +46,7 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   private String requestFingerprint;
 
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 16)
+  @Column(nullable = false, length = 32)
   private PurchaseRequestStatus status;
 
   @Column(name = "subscription_id")
@@ -76,12 +76,23 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   @Column(length = 3)
   private String currency;
 
+  @Column(name = "reserved_at", nullable = false)
+  private Instant reservedAt;
+
+  @Column(name = "reserved_until", nullable = false)
+  private Instant reservedUntil;
+
+  @Column(name = "claimed_at")
+  private Instant claimedAt;
+
   public static SubscriptionPurchaseRequestEntity accept(
       UUID ownerId,
       String requestId,
       SubscriptionPlan plan,
       SubscriptionProvider provider,
-      String fingerprint) {
+      String fingerprint,
+      Instant reservedAt,
+      Instant reservedUntil) {
     SubscriptionPurchaseRequestEntity entity = new SubscriptionPurchaseRequestEntity();
     entity.ownerId = Objects.requireNonNull(ownerId, "ownerId");
     entity.requestId = ProviderIdentifier.require(requestId, "purchase request id");
@@ -89,6 +100,8 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
     entity.provider = Objects.requireNonNull(provider, "provider");
     entity.requestFingerprint = SubscriptionEventFingerprint.requireValid(fingerprint);
     entity.status = PurchaseRequestStatus.ACCEPTED;
+    entity.reservedAt = Objects.requireNonNull(reservedAt, "reservedAt");
+    entity.reservedUntil = Objects.requireNonNull(reservedUntil, "reservedUntil");
     return entity;
   }
 
@@ -97,13 +110,35 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   }
 
   public boolean inFlight() {
-    return status == PurchaseRequestStatus.ACCEPTED || status == PurchaseRequestStatus.CHARGED;
+    return status == PurchaseRequestStatus.ACCEPTED
+        || status == PurchaseRequestStatus.CHARGED
+        || status == PurchaseRequestStatus.RECONCILIATION_REQUIRED;
   }
 
-  public void reopenFailed() {
+  public boolean unclaimedExpired(Instant at) {
+    return status == PurchaseRequestStatus.ACCEPTED
+        && claimedAt == null
+        && reservedUntil != null
+        && !at.isBefore(reservedUntil);
+  }
+
+  public void claim(Instant at) {
+    Objects.requireNonNull(at, "at");
+    if (status != PurchaseRequestStatus.ACCEPTED) {
+      throw new IllegalStateException("only an accepted purchase request can be claimed");
+    }
+    if (claimedAt == null) {
+      this.claimedAt = at;
+    }
+  }
+
+  public void reopenFailed(Instant reservedAt, Instant reservedUntil) {
     if (status != PurchaseRequestStatus.FAILED) {
       throw new IllegalStateException("only a failed purchase request can be reopened");
     }
+    this.reservedAt = Objects.requireNonNull(reservedAt, "reservedAt");
+    this.reservedUntil = Objects.requireNonNull(reservedUntil, "reservedUntil");
+    this.claimedAt = null;
     this.status = PurchaseRequestStatus.ACCEPTED;
     this.subscriptionId = null;
     this.providerEventId = null;
@@ -118,6 +153,14 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
 
   public void markCharged(VerifiedPaymentEvent event) {
     Objects.requireNonNull(event, "event");
+    if (status == PurchaseRequestStatus.CHARGED
+        || status == PurchaseRequestStatus.RECONCILIATION_REQUIRED
+        || status == PurchaseRequestStatus.COMPLETED) {
+      return;
+    }
+    if (status != PurchaseRequestStatus.ACCEPTED) {
+      throw new IllegalStateException("only an accepted purchase request can be charged");
+    }
     this.providerEventId = ProviderIdentifier.require(event.providerEventId(), "provider event id");
     this.providerSubscriptionId =
         ProviderIdentifier.require(event.providerSubscriptionId(), "provider subscription id");
@@ -132,7 +175,9 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   }
 
   public VerifiedPaymentEvent chargedEvent() {
-    if (status != PurchaseRequestStatus.CHARGED && status != PurchaseRequestStatus.COMPLETED) {
+    if (status != PurchaseRequestStatus.CHARGED
+        && status != PurchaseRequestStatus.COMPLETED
+        && status != PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
       throw new IllegalStateException("purchase request has no charged provider event");
     }
     SubscriptionEventType type =
@@ -155,11 +200,40 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   }
 
   public void markCompleted(UUID subscriptionId) {
+    if (status == PurchaseRequestStatus.COMPLETED) {
+      if (!Objects.equals(this.subscriptionId, subscriptionId)) {
+        throw new IllegalStateException("completed purchase request cannot change subscription");
+      }
+      return;
+    }
+    if (status != PurchaseRequestStatus.CHARGED
+        && status != PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      throw new IllegalStateException("only a charged purchase request can complete");
+    }
     this.subscriptionId = Objects.requireNonNull(subscriptionId, "subscriptionId");
     this.status = PurchaseRequestStatus.COMPLETED;
   }
 
   public void markFailed() {
+    if (status == PurchaseRequestStatus.FAILED) {
+      return;
+    }
+    if (status == PurchaseRequestStatus.COMPLETED
+        || status == PurchaseRequestStatus.CHARGED
+        || status == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      throw new IllegalStateException("confirmed purchase requests cannot become failed");
+    }
     this.status = PurchaseRequestStatus.FAILED;
+  }
+
+  public void markReconciliationRequired() {
+    if (status == PurchaseRequestStatus.COMPLETED) {
+      throw new IllegalStateException("completed purchase request cannot require reconciliation");
+    }
+    if (status != PurchaseRequestStatus.CHARGED
+        && status != PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      throw new IllegalStateException("only a charged purchase request can require reconciliation");
+    }
+    this.status = PurchaseRequestStatus.RECONCILIATION_REQUIRED;
   }
 }

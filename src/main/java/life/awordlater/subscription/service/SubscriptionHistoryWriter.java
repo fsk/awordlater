@@ -88,6 +88,7 @@ class SubscriptionHistoryWriter {
       UUID subscriptionId,
       VerifiedPaymentEvent event,
       BigDecimal amount,
+      String currency,
       Instant recordedAt,
       UUID originalTransactionId) {
     return transactions.save(
@@ -102,7 +103,7 @@ class SubscriptionHistoryWriter {
             .eventType(event.eventType())
             .status(SubscriptionTransactionStatus.APPLIED)
             .amount(amount)
-            .currency(event.currency() == null ? "USD" : event.currency())
+            .currency(currency)
             .occurredAt(event.occurredAt())
             .recordedAt(recordedAt)
             .originalTransactionId(originalTransactionId)

@@ -96,6 +96,7 @@ erDiagram
         varchar provider
         timestamptz started_at
         timestamptz expires_at
+        timestamptz current_period_start
         bigint version
     }
     subscription_transactions {
@@ -168,6 +169,8 @@ Fresh databases apply:
 11. `V11__create_subscription_transactions.sql`
 12. `V12__create_subscription_indexes.sql`
 13. `V13__strengthen_subscription_integrity.sql`
+14. `V14__subscription_lifecycle_integrity.sql`
+15. `V15__strengthen_subscription_financial_integrity.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` remains until Phase 8.5.
 

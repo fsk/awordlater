@@ -65,6 +65,7 @@ awordlater:
   payment:
     mock:
       enabled: false
+      reservation-timeout: 15m
   plan:
     max-minutes: 1440
     start-grace: 5s

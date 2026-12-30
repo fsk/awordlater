@@ -34,6 +34,8 @@ Mutated production classes:
 - `MembershipPolicy`
 - `MockBillingCalendar`
 - `SubscriptionPurchaseRequestEntity`
+- `PurchaseEligibilityPolicy`
+- `RefundAccountingPolicy`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -121,3 +123,38 @@ PIT counts the timed-out mutant as killed in the headline score. The timeout is 
 The previous `08xxx` connection survivors disappeared after classification started using structured SQLSTATE before generic wrappers. ReminderPlanner shuffle mutants were killed by deterministic seeded order assertions.
 
 No production code was excluded to raise the mutation score.
+
+## Phase 8.4.1 result
+
+Official Phase 8.4.1 run on 2026-12-31 after subscription lifecycle hardening:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 516 |
+| Killed | 506 (98%) |
+| Survived | 10 |
+| No coverage | 0 |
+| Timed out | 1 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 904/974 (93%) |
+| Tests examined | 92 |
+| Test strength | 98% |
+
+Existing targets were preserved. `PurchaseEligibilityPolicy` and `RefundAccountingPolicy` were added. Orchestration classes `SubscriptionService`, `SubscriptionEventApplicator`, `SubscriptionEventProcessor`, `SubscriptionHistoryWriter`, and `SubscriptionPurchaseRequestService` remain outside PIT because their guarantees are verified by Testcontainers integration tests excluded from the mutation profile.
+
+Per-class results for the new and critical financial classes:
+
+| Class | Generated | Killed | Survived | No coverage |
+|---|---|---|---|---|
+| `PurchaseEligibilityPolicy` | 8 | 8 | 0 | 0 |
+| `RefundAccountingPolicy` | 29 | 29 | 0 | 0 |
+| `SubscriptionEntity` | 113 | 113 | 0 | 0 |
+| `SubscriptionPurchaseRequestEntity` | 35 | 35 | 0 | 0 |
+| `SubscriptionTransactionEntity` | 19 | 19 | 0 | 0 |
+| `SubscriptionMoney` | 10 | 10 | 0 | 0 |
+| `SubscriptionEventFingerprint` | 27 | 27 | 0 | 0 |
+| `MockBillingCalendar` | 8 | 7 | 1 | 0 |
+| `EntitlementService` | 9 | 9 | 0 | 0 |
+| `MembershipPolicy` | 8 | 8 | 0 | 0 |
+
+`RefundAccountingPolicy` survivors were killed by decimal equality, remaining-zero, and null original-amount tests. The Phase 8.4 `MockBillingCalendar` timeout and boundary survivors remain. No mutation threshold was lowered. No production class was excluded to raise the score.

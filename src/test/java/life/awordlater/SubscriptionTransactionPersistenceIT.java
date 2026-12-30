@@ -67,7 +67,7 @@ class SubscriptionTransactionPersistenceIT {
                   .subscriptionId(subscriptionId)
                   .provider(SubscriptionProvider.MOCK)
                   .providerEventId("evt-2-" + ownerId)
-                  .providerTransactionId("provider-txn")
+                  .providerTransactionId("refund-txn-" + ownerId)
                   .eventFingerprint("b".repeat(64))
                   .eventOrigin(SubscriptionEventOrigin.PROVIDER)
                   .eventType(SubscriptionEventType.REFUND_PARTIAL)

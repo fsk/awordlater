@@ -81,9 +81,7 @@ class SubscriptionLifecycleConcurrencyIT {
     UUID ownerId = owner();
     var purchased = subscriptions.purchase(ownerId, "evt-" + ownerId, SubscriptionPlan.MONTHLY);
     var event =
-        mockPayments.purchase(
-            new life.awordlater.subscription.model.PurchaseRequest(
-                ownerId, "evt-" + ownerId, SubscriptionPlan.MONTHLY));
+        SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, ownerId, "evt-" + ownerId);
     Outcome outcome = run(8, () -> subscriptions.apply(ownerId, mockPayments.replay(event)));
     assertThat(outcome.replayed).isEqualTo(8);
     assertThat(outcome.unexpected).isEmpty();
@@ -96,9 +94,7 @@ class SubscriptionLifecycleConcurrencyIT {
     UUID ownerId = owner();
     subscriptions.purchase(ownerId, "cf-" + ownerId, SubscriptionPlan.MONTHLY);
     var original =
-        mockPayments.purchase(
-            new life.awordlater.subscription.model.PurchaseRequest(
-                ownerId, "cf-" + ownerId, SubscriptionPlan.MONTHLY));
+        SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, ownerId, "cf-" + ownerId);
     var conflict = mockPayments.conflict(original);
     Outcome outcome =
         run(
@@ -157,7 +153,15 @@ class SubscriptionLifecycleConcurrencyIT {
     UUID ownerId = owner();
     subscriptions.purchase(ownerId, "pr-" + ownerId, SubscriptionPlan.MONTHLY);
     Outcome outcome =
-        run(2, () -> subscriptions.refundPartial(ownerId, "txn-pr-" + ownerId, "6.0000"));
+        run(
+            2,
+            index ->
+                () ->
+                    subscriptions.refundPartial(
+                        ownerId,
+                        SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId),
+                        "pr-" + index,
+                        "6.0000"));
     assertThat(outcome.applied).isEqualTo(1);
     assertThat(outcome.conflicts).isEqualTo(1);
     assertThat(refundedAmount(ownerId)).isEqualByComparingTo("6.0000");
@@ -172,7 +176,13 @@ class SubscriptionLifecycleConcurrencyIT {
         transactions.execute(
             status -> subscriptionRows.findOccupyingByOwnerId(ownerId).orElseThrow().getId());
     subscriptions.purchase(ownerId, "lt-" + ownerId, SubscriptionPlan.LIFETIME);
-    Outcome outcome = run(8, () -> subscriptions.refundFull(ownerId, "txn-lt-" + ownerId));
+    Outcome outcome =
+        run(
+            8,
+            () ->
+                subscriptions.refundFull(
+                    ownerId,
+                    SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId)));
     assertThat(outcome.applied).isEqualTo(1);
     assertThat(outcome.replayed).isEqualTo(7);
     assertThat(outcome.unexpected).isEmpty();
@@ -298,9 +308,13 @@ class SubscriptionLifecycleConcurrencyIT {
             index ->
                 () ->
                     index == 0
-                        ? subscriptions.refundFull(ownerId, "txn-lv-" + ownerId)
+                        ? subscriptions.refundFull(
+                            ownerId,
+                            SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId))
                         : subscriptions.apply(
-                            ownerId, mockPayments.revoke(yearly.getProviderSubscriptionId())));
+                            ownerId,
+                            mockPayments.revoke(
+                                yearly.getProviderSubscriptionId(), yearly.getStartedAt())));
     assertThat(outcome.unexpected).isEmpty();
     var restored = subscriptionRows.findById(yearly.getId()).orElseThrow();
     assertThat(restored.getStatus())
@@ -330,6 +344,48 @@ class SubscriptionLifecycleConcurrencyIT {
                 });
     assertThat(outcome.unexpected).isEmpty();
     assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
+  }
+
+  @Test
+  void concurrentPurchasesReuseTheSameRequestIdAcrossAccounts() throws Exception {
+    UUID first = owner();
+    UUID second = owner();
+    Outcome outcome =
+        run(
+            2,
+            index ->
+                () ->
+                    subscriptions.purchase(
+                        index == 0 ? first : second, "12345", SubscriptionPlan.MONTHLY));
+    assertThat(outcome.applied).isEqualTo(2);
+    assertThat(outcome.unexpected).isEmpty();
+    assertThat(occupyingCount(first)).isEqualTo(1);
+    assertThat(occupyingCount(second)).isEqualTo(1);
+    assertThat(
+            SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, first, "12345")
+                .providerEventId())
+        .isNotEqualTo(
+            SubscriptionPersistenceSupport.chargedPurchaseEvent(jdbc, second, "12345")
+                .providerEventId());
+  }
+
+  @Test
+  void concurrentPartialRefundsThatReachTheOriginalAmountRevokeOnce() throws Exception {
+    UUID ownerId = owner();
+    subscriptions.purchase(ownerId, "eq-" + ownerId, SubscriptionPlan.MONTHLY);
+    String txn = SubscriptionPersistenceSupport.latestChargeTransactionId(jdbc, ownerId);
+    Outcome outcome =
+        run(
+            2,
+            index ->
+                () ->
+                    subscriptions.refundPartial(
+                        ownerId, txn, "eq-" + index, index == 0 ? "4.0000" : "5.9900"));
+    assertThat(outcome.applied).isEqualTo(2);
+    assertThat(outcome.unexpected).isEmpty();
+    assertThat(refundedAmount(ownerId)).isEqualByComparingTo("9.9900");
+    assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
+    assertThat(occupyingCount(ownerId)).isZero();
   }
 
   @Test
@@ -390,6 +446,7 @@ class SubscriptionLifecycleConcurrencyIT {
           case CONFLICT -> outcome.conflicts++;
           case IGNORED -> outcome.ignored++;
           case UNRESOLVED -> outcome.unresolved++;
+          case RECONCILIATION_REQUIRED -> outcome.unresolved++;
         }
       } catch (Exception exception) {
         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
