@@ -4,6 +4,7 @@ import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
 import life.awordlater.shared.configuration.properties.SessionProperties;
 import life.awordlater.shared.configuration.properties.UsageProperties;
+import life.awordlater.subscription.config.MembershipProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -14,7 +15,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
   SessionProperties.class,
   UsageProperties.class,
   PlanProperties.class,
-  SecurityProperties.class
+  SecurityProperties.class,
+  MembershipProperties.class
 })
 public class AwordlaterApplication {
 

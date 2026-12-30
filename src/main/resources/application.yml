@@ -41,6 +41,28 @@ awordlater:
     ttl: 30d
   usage:
     daily-limit: 10
+  membership:
+    free-daily-word-additions: 10
+    free-daily-scheduled-questions: 10
+    free-daily-ai-generations: 0
+    premium-daily-ai-generations: 50
+    free-active-devices: 1
+    premium-active-devices: 3
+    free-language-pairs: 1
+    free-restricted-applications: 1
+    premium-restricted-applications: 3
+    default-challenge-target: 10
+    free-challenge-targets:
+      - 10
+    premium-challenge-targets:
+      - 5
+      - 10
+      - 15
+      - 20
+      - 30
+    monthly-offline-days: 7
+    yearly-offline-days: 30
+    lifetime-offline-days: 90
   plan:
     max-minutes: 1440
     start-grace: 5s

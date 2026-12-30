@@ -1,6 +1,6 @@
 # Entitlement resolution
 
-Status: PROPOSED service design. APPROVED direction: centralized resolution, subscriptions as source of truth. Phase 8.2 persisted occupying rows and timestamp fields. EntitlementService is not implemented.
+Status: IMPLEMENTED for Phase 8.3 resolution. APPROVED direction: centralized resolution, subscriptions as source of truth. Current public HTTP authorization still uses `accounts.premium` until Phase 8.5.
 
 ## API
 
@@ -8,37 +8,29 @@ Resolve once per business operation and reuse the snapshot.
 
 ```java
 public MembershipSnapshot resolve(UUID ownerId);
-
-public MembershipTier resolveMembership(UUID ownerId);
-
-public boolean hasFeature(UUID ownerId, Feature feature);
-
-public MembershipLimits resolveLimits(UUID ownerId);
 ```
 
-`resolveMembership`, `hasFeature`, and `resolveLimits` must call `resolve` internally or accept an already resolved snapshot. Do not query subscriptions once per feature.
+Consumers call `resolve` once, then use `isPremium()`, `hasFeature(...)`, and `limits()`. Do not query subscriptions once per feature.
 
-`GET /v1/me` uses `resolve(ownerId).premium()` for the public boolean.
+`GET /v1/me` continues to use the legacy boolean until Phase 8.5. After integration it will use `resolve(ownerId).isPremium()`.
 
 ## Snapshot
 
 ```java
 public record MembershipSnapshot(
-    UUID ownerId,
     MembershipTier tier,
-    SubscriptionPlan activePlan,
-    Instant evaluatedAt,
-    Instant entitlementValidUntil,
+    SubscriptionPlan plan,
     Set<Feature> features,
-    MembershipLimits limits) {
+    MembershipLimits limits,
+    Instant validUntil) {
 
-  public boolean premium() {
+  public boolean isPremium() {
     return tier == MembershipTier.PREMIUM;
   }
 }
 ```
 
-`activePlan` and `entitlementValidUntil` are null for FREE. Lifetime `entitlementValidUntil` is null.
+`plan` and `validUntil` are null for FREE. Lifetime `validUntil` is null. Recurring Premium `validUntil` is `expiresAt`, or `gracePeriodUntil` during grace.
 
 The snapshot is immutable and valid only for the current operation. Do not store it on `AccountPrincipal` or in the session row.
 
@@ -46,7 +38,7 @@ The snapshot is immutable and valid only for the current operation. Do not store
 
 1. Load occupying subscription rows for `ownerId`. One query is enough.
 2. Evaluate each row against `clock.instant()`.
-3. A grant is effective when status is ACTIVE and the paid interval contains `now`, or status is GRACE_PERIOD and the grace interval contains `now`.
+3. A grant is effective when `SubscriptionEntity.grantsPremiumAt(now)` is true. ACTIVE uses the paid half-open interval. GRACE_PERIOD also accepts the exclusive grace window.
 4. Ignore PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED, and stale ACTIVE rows past their boundary.
 5. If any effective grant exists, tier is PREMIUM. If several exist, PREMIUM still applies; overlapping grants are OD-021 / OD-030.
 6. Offline window uses the effective plan: MONTHLY 7 days, YEARLY 30 days, LIFETIME 90 days, and must not exceed remaining entitlement validity (OFF-002, OFF-003).
@@ -65,7 +57,6 @@ public enum Feature {
   OFFLINE_SYNC,
   SPACED_REPETITION,
   PERSISTENT_NOTIFICATIONS,
-  MULTIPLE_LANGUAGE_PAIRS,
   CUSTOM_CHALLENGE_TARGET
 }
 ```
@@ -77,25 +68,27 @@ FREE has none of these features. PREMIUM has all of them. Device count, language
 ## Limits
 
 ```java
-public record Limit(boolean unlimited, Integer finiteValue) {
-  public static Limit unlimited() { return new Limit(true, null); }
-  public static Limit finite(int value) { return new Limit(false, value); }
+public record UsageLimit(boolean unbounded, long finiteValue) {
+  public static UsageLimit unlimited() { return new UsageLimit(true, 0); }
+  public static UsageLimit limited(long value) { return new UsageLimit(false, value); }
 
-  public int remaining(int used) {
-    if (unlimited) {
-      throw new IllegalStateException("unlimited has no remaining count");
+  public boolean isUnlimited() { return unbounded; }
+
+  public OptionalLong remaining(long used) {
+    if (unbounded) {
+      return OptionalLong.empty();
     }
-    return Math.max(0, finiteValue - used);
+    return OptionalLong.of(used >= finiteValue ? 0 : finiteValue - used);
   }
 }
 
 public record MembershipLimits(
-    Limit dailyWordAdditions,
-    Limit dailyScheduledQuestions,
-    Limit activeDevices,
-    Limit languagePairs,
-    Limit restrictedApplications,
-    Limit dailyAiGenerations,
+    UsageLimit dailyWordAdditions,
+    UsageLimit dailyScheduledQuestions,
+    UsageLimit dailyAiGenerations,
+    UsageLimit activeDevices,
+    UsageLimit languagePairs,
+    UsageLimit restrictedApplications,
     List<Integer> allowedChallengeTargets,
     int defaultChallengeTarget) {}
 ```
@@ -107,12 +100,12 @@ public record MembershipLimits(
 | Active devices | 1 | 3 |
 | Language pairs | 1 | unlimited |
 | Restricted applications | 1 | 3 |
-| AI generations | unavailable (`finite(0)` or a dedicated unavailable flag) | 50 per local day |
+| AI generations | unavailable (`limited(0)`) | 50 per local day |
 | Challenge targets | fixed 10 | 5, 10, 15, 20, 30; default 10 |
 
-Represent unavailable AI as `finite(0)` plus `hasFeature(AI_WORD_COMPLETION) == false`. Do not use a magic large number.
+Represent unavailable AI as `limited(0)` plus `hasFeature(AI_WORD_COMPLETION) == false`. Do not use a magic large number.
 
-Current `awordlater.usage.daily-limit: 10` remains the implemented Free cap until Phase 8.5. After centralization, membership limits should have one configuration owner. PROPOSED: `MembershipLimitProperties` under `awordlater.membership`. Do not copy `10`, `3`, and `50` into WordService, PlanService, and UsageService.
+IMPLEMENTED: `awordlater.membership` owns product limits for `EntitlementService`. Current `awordlater.usage.daily-limit: 10` remains the live Free charging cap until Phase 8.5. Both default to 10. Do not copy `10`, `3`, and `50` into WordService, PlanService, and UsageService.
 
 ## Session lookup
 
@@ -143,3 +136,7 @@ UsageService must receive limits from the snapshot resolved under the account lo
 | Mock payment enablement | payment mock properties |
 
 Hardcoding commercial limits in multiple services is forbidden after Phase 8.3.
+
+Unknown owner IDs with no occupying grant resolve FREE. `EntitlementService` is not authentication.
+
+A resolved snapshot is valid for one business operation. Later operations must resolve again. Do not cache membership in Redis, the session, or `AccountPrincipal`. Future quota integration must resolve after the account write lock and reuse that snapshot inside the same transaction.

@@ -19,6 +19,27 @@ class SubscriptionEventFingerprintTest {
     assertThat(first).isEqualTo(second);
     assertThat(SubscriptionEventFingerprint.isValid(first)).isTrue();
     assertThat(first).hasSize(64);
+    assertThat(first).isEqualTo("bfb0bcf4f433fe7c07d04ac2bf93510bfa2dd6b865e39f83c042efc0676f8f63");
+  }
+
+  @Test
+  void canonicalFingerprintIncludesEveryDigestField() {
+    String missingOptionalFields =
+        SubscriptionEventFingerprint.sha256(
+            SubscriptionProvider.MOCK,
+            "evt-1",
+            null,
+            null,
+            SubscriptionEventType.PURCHASE_SUCCEEDED,
+            null,
+            OCCURRED,
+            null,
+            null,
+            null,
+            null);
+
+    assertThat(missingOptionalFields)
+        .isEqualTo("b77bab913a988e90addbd1adc49817832980f098edf27678b6db0656ad65dfc6");
   }
 
   @Test
@@ -174,6 +195,18 @@ class SubscriptionEventFingerprintTest {
     assertThat(differentPeriodStart).isNotEqualTo(baseline);
     assertThat(differentPeriodEnd).isNotEqualTo(baseline);
     assertThat(SubscriptionEventFingerprint.isValid(missingOptionalFields)).isTrue();
+  }
+
+  @Test
+  void rejectsInvalidIdentifiersAndAmountsBeforeFingerprinting() {
+    assertThatThrownBy(() -> fingerprint(" evt-1", new BigDecimal("10.50")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> fingerprint("evt-1 ", new BigDecimal("10.50")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> fingerprint("evt-1", new BigDecimal("1.00001")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(fingerprint("Evt-1", new BigDecimal("10.50")))
+        .isNotEqualTo(fingerprint("evt-1", new BigDecimal("10.50")));
   }
 
   @Test

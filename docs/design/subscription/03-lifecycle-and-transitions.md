@@ -1,6 +1,6 @@
 # Lifecycle and transitions
 
-Status: APPROVED product timing where cited. Persistence transitions needed for expiry, grace, and SUPERSEDED replacement are IMPLEMENTED on `SubscriptionEntity`. Purchase orchestration remains Phase 8.4.
+Status: APPROVED product timing where cited. Persistence transitions needed for expiry, grace, and SUPERSEDED replacement are IMPLEMENTED on `SubscriptionEntity`. Lifetime cannot enter EXPIRED. Purchase orchestration remains Phase 8.4.
 
 ## Time rules
 

@@ -2,7 +2,7 @@
 
 AWordLater is a single Spring Boot 3.5 / Java 21 API.
 
-This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Subscription persistence is implemented; entitlement and payment services remain later phases. Design notes are in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
+This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Subscription persistence and entitlement resolution are implemented; payment services and public API integration remain later phases. Design notes are in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
 
 ## Packages
 
@@ -12,7 +12,7 @@ life.awordlater
 ├── word/{controller,service,repository,entity,mapper,dto}
 ├── plan/{controller,service,repository,entity,mapper,dto}
 ├── usage/{controller,service,repository,entity,mapper,dto}
-├── subscription/{entity,repository,model}
+├── subscription/{entity,repository,model,service,config}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -167,6 +167,7 @@ Fresh databases apply:
 10. `V10__create_subscriptions.sql`
 11. `V11__create_subscription_transactions.sql`
 12. `V12__create_subscription_indexes.sql`
+13. `V13__strengthen_subscription_integrity.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` remains until Phase 8.5.
 

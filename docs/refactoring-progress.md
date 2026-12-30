@@ -51,6 +51,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 7 Final backend review | COMPLETED | Six remaining review findings addressed. Logging privacy, unresolved-route diagnostics, classifier precedence, deterministic planner tests, and fail-closed coverage gates landed. Public HTTP contracts stay unchanged. |
 | 8.1 Subscription architecture | COMPLETED | Documentation and review findings R-01–R-06. |
 | 8.2 Subscription persistence | COMPLETED | V10–V12, entities, repositories, persistence tests, and R-07–R-17 persistence resolutions. `accounts.premium` remains. EntitlementService and payment orchestration are not started. |
+| 8.3 Entitlement resolution | COMPLETED | V13 integrity corrections, membership models, EntitlementService, and R-18–R-24. Public API still uses `accounts.premium`. Phase 8.4 is not started. |
 
 ## Phase 3.1 review findings
 

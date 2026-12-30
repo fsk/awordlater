@@ -6,15 +6,16 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import life.awordlater.shared.persistence.BaseEntity;
+import life.awordlater.subscription.model.ProviderIdentifier;
 import life.awordlater.subscription.model.SubscriptionEventFingerprint;
 import life.awordlater.subscription.model.SubscriptionEventOrigin;
 import life.awordlater.subscription.model.SubscriptionEventType;
+import life.awordlater.subscription.model.SubscriptionMoney;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionTransactionStatus;
 import lombok.AccessLevel;
@@ -31,7 +32,6 @@ import org.hibernate.annotations.Immutable;
 public class SubscriptionTransactionEntity extends BaseEntity {
 
   private static final Pattern CURRENCY = Pattern.compile("^[A-Z]{3}$");
-  private static final int MAX_AMOUNT_SCALE = 4;
 
   @Column(name = "owner_id", nullable = false)
   private UUID ownerId;
@@ -96,11 +96,12 @@ public class SubscriptionTransactionEntity extends BaseEntity {
     this.provider = Objects.requireNonNull(provider, "provider");
     this.eventOrigin = Objects.requireNonNull(eventOrigin, "eventOrigin");
     this.providerEventId = normalizeProviderEventId(eventOrigin, providerEventId);
-    this.providerTransactionId = blankToNull(providerTransactionId, "provider transaction id");
+    this.providerTransactionId =
+        ProviderIdentifier.optional(providerTransactionId, "provider transaction id");
     this.eventFingerprint = SubscriptionEventFingerprint.requireValid(eventFingerprint);
     this.eventType = Objects.requireNonNull(eventType, "eventType");
     this.status = Objects.requireNonNull(status, "status");
-    this.amount = normalizeAmount(amount);
+    this.amount = SubscriptionMoney.normalize(amount);
     this.currency = normalizeCurrency(currency);
     requireAmountCurrencyPair(this.amount, this.currency);
     this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -133,26 +134,7 @@ public class SubscriptionTransactionEntity extends BaseEntity {
       }
       return null;
     }
-    String normalized = blankToNull(providerEventId, "provider event id");
-    if (normalized == null) {
-      throw new IllegalArgumentException("provider event id is required");
-    }
-    return normalized;
-  }
-
-  private static BigDecimal normalizeAmount(BigDecimal amount) {
-    if (amount == null) {
-      return null;
-    }
-    if (amount.signum() < 0) {
-      throw new IllegalArgumentException("amount must not be negative");
-    }
-    try {
-      amount.setScale(MAX_AMOUNT_SCALE, RoundingMode.UNNECESSARY);
-    } catch (ArithmeticException exception) {
-      throw new IllegalArgumentException("amount scale must not exceed 4", exception);
-    }
-    return amount;
+    return ProviderIdentifier.require(providerEventId, "provider event id");
   }
 
   private static String normalizeCurrency(String currency) {
@@ -170,16 +152,5 @@ public class SubscriptionTransactionEntity extends BaseEntity {
       throw new IllegalArgumentException(
           "amount and currency must both be present or both be absent");
     }
-  }
-
-  private static String blankToNull(String value, String field) {
-    if (value == null) {
-      return null;
-    }
-    String trimmed = value.trim();
-    if (trimmed.isEmpty()) {
-      throw new IllegalArgumentException(field + " must not be blank");
-    }
-    return trimmed;
   }
 }

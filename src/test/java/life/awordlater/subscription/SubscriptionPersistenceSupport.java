@@ -87,7 +87,11 @@ public final class SubscriptionPersistenceSupport {
   public static UUID insertMonthly(
       JdbcTemplate jdbc, UUID ownerId, String status, String providerSubscriptionId) {
     UUID id = UUID.randomUUID();
-    boolean autoRenew = !"SUPERSEDED".equals(status);
+    boolean autoRenew =
+        !"SUPERSEDED".equals(status)
+            && !"EXPIRED".equals(status)
+            && !"REVOKED".equals(status)
+            && !"REFUNDED".equals(status);
     jdbc.update(
         """
         insert into subscriptions(

@@ -25,6 +25,13 @@ Mutated production classes:
 - `SubscriptionEntity`
 - `SubscriptionTransactionEntity`
 - `SubscriptionEventFingerprint`
+- `ProviderIdentifier`
+- `SubscriptionMoney`
+- `UsageLimit`
+- `MembershipLimits`
+- `MembershipSnapshot`
+- `EntitlementService`
+- `MembershipPolicy`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -64,6 +71,24 @@ Official Phase 8.2 run on 2026-12-30 after subscription persistence landed:
 | Test strength | 96% |
 
 The Phase 7 survivors remain. Additional Phase 8.2 survivors are four `SubscriptionEventFingerprint` void-call mutants: omitting the provider field write, and omitting digest updates for the null marker, length prefix, or payload. Current tests use a single `MOCK` provider and compare fingerprints rather than inspecting digest internals. No production code was excluded to raise the mutation score.
+
+## Phase 8.3 result
+
+Official Phase 8.3 run on 2026-12-30 after entitlement resolution landed:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 382 |
+| Killed | 373 (98%) |
+| Survived | 9 |
+| No coverage | 0 |
+| Timed out | 0 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 670/713 (94%) |
+| Tests examined | 68 |
+| Test strength | 98% |
+
+The Phase 7 and UsageService survivors remain. The Phase 8.2 fingerprint survivors were killed by canonical SHA-256 fixtures. The remaining Phase 8.3 survivor is `UsageLimit.remaining` line 45: changing `used >= finiteValue` to `used > finiteValue` still returns `0` when `used == finiteValue`. No production code was excluded to raise the mutation score.
 
 ## Surviving mutation analysis
 

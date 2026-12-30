@@ -1,0 +1,10 @@
+package life.awordlater.subscription.model;
+
+public enum Feature {
+  AI_WORD_COMPLETION,
+  OFFLINE_STUDY,
+  OFFLINE_SYNC,
+  SPACED_REPETITION,
+  PERSISTENT_NOTIFICATIONS,
+  CUSTOM_CHALLENGE_TARGET
+}

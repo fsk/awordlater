@@ -336,6 +336,77 @@ class SubscriptionTransactionPersistenceIT {
   }
 
   @Test
+  void rejectsPaddedProviderIdentifiersAndPersistsMaximumAmount() {
+    UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
+    UUID subscriptionId =
+        transactions.execute(
+            status ->
+                subscriptions
+                    .saveAndFlush(SubscriptionPersistenceSupport.monthly(ownerId, "id-" + ownerId))
+                    .getId());
+    assertConstraint(
+        () ->
+            jdbc.update(
+                """
+                insert into subscription_transactions(
+                    id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
+                    event_origin, event_type, status, occurred_at, recorded_at)
+                values (?, ?, ?, 'MOCK', ' padded', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                """,
+                UUID.randomUUID(),
+                ownerId,
+                subscriptionId,
+                "a".repeat(64),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+        "23514",
+        "ck_subscription_transactions_provider_event");
+    assertConstraint(
+        () ->
+            jdbc.update(
+                """
+                insert into subscription_transactions(
+                    id, owner_id, subscription_id, provider, provider_event_id,
+                    provider_transaction_id, event_fingerprint, event_origin, event_type, status,
+                    occurred_at, recorded_at)
+                values (?, ?, ?, 'MOCK', ?, 'txn ', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                """,
+                UUID.randomUUID(),
+                ownerId,
+                subscriptionId,
+                "trail-" + ownerId,
+                "b".repeat(64),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+        "23514",
+        "ck_subscription_transactions_provider_transaction_id");
+
+    transactions.executeWithoutResult(
+        status ->
+            transactionsHistory.save(
+                SubscriptionTransactionEntity.builder()
+                    .ownerId(ownerId)
+                    .subscriptionId(subscriptionId)
+                    .provider(SubscriptionProvider.MOCK)
+                    .providerEventId("max-" + ownerId)
+                    .eventFingerprint("c".repeat(64))
+                    .eventOrigin(SubscriptionEventOrigin.PROVIDER)
+                    .eventType(SubscriptionEventType.PURCHASE_SUCCEEDED)
+                    .status(SubscriptionTransactionStatus.APPLIED)
+                    .amount(new BigDecimal("999999999999999.9999"))
+                    .currency("USD")
+                    .occurredAt(SubscriptionPersistenceSupport.START)
+                    .recordedAt(SubscriptionPersistenceSupport.START)
+                    .build()));
+    BigDecimal stored =
+        jdbc.queryForObject(
+            "select amount from subscription_transactions where provider_event_id = ?",
+            BigDecimal.class,
+            "max-" + ownerId);
+    assertThat(stored).isEqualByComparingTo("999999999999999.9999");
+  }
+
+  @Test
   void conflictingFingerprintOnSameEventIdentityIsDetectableAfterUniqueViolation() {
     UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
     UUID subscriptionId =

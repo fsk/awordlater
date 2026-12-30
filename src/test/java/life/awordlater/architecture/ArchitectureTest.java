@@ -188,6 +188,37 @@ class ArchitectureTest {
           .dependOnClassesThat()
           .resideInAnyPackage("jakarta.servlet..", "org.springframework.http..");
 
+  @ArchTest
+  static final ArchRule entitlementResolutionDoesNotDependOnLegacyPremiumSources =
+      noClasses()
+          .that()
+          .haveSimpleName("EntitlementService")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleNameContaining("Account");
+
+  @ArchTest
+  static final ArchRule membershipSnapshotsStayIndependentOfPersistenceAndSpring =
+      noClasses()
+          .that()
+          .haveSimpleName("MembershipSnapshot")
+          .or()
+          .haveSimpleName("MembershipLimits")
+          .or()
+          .haveSimpleName("Feature")
+          .or()
+          .haveSimpleName("MembershipTier")
+          .or()
+          .haveSimpleName("UsageLimit")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "jakarta.persistence..",
+              "org.springframework..",
+              "..repository..",
+              "..entity..",
+              "..service..");
+
   private static ArchCondition<JavaClass> useCentralMapperConfiguration() {
     return new ArchCondition<>("use CentralMapperConfig") {
       @Override

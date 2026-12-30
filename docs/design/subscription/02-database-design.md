@@ -1,8 +1,8 @@
 # Database design
 
-Status: IMPLEMENTED for Phase 8.2 persistence. Entitlement reads, purchase orchestration, and `accounts.premium` removal remain later phases.
+Status: IMPLEMENTED for Phase 8.2 persistence and Phase 8.3 integrity corrections. Purchase orchestration and `accounts.premium` removal remain later phases.
 
-Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. V1–V9 remain unchanged.
+Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. V1–V12 remain unchanged.
 
 Two business tables are sufficient: `subscriptions` and `subscription_transactions`. No catalog, membership, or entitlement table is required.
 
@@ -42,13 +42,12 @@ PENDING is retained so a later store integration can persist an in-flight purcha
 ### `subscriptions` constraints
 
 - `pk_subscriptions` primary key (`id`)
-- `uq_subscriptions_owner_id` unique (`owner_id`, `id`)
 - `uq_subscriptions_owner_id_provider` unique (`owner_id`, `id`, `provider`) — supports the composite history foreign key
 - `fk_subscriptions_owner` foreign key (`owner_id`) references `accounts(id)` ON DELETE RESTRICT
 - `ck_subscriptions_plan` `plan in ('MONTHLY','YEARLY','LIFETIME')`
 - `ck_subscriptions_status` includes `SUPERSEDED`
 - `ck_subscriptions_provider` `provider in ('MOCK')`
-- `ck_subscriptions_provider_subscription_id` null or non-blank
+- `ck_subscriptions_provider_subscription_id` null, or 1–128 characters with no leading or trailing ASCII whitespace
 - `ck_subscriptions_lifetime` Lifetime implies null expiry, `auto_renew_enabled = false`, and null grace, pending, and cancelled fields
 - `ck_subscriptions_recurring_period` non-Lifetime rows require `expires_at is not null` and `expires_at > started_at`
 - `ck_subscriptions_grace_status` GRACE_PERIOD implies recurring plan, non-null `expires_at`, non-null `grace_period_until`, and `grace_period_until > expires_at`
@@ -58,6 +57,8 @@ PENDING is retained so a later store integration can persist an in-flight purcha
 - `ck_subscriptions_revoked` status `REVOKED` iff `revoked_at` is not null
 - `ck_subscriptions_refunded` status `REFUNDED` iff `refunded_at` is not null
 - `ck_subscriptions_superseded` SUPERSEDED implies recurring plan, auto-renew disabled, and no pending plan
+- `ck_subscriptions_terminal_auto_renew` EXPIRED, REFUNDED, REVOKED, and SUPERSEDED require `auto_renew_enabled = false`
+- `ck_subscriptions_lifetime_status` Lifetime status is ACTIVE, REVOKED, or REFUNDED
 - Partial unique `uq_subscriptions_owner_occupying` on (`owner_id`) where `status in ('ACTIVE','GRACE_PERIOD')`
 - Partial unique `uq_subscriptions_provider_subscription` on (`provider`, `provider_subscription_id`) where `provider_subscription_id is not null`
 
@@ -99,7 +100,7 @@ One verified external provider event produces at most one provider-backed histor
 - Amount and currency are both null or both present.
 - Amount `>= 0`. Zero is distinct from absent money.
 - Refund amounts are positive; event type determines direction.
-- Java rejects scale greater than 4 with `BigDecimal.setScale(4, UNNECESSARY)`.
+- Java `SubscriptionMoney` rejects negative values, scale greater than 4, and more than 15 integer digits. Valid amounts are stored at scale 4 without rounding.
 - PostgreSQL `NUMERIC(19,4)` rounds excess fractional digits before a CHECK can inspect them. JDBC insertion of `1.23456` stores `1.2346`. Database scale is therefore not a substitute for Java validation.
 - Currency-specific minor-unit validation is a future provider responsibility.
 - Commercial prices are not stored as schema defaults.
@@ -108,7 +109,7 @@ One verified external provider event produces at most one provider-backed histor
 
 `event_fingerprint` is an event-equality mechanism. It is not authentication, signature verification, or payment proof.
 
-Canonical SHA-256 input uses length-prefixed UTF-8 fields, a null marker byte, enum `name()`, `Instant` truncated to microseconds, and `BigDecimal.stripTrailingZeros().toPlainString()`. Field order is fixed:
+Canonical SHA-256 input uses length-prefixed UTF-8 fields, a null marker byte, enum `name()`, `Instant` truncated to microseconds, opaque provider identifiers, and canonical `NUMERIC(19,4)` amounts. Field order is fixed:
 
 1. provider
 2. provider event id
@@ -135,7 +136,7 @@ Phase 8.2 implements the column, format check, Java format validation, and the c
 - Origin, event type, status, fingerprint, amount/currency, non-negative amount, and currency format checks
 - `ck_subscription_transactions_subscription_required` allows a null `subscription_id` only for `PURCHASE_FAILED` or history status `FAILED` / `IGNORED`
 
-Independent foreign keys on `owner_id` and `subscription_id` would not prove that a history row belongs to the subscription owner. The composite key does. Including `provider` prevents a history row from claiming a different provider than its subscription. The extra unique constraint `uq_subscriptions_owner_id_provider` is the supporting parent key. `uq_subscriptions_owner_id` remains because ownership lookups by `(owner_id, id)` are the natural composite identity even without provider.
+Independent foreign keys on `owner_id` and `subscription_id` would not prove that a history row belongs to the subscription owner. The composite key does. Including `provider` prevents a history row from claiming a different provider than its subscription. The unique constraint `uq_subscriptions_owner_id_provider` is the supporting parent key. V13 removed redundant `uq_subscriptions_owner_id`; primary-key lookup already identifies a subscription row.
 
 A nullable `subscription_id` uses MATCH SIMPLE: when it is null, the composite foreign key is not checked. The owner foreign key still requires a real account.
 
@@ -146,7 +147,6 @@ Do not unique `provider_transaction_id` globally. A purchase, partial refund, an
 | Index | Columns / predicate | Purpose |
 |---|---|---|
 | `pk_subscriptions` | `id` | Row lookup |
-| `uq_subscriptions_owner_id` | (`owner_id`, `id`) | Ownership identity |
 | `uq_subscriptions_owner_id_provider` | (`owner_id`, `id`, `provider`) | Parent key for composite history FK |
 | `uq_subscriptions_owner_occupying` | (`owner_id`) where ACTIVE or GRACE_PERIOD | One occupying grant |
 | `uq_subscriptions_provider_subscription` | (`provider`, `provider_subscription_id`) where id present | Provider identity |
@@ -184,6 +184,7 @@ Operational tables still cascade from `accounts`. Subscription ownership and his
 | V10 | `V10__create_subscriptions.sql` | 8.2 | Create `subscriptions`, checks, occupying unique index |
 | V11 | `V11__create_subscription_transactions.sql` | 8.2 | Create history table, composite ownership FK, event uniqueness |
 | V12 | `V12__create_subscription_indexes.sql` | 8.2 | Secondary indexes listed above |
-| V13 | `V13__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
+| V13 | `V13__strengthen_subscription_integrity.sql` | 8.3 | Drop redundant owner unique key; terminal auto-renew, Lifetime status, and identifier checks |
+| V14 | `V14__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
 
 No `IF NOT EXISTS`. No backfill DML. No mock seed data. Hibernate `ddl-auto: validate` succeeds with `AccountEntity.premium` still mapped.

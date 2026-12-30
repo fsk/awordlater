@@ -12,11 +12,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import life.awordlater.account.repository.AccountRepository;
+import life.awordlater.shared.exception.PersistenceExceptionClassifier;
+import life.awordlater.subscription.SubscriptionConcurrencyClassifier;
 import life.awordlater.subscription.SubscriptionPersistenceSupport;
 import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.repository.SubscriptionRepository;
 import life.awordlater.subscription.repository.SubscriptionTransactionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +43,14 @@ class SubscriptionConcurrencyIT {
   @Autowired SubscriptionTransactionRepository history;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
+  @Autowired PersistenceExceptionClassifier persistenceClassifier;
+
+  private SubscriptionConcurrencyClassifier classifier;
+
+  @BeforeEach
+  void createClassifier() {
+    classifier = new SubscriptionConcurrencyClassifier(persistenceClassifier);
+  }
 
   @Test
   void concurrentIdenticalProviderEventsInsertOnce() throws Exception {
@@ -48,6 +59,7 @@ class SubscriptionConcurrencyIT {
     Outcome outcome =
         run(
             8,
+            classifier::duplicateProviderEvent,
             index ->
                 () -> {
                   transactions.executeWithoutResult(
@@ -74,6 +86,7 @@ class SubscriptionConcurrencyIT {
     Outcome outcome =
         run(
             6,
+            classifier::duplicateProviderEvent,
             index ->
                 () -> {
                   transactions.executeWithoutResult(
@@ -100,6 +113,7 @@ class SubscriptionConcurrencyIT {
     Outcome sameOwner =
         run(
             6,
+            classifier::duplicateOccupyingSubscription,
             index ->
                 () -> {
                   transactions.executeWithoutResult(
@@ -119,6 +133,7 @@ class SubscriptionConcurrencyIT {
     Outcome different =
         run(
             2,
+            classifier::duplicateOccupyingSubscription,
             index ->
                 () -> {
                   UUID owner = index == 0 ? first : second;
@@ -173,7 +188,7 @@ class SubscriptionConcurrencyIT {
           future.get(15, TimeUnit.SECONDS);
           successes++;
         } catch (Exception exception) {
-          if (isConflict(exception)) {
+          if (classifier.optimisticLock(exception)) {
             conflicts++;
           } else {
             unexpected.add(exception);
@@ -196,6 +211,7 @@ class SubscriptionConcurrencyIT {
     Outcome outcome =
         run(
             4,
+            classifier::replacementConflict,
             index ->
                 () -> {
                   transactions.executeWithoutResult(
@@ -261,7 +277,55 @@ class SubscriptionConcurrencyIT {
     return count == null ? 0 : count;
   }
 
-  private Outcome run(int workers, TaskFactory factory) throws Exception {
+  @Test
+  void unrelatedPersistenceFailuresAreNotClassifiedAsConcurrencyConflicts() {
+    UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
+    DataIntegrityViolationException foreignKey =
+        catchIntegrity(
+            () ->
+                SubscriptionPersistenceSupport.insertMonthly(
+                    jdbc, UUID.randomUUID(), "ACTIVE", "missing-owner"));
+    DataIntegrityViolationException check =
+        catchIntegrity(
+            () ->
+                jdbc.update(
+                    """
+                    insert into subscriptions(
+                        id, owner_id, plan, status, provider, started_at, expires_at,
+                        auto_renew_enabled, created_at, updated_at, version)
+                    values (?, ?, 'WEEKLY', 'ACTIVE', 'MOCK', ?, ?, true, ?, ?, 0)
+                    """,
+                    UUID.randomUUID(),
+                    ownerId,
+                    java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                    java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END),
+                    java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                    java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)));
+    DataIntegrityViolationException generic =
+        new DataIntegrityViolationException("unrelated integrity failure");
+
+    assertThat(classifier.duplicateProviderEvent(foreignKey)).isFalse();
+    assertThat(classifier.duplicateOccupyingSubscription(foreignKey)).isFalse();
+    assertThat(classifier.replacementConflict(foreignKey)).isFalse();
+    assertThat(classifier.duplicateProviderEvent(check)).isFalse();
+    assertThat(classifier.duplicateOccupyingSubscription(check)).isFalse();
+    assertThat(classifier.optimisticLock(check)).isFalse();
+    assertThat(classifier.duplicateProviderEvent(generic)).isFalse();
+    assertThat(classifier.duplicateOccupyingSubscription(generic)).isFalse();
+    assertThat(classifier.optimisticLock(new IllegalStateException("boom"))).isFalse();
+  }
+
+  private DataIntegrityViolationException catchIntegrity(Runnable action) {
+    try {
+      action.run();
+      throw new IllegalStateException("expected integrity failure");
+    } catch (DataIntegrityViolationException exception) {
+      return exception;
+    }
+  }
+
+  private Outcome run(int workers, ConflictPredicate conflicts, TaskFactory factory)
+      throws Exception {
     ExecutorService pool = Executors.newFixedThreadPool(workers);
     CountDownLatch start = new CountDownLatch(1);
     List<Future<Boolean>> futures = new ArrayList<>();
@@ -283,7 +347,7 @@ class SubscriptionConcurrencyIT {
           future.get(15, TimeUnit.SECONDS);
           outcome.successes++;
         } catch (Exception exception) {
-          if (isConflict(exception)) {
+          if (conflicts.test(exception)) {
             outcome.conflicts++;
           } else {
             outcome.unexpected.add(exception);
@@ -294,18 +358,6 @@ class SubscriptionConcurrencyIT {
     } finally {
       pool.shutdownNow();
     }
-  }
-
-  private static boolean isConflict(Throwable throwable) {
-    Throwable current = throwable;
-    while (current != null) {
-      if (current instanceof DataIntegrityViolationException
-          || current instanceof org.springframework.orm.ObjectOptimisticLockingFailureException) {
-        return true;
-      }
-      current = current.getCause();
-    }
-    return false;
   }
 
   private static void await(CountDownLatch latch) {
@@ -322,6 +374,11 @@ class SubscriptionConcurrencyIT {
   @FunctionalInterface
   private interface TaskFactory {
     Callable<Void> create(int index);
+  }
+
+  @FunctionalInterface
+  private interface ConflictPredicate {
+    boolean test(Throwable throwable);
   }
 
   private static final class Outcome {

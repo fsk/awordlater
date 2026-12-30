@@ -49,15 +49,17 @@ public final class SubscriptionEventFingerprint {
     try {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
       writeRequired(digest, provider.name());
-      writeNullable(digest, providerEventId);
-      writeNullable(digest, providerSubscriptionId);
-      writeNullable(digest, providerTransactionId);
+      writeNullable(digest, ProviderIdentifier.optional(providerEventId, "provider event id"));
+      writeNullable(
+          digest, ProviderIdentifier.optional(providerSubscriptionId, "provider subscription id"));
+      writeNullable(
+          digest, ProviderIdentifier.optional(providerTransactionId, "provider transaction id"));
       writeRequired(digest, eventType.name());
       writeNullable(digest, plan == null ? null : plan.name());
       writeRequired(digest, canonicalInstant(occurredAt));
       writeNullable(digest, periodStart == null ? null : canonicalInstant(periodStart));
       writeNullable(digest, periodEnd == null ? null : canonicalInstant(periodEnd));
-      writeNullable(digest, amount == null ? null : canonicalAmount(amount));
+      writeNullable(digest, SubscriptionMoney.canonical(amount));
       writeNullable(digest, currency);
       return HexFormat.of().formatHex(digest.digest());
     } catch (NoSuchAlgorithmException exception) {
@@ -67,10 +69,6 @@ public final class SubscriptionEventFingerprint {
 
   private static String canonicalInstant(Instant instant) {
     return instant.truncatedTo(ChronoUnit.MICROS).toString();
-  }
-
-  private static String canonicalAmount(BigDecimal amount) {
-    return amount.stripTrailingZeros().toPlainString();
   }
 
   private static void writeRequired(MessageDigest digest, String value) {

@@ -8,7 +8,7 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 
 | ID | Description | Approval | Implementation | Phase | Existing reference | Verification |
 |---|---|---|---|---|---|---|
-| MEM-001 | FREE and PREMIUM tiers | APPROVED | PARTIAL | 8 | `accounts.premium` | Entitlement ITs |
+| MEM-001 | FREE and PREMIUM tiers | APPROVED | PARTIAL | 8 | `MembershipTier`; public API still uses `accounts.premium` | Entitlement ITs |
 | MEM-002 | Monthly, Yearly, Lifetime share Premium features | APPROVED | NOT_IMPLEMENTED | 8 | none | Feature matrix tests |
 | MEM-003 | Feature matrix in feature-matrix.md | APPROVED | PARTIAL | 8–16 | quotas 10/10 | Matrix review |
 | MEM-004 | No advertisements | APPROVED | IMPLEMENTED | current | absence of ads | Product review |
@@ -16,8 +16,8 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | MEM-006 | Replace `accounts.premium` through a clean transition; drop the column after Java and fixture migration | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
 | MEM-007 | Preserve public `premium` field where required | APPROVED | IMPLEMENTED | 8 | `GET /v1/me` | API contract tests |
 | MEM-008 | Preserve existing Premium accounts in transition | SUPERSEDED | NOT_IMPLEMENTED | 8 | historical Phase 7.1 | Historical record only |
-| MEM-009 | Clean transition: no Premium backfill, synthetic Lifetime, LEGACY provider, dual-write, or dual-read | APPROVED | PARTIAL | 8 | V10–V12 add empty tables only | Migration and fixture review |
-| MEM-010 | EntitlementService is the single application decision point for membership and features | APPROVED | NOT_IMPLEMENTED | 8 | none | Architecture tests |
+| MEM-009 | Clean transition: no Premium backfill, synthetic Lifetime, LEGACY provider, dual-write, or dual-read | APPROVED | PARTIAL | 8 | V10–V13 add empty tables and integrity checks only | Migration and fixture review |
+| MEM-010 | EntitlementService is the single application decision point for membership and features | APPROVED | PARTIAL | 8 | `EntitlementService` exists; current callers still use `accounts.premium` | Architecture tests |
 | MEM-011 | Membership changes never reset daily usage counters | APPROVED | NOT_IMPLEMENTED | 8 | `usage_daily` | Downgrade quota ITs |
 | SUB-001 | MockPaymentProvider only in permitted local/test | APPROVED | NOT_IMPLEMENTED | 8 | none | Environment tests |
 | SUB-002 | Production never grants Premium via mock | APPROVED | NOT_IMPLEMENTED | 8 | none | Security tests |
@@ -34,7 +34,7 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | SUB-013 | Support legally required and provider-approved refunds | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund tests; legal review |
 | SUB-014 | Preserve vocabulary and history on refund | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund ITs |
 | SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | NOT_IMPLEMENTED | 8 | none | Entitlement tests |
-| SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Architecture review |
+| SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | PARTIAL | 8 | `EntitlementService` reads subscriptions; public API still uses `accounts.premium` | Architecture review |
 | SUB-017 | Append-only subscription transactions | APPROVED | PARTIAL | 8 | `subscription_transactions` | Persistence ITs; ORM immutability only |
 | SUB-018 | No `subscription_plan_features` table | APPROVED | IMPLEMENTED | 8 | schema has no such table | Schema review |
 | SUB-019 | Do not finalize unapproved prices | APPROVED | NOT_IMPLEMENTED | 8 | none | Review |

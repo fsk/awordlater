@@ -36,10 +36,13 @@ class SubscriptionTransactionEntityTest {
     assertThat(absent.getCurrency()).isNull();
     assertThat(paid.sameFingerprint(FINGERPRINT)).isTrue();
     assertThat(paid.sameFingerprint("b".repeat(64))).isFalse();
-    SubscriptionTransactionEntity trimmed =
-        builder().providerEventId("  evt-trim  ").providerTransactionId("  txn-trim  ").build();
-    assertThat(trimmed.getProviderEventId()).isEqualTo("evt-trim");
-    assertThat(trimmed.getProviderTransactionId()).isEqualTo("txn-trim");
+    SubscriptionTransactionEntity preserved =
+        builder().providerEventId("Evt-Trim").providerTransactionId("Txn-Trim").build();
+    assertThat(preserved.getProviderEventId()).isEqualTo("Evt-Trim");
+    assertThat(preserved.getProviderTransactionId()).isEqualTo("Txn-Trim");
+    assertThatThrownBy(
+            () -> builder().providerEventId("  evt-trim  ").providerTransactionId("txn-1").build())
+        .isInstanceOf(IllegalArgumentException.class);
     SubscriptionTransactionEntity withoutTransactionId =
         builder().providerTransactionId(null).build();
     assertThat(withoutTransactionId.getProviderTransactionId()).isNull();
@@ -51,6 +54,12 @@ class SubscriptionTransactionEntityTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> purchase(new BigDecimal("1.23456"), "USD"))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> purchase(new BigDecimal("1000000000000000"), "USD"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(purchase(new BigDecimal("999999999999999.9999"), "USD").getAmount())
+        .isEqualByComparingTo("999999999999999.9999");
+    assertThat(purchase(new BigDecimal("0"), "USD").getAmount()).isEqualByComparingTo("0");
+    assertThat(purchase(new BigDecimal("0.0000"), "USD").getAmount()).isEqualByComparingTo("0");
     assertThatThrownBy(() -> purchase(new BigDecimal("1.00"), "usd"))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> purchase(new BigDecimal("1.00"), null))

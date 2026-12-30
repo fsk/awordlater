@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import life.awordlater.shared.persistence.VersionedEntity;
+import life.awordlater.subscription.model.ProviderIdentifier;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionStatus;
@@ -83,7 +84,8 @@ public class SubscriptionEntity extends VersionedEntity {
     this.plan = Objects.requireNonNull(plan, "plan");
     this.status = status == null ? SubscriptionStatus.ACTIVE : status;
     this.provider = Objects.requireNonNull(provider, "provider");
-    this.providerSubscriptionId = blankToNull(providerSubscriptionId);
+    this.providerSubscriptionId =
+        ProviderIdentifier.optional(providerSubscriptionId, "provider subscription id");
     this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
     this.expiresAt = expiresAt;
     this.autoRenewEnabled = autoRenewEnabled;
@@ -151,18 +153,13 @@ public class SubscriptionEntity extends VersionedEntity {
     return status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.GRACE_PERIOD;
   }
 
-  public boolean isWithinPaidPeriod(Instant at) {
+  public boolean grantsPremiumAt(Instant at) {
     Objects.requireNonNull(at, "at");
-    return !at.isBefore(startedAt) && (expiresAt == null || at.isBefore(expiresAt));
-  }
-
-  public boolean isWithinGrace(Instant at) {
-    Objects.requireNonNull(at, "at");
-    return status == SubscriptionStatus.GRACE_PERIOD
-        && expiresAt != null
-        && gracePeriodUntil != null
-        && !at.isBefore(expiresAt)
-        && at.isBefore(gracePeriodUntil);
+    return switch (status) {
+      case ACTIVE -> isWithinPaidPeriod(at);
+      case GRACE_PERIOD -> isWithinPaidPeriod(at) || isWithinGrace(at);
+      case PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED -> false;
+    };
   }
 
   public boolean isExpiredAt(Instant at) {
@@ -178,6 +175,9 @@ public class SubscriptionEntity extends VersionedEntity {
 
   public void expire(Instant at) {
     Objects.requireNonNull(at, "at");
+    if (isLifetime()) {
+      throw new IllegalStateException("lifetime subscriptions cannot expire");
+    }
     if (!isExpiredAt(at) && occupiesEntitlementSlot()) {
       throw new IllegalStateException("subscription is still within its validity window");
     }
@@ -286,11 +286,26 @@ public class SubscriptionEntity extends VersionedEntity {
     clearPendingPlan();
   }
 
+  private boolean isWithinPaidPeriod(Instant at) {
+    return !at.isBefore(startedAt) && (expiresAt == null || at.isBefore(expiresAt));
+  }
+
+  private boolean isWithinGrace(Instant at) {
+    return status == SubscriptionStatus.GRACE_PERIOD
+        && expiresAt != null
+        && gracePeriodUntil != null
+        && !at.isBefore(expiresAt)
+        && at.isBefore(gracePeriodUntil);
+  }
+
   private void validateNewState() {
     if (status != SubscriptionStatus.PENDING && status != SubscriptionStatus.ACTIVE) {
       throw new IllegalArgumentException("new subscriptions must start as PENDING or ACTIVE");
     }
     if (isLifetime()) {
+      if (status == SubscriptionStatus.PENDING) {
+        throw new IllegalArgumentException("pending lifetime purchases are not persisted");
+      }
       if (expiresAt != null) {
         throw new IllegalArgumentException("lifetime subscriptions cannot expire");
       }
@@ -315,16 +330,5 @@ public class SubscriptionEntity extends VersionedEntity {
 
   private static UUID requireOwner(UUID ownerId) {
     return Objects.requireNonNull(ownerId, "ownerId");
-  }
-
-  private static String blankToNull(String value) {
-    if (value == null) {
-      return null;
-    }
-    String trimmed = value.trim();
-    if (trimmed.isEmpty()) {
-      throw new IllegalArgumentException("provider subscription id must not be blank");
-    }
-    return trimmed;
   }
 }

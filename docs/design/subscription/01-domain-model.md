@@ -90,17 +90,17 @@ Illustrative, not source files:
 public class SubscriptionEntity extends VersionedEntity {
   public boolean isLifetime() { return plan == SubscriptionPlan.LIFETIME; }
 
-  public boolean isWithinPaidPeriod(Instant now) {
-    return !now.isBefore(startedAt) && (expiresAt == null || now.isBefore(expiresAt));
-  }
-
-  public boolean isWithinGrace(Instant now) {
-    return gracePeriodUntil != null
-        && !now.isBefore(expiresAt)
-        && now.isBefore(gracePeriodUntil);
+  public boolean grantsPremiumAt(Instant at) {
+    return switch (status) {
+      case ACTIVE -> isWithinPaidPeriod(at);
+      case GRACE_PERIOD -> isWithinPaidPeriod(at) || isWithinGrace(at);
+      case PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED -> false;
+    };
   }
 }
 ```
+
+`isWithinPaidPeriod` and `isWithinGrace` are private helpers. Occupying the uniqueness slot is not Premium proof.
 
 No public setters. No `@Data`. Protected JPA constructor. Controlled builder. Constructor injection in services.
 

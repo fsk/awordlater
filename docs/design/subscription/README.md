@@ -1,6 +1,6 @@
 # Subscription architecture
 
-Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. EntitlementService, SubscriptionService, mock payment, REST endpoints, and `accounts.premium` removal remain later phases.
+Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. Phase 8.3 implemented EntitlementService. SubscriptionService, mock payment, REST endpoints, and `accounts.premium` removal remain later phases.
 
 This directory is the implementation guide for membership, subscriptions, entitlements, mock payment, and the clean removal of `accounts.premium`. Product rules remain in [../../product/membership-and-subscriptions.md](../../product/membership-and-subscriptions.md). Persistence tables, entities, and repositories now exist. Do not treat later-phase services as implemented.
 
@@ -29,13 +29,17 @@ This directory is the implementation guide for membership, subscriptions, entitl
 - Clean transition: no Premium backfill.
 - Preserve `GET /v1/me.premium`.
 - Use the injected `Clock`. Persist `Instant` / `timestamptz`.
-- Flyway V1–V9 stay immutable. Phase 8.2 added V10–V12.
+- Flyway V1–V12 stay immutable. Phase 8.2 added V10–V12. Phase 8.3 added V13.
 - Do not drop `accounts.premium` before Java, SQL, fixtures, and API derivation have moved.
 
 ## Recommended package
 
-IMPLEMENTED package: `life.awordlater.subscription` currently owns persistence enums, entities, fingerprint helper, and repositories. Membership resolution and the mock provider remain later phases. Do not create a separate membership package for two enums and one resolver.
+IMPLEMENTED package: `life.awordlater.subscription` owns persistence enums, entities, fingerprint helper, repositories, membership models, and `EntitlementService`. The mock provider remains a later phase. Do not create a separate membership package for two enums and one resolver.
 
 ## Phase 8.2 status
 
 IMPLEMENTED: Flyway V10–V12, JPA entities, repositories, persistence tests. `accounts.premium` remains. Review resolutions: [../../review/phase-8-2-subscription-persistence.md](../../review/phase-8-2-subscription-persistence.md).
+
+## Phase 8.3 status
+
+IMPLEMENTED: V13 integrity corrections, membership models, `EntitlementService`. Current HTTP authorization still uses `accounts.premium`. Review resolutions: [../../review/phase-8-3-entitlement-resolution.md](../../review/phase-8-3-entitlement-resolution.md).

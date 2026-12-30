@@ -6,9 +6,9 @@ Authoritative OPEN list: [../../product/open-decisions.md](../../product/open-de
 
 | ID | Topic | Phase 8.2 result |
 |---|---|---|
-| OD-010 | Physical schema | IMPLEMENTED as V10–V12. See [02-database-design.md](02-database-design.md). |
+| OD-010 | Physical schema | IMPLEMENTED as V10–V13. See [02-database-design.md](02-database-design.md). |
 | OD-027 | Event versus transaction identity | IMPLEMENTED: unique `(provider, provider_event_id)`; `provider_transaction_id` is not globally unique. |
-| OD-033 | Monetary precision | IMPLEMENTED as `NUMERIC(19,4)` and `VARCHAR(3)`. Java rejects scale above 4. Currency minor units remain a provider concern. |
+| OD-033 | Monetary precision | IMPLEMENTED as `NUMERIC(19,4)` and `VARCHAR(3)`. Java rejects scale above 4 and more than 15 integer digits. Currency minor units remain a provider concern. |
 | OD-024 | Account deletion | Schema uses `ON DELETE RESTRICT`. Retention and privacy policy remain OPEN. |
 
 ## Blocks Phase 8.4 lifecycle

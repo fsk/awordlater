@@ -1,6 +1,6 @@
 # Test strategy
 
-Status: Phase 8.2 persistence tests IMPLEMENTED. Entitlement, lifecycle orchestration, mock isolation, and API membership tests remain later phases.
+Status: Phase 8.2 persistence tests and Phase 8.3 entitlement tests IMPLEMENTED. Lifecycle orchestration, mock isolation, and API membership tests remain later phases.
 
 Use existing conventions: JUnit, Testcontainers PostgreSQL, injected `Clock`, SQL capture utilities, ArchUnit, `./mvnw clean verify`.
 
@@ -28,6 +28,13 @@ Add tests in the same subphase as the behavior. Phase 8.6 repeats and extends th
 - `SubscriptionEntityTest`, `SubscriptionTransactionEntityTest`, `SubscriptionEventFingerprintTest`
 - `SubscriptionPersistenceIT`, `SubscriptionConstraintIT`, `SubscriptionTransactionPersistenceIT`
 - `SubscriptionReplacementIT`, `SubscriptionConcurrencyIT`, `SubscriptionRollbackIT`
+
+## Phase 8.3 implemented entitlement tests
+
+- `ProviderIdentifierTest`, `SubscriptionMoneyTest`, `UsageLimitTest`, `MembershipLimitsTest`, `MembershipSnapshotTest`
+- `MembershipPolicyTest`, `EntitlementServiceTest`
+- `EntitlementResolutionIT`, `EntitlementQueryCountIT`, `EntitlementConcurrencyIT`
+- `MembershipPolicyConfigurationIT`, `SubscriptionIntegrityMigrationIT`
 - `FlywaySchemaMigrationIT`, `FlywayUpgradeIT`
 - Architecture rules for shared/`subscription` boundaries and history repository deletes
 

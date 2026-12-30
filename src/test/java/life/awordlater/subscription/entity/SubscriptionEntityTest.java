@@ -98,9 +98,9 @@ class SubscriptionEntityTest {
         .isInstanceOf(IllegalArgumentException.class);
     monthly.enterGracePeriod(GRACE_END);
 
-    assertThat(monthly.isWithinGrace(MONTH_END)).isTrue();
-    assertThat(monthly.isWithinGrace(GRACE_END.minusSeconds(1))).isTrue();
-    assertThat(monthly.isWithinGrace(GRACE_END)).isFalse();
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
+    assertThat(monthly.grantsPremiumAt(GRACE_END.minusSeconds(1))).isTrue();
+    assertThat(monthly.grantsPremiumAt(GRACE_END)).isFalse();
     monthly.enterGracePeriod(GRACE_END);
     assertThatThrownBy(() -> monthly.enterGracePeriod(GRACE_END.plusSeconds(1)))
         .isInstanceOf(IllegalStateException.class);
@@ -208,8 +208,8 @@ class SubscriptionEntityTest {
 
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    assertThat(monthly.isWithinPaidPeriod(START)).isTrue();
-    assertThat(monthly.isWithinPaidPeriod(MONTH_END)).isFalse();
+    assertThat(monthly.grantsPremiumAt(START)).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isFalse();
     monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
     monthly.refund(START.plusSeconds(3));
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REFUNDED);
@@ -218,13 +218,89 @@ class SubscriptionEntityTest {
     SubscriptionEntity lifetime =
         SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
     assertThat(lifetime.isExpiredAt(START.plusSeconds(1))).isFalse();
-    SubscriptionEntity trimmed =
-        SubscriptionEntity.monthly(
-            OWNER, SubscriptionProvider.MOCK, "  sub-trim  ", START, MONTH_END);
-    assertThat(trimmed.getProviderSubscriptionId()).isEqualTo("sub-trim");
+    SubscriptionEntity preserved =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "Sub-Trim", START, MONTH_END);
+    assertThat(preserved.getProviderSubscriptionId()).isEqualTo("Sub-Trim");
     SubscriptionEntity withoutProviderId =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, null, START, MONTH_END);
     assertThat(withoutProviderId.getProviderSubscriptionId()).isNull();
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.monthly(
+                    OWNER, SubscriptionProvider.MOCK, "  sub-trim  ", START, MONTH_END))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void grantsPremiumOnlyForEffectiveOccupyingWindows() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    assertThat(monthly.grantsPremiumAt(START.minusNanos(1_000))).isFalse();
+    assertThat(monthly.grantsPremiumAt(START)).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END.minusNanos(1_000))).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isFalse();
+    monthly.disableAutoRenewal(START.plusSeconds(5));
+    assertThat(monthly.grantsPremiumAt(START.plusSeconds(6))).isTrue();
+    monthly.restoreAutoRenewal();
+
+    monthly.enterGracePeriod(GRACE_END);
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
+    assertThat(monthly.grantsPremiumAt(GRACE_END.minusNanos(1_000))).isTrue();
+    assertThat(monthly.grantsPremiumAt(GRACE_END)).isFalse();
+
+    SubscriptionEntity lifetime =
+        SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
+    assertThat(lifetime.grantsPremiumAt(START.minusNanos(1_000))).isFalse();
+    assertThat(lifetime.grantsPremiumAt(START)).isTrue();
+    assertThat(lifetime.grantsPremiumAt(START.plusSeconds(86_400L * 3650))).isTrue();
+    assertThatThrownBy(() -> lifetime.expire(START.plusSeconds(1)))
+        .isInstanceOf(IllegalStateException.class);
+    lifetime.refund(START.plusSeconds(2));
+    assertThat(lifetime.grantsPremiumAt(START.plusSeconds(3))).isFalse();
+
+    SubscriptionEntity revoked =
+        SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-r", START);
+    revoked.revoke(START.plusSeconds(4));
+    assertThat(revoked.grantsPremiumAt(START.plusSeconds(5))).isFalse();
+  }
+
+  @Test
+  void pendingLifetimeIsRejectedAndTerminalStatusesNeverGrantPremium() {
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.builder()
+                    .ownerId(OWNER)
+                    .plan(SubscriptionPlan.LIFETIME)
+                    .status(SubscriptionStatus.PENDING)
+                    .provider(SubscriptionProvider.MOCK)
+                    .startedAt(START)
+                    .autoRenewEnabled(false)
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+
+    SubscriptionEntity pending =
+        SubscriptionEntity.builder()
+            .ownerId(OWNER)
+            .plan(SubscriptionPlan.MONTHLY)
+            .status(SubscriptionStatus.PENDING)
+            .provider(SubscriptionProvider.MOCK)
+            .startedAt(START)
+            .expiresAt(MONTH_END)
+            .autoRenewEnabled(true)
+            .build();
+    assertThat(pending.grantsPremiumAt(START)).isFalse();
+
+    SubscriptionEntity expired =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-e", START, MONTH_END);
+    expired.expire(MONTH_END);
+    assertThat(expired.grantsPremiumAt(MONTH_END.minusSeconds(1))).isFalse();
+    assertThat(expired.isAutoRenewEnabled()).isFalse();
+
+    SubscriptionEntity superseded =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-s", START, MONTH_END);
+    superseded.markSuperseded();
+    assertThat(superseded.grantsPremiumAt(START.plusSeconds(1))).isFalse();
+    assertThat(superseded.isAutoRenewEnabled()).isFalse();
   }
 
   @Test
