@@ -49,6 +49,8 @@ The project has never been deployed. Development continues on a clean schema.
 | 5 Benchmark corrections and exception handling | COMPLETED | Session lookups share transactional proxies. Warm-up has one owner. Concurrent fixtures are restored per workload. HEAVY replay uses the 100,000-word premium account. Task timeouts use monotonic deadlines. Exception handling is centralized; public HTTP contracts stay unchanged. |
 | 6 Quality, coverage, mutation testing, and CI | COMPLETED | Seven review findings resolved. Merged JaCoCo, focused PIT profile, API isolation tests, and GitHub Actions workflows added. Public HTTP contracts stay unchanged. |
 | 7 Final backend review | COMPLETED | Six remaining review findings addressed. Logging privacy, unresolved-route diagnostics, classifier precedence, deterministic planner tests, and fail-closed coverage gates landed. Public HTTP contracts stay unchanged. |
+| 8.1 Subscription architecture | COMPLETED | Documentation and review findings R-01–R-06. |
+| 8.2 Subscription persistence | COMPLETED | V10–V12, entities, repositories, persistence tests, and R-07–R-17 persistence resolutions. `accounts.premium` remains. EntitlementService and payment orchestration are not started. |
 
 ## Phase 3.1 review findings
 

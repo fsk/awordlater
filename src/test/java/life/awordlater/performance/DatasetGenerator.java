@@ -44,8 +44,9 @@ final class DatasetGenerator {
   void truncate() {
     jdbc.execute(
         """
-        truncate table plan_events, plans, word_synonyms, word_meanings, words,
-          usage_daily, sessions, accounts restart identity cascade
+        truncate table subscription_transactions, subscriptions, plan_events, plans,
+          word_synonyms, word_meanings, words, usage_daily, sessions, accounts
+          restart identity cascade
         """);
   }
 

@@ -1,6 +1,6 @@
 # Concurrency and idempotency
 
-Status: PROPOSED. Existing account locking and quota atomicity must be preserved.
+Status: persistence guarantees IMPLEMENTED in Phase 8.2. Purchase orchestration, provider verification, and EntitlementService remain Phase 8.3 / 8.4.
 
 ## Current guarantees
 
@@ -9,9 +9,11 @@ IMPLEMENTED:
 - Word and plan writes lock the account row through `AccountLockService`.
 - Plan creation locks once; reminder charging reuses that lock.
 - Quota updates use a native upsert on `usage_daily`.
-- Lock order today: accounts → usage_daily → business rows.
+- Current lock order: accounts → usage_daily → business rows.
+- Subscription occupying uniqueness and provider-event uniqueness are enforced by PostgreSQL.
+- Persistence tests prove that a failed history insert rolls back the subscription write in the same transaction.
 
-## Proposed lock order
+## Target lock order
 
 ```
 accounts
@@ -21,55 +23,75 @@ accounts
         → words / plans / other business rows
 ```
 
-Always lock the account first. Then lock occupying subscription rows for that owner. Insert history after the subscription change. Charge usage only after entitlement is resolved under the same account lock.
-
-Do not lock a subscription and then the account. Do not take the account lock twice in one transaction; `AccountLockRepository` already skips a held write lock. Do not use JVM `synchronized` or distributed locks. Do not keep a database transaction open during an external provider call.
+Always lock the account first. Then load occupying subscription rows for that owner. Do not lock a subscription and then the account. Do not take the account lock twice in one transaction. Do not use JVM `synchronized` or distributed locks. Do not keep a database transaction open during an external provider call. Do not use `REQUIRES_NEW` as a generic duplicate-event workaround.
 
 Provider verification happens before the write transaction, or in a short read. The write transaction then re-checks idempotency and state.
 
 ## Deduplication source of truth
 
-`uq_subscription_transactions_provider_event` on (`provider`, `provider_event_id`) is the source of truth.
+`uq_subscription_transactions_provider_event` on (`provider`, `provider_event_id`) is the final guarantee.
 
-External systems may deliver at least once. The application provides idempotent business effects:
+An initial existence lookup is not sufficient for concurrency. External systems may deliver at least once.
 
-1. Begin transaction and lock the account.
-2. Insert the history row.
-3. If the unique event key conflicts and the stored payload matches, return the already applied result.
-4. If the unique event key conflicts and the payload differs, fail closed and do not mutate the subscription (OD-026).
-5. Apply the lifecycle change only when the insert is new.
+If a duplicate constraint violation occurs:
+
+- Do not continue using the failed PostgreSQL transaction.
+- Roll back the failed transaction.
+- Evaluate the existing event in a clean transaction when required.
+- Compare `event_fingerprint`. Identical fingerprints are a legitimate duplicate. Different fingerprints are a conflicting reuse of the same event id.
+
+Phase 8.2 tests the unique constraint and fingerprint persistence. Full provider-event orchestration remains Phase 8.4.
 
 Do not claim exactly-once delivery.
+
+## Successful purchase transaction flow
+
+This is the required Phase 8.4 order. Phase 8.2 implements the persistence steps that the flow needs: account locking already exists; occupying lookup; expire / supersede transitions; `saveAndFlush` before a replacement insert; subscription insert; history insert.
+
+1. Begin transaction.
+2. Lock the account.
+3. Read existing provider event identity.
+4. Validate an existing event fingerprint if found.
+5. Resolve existing occupying subscription records.
+6. Apply required subscription transitions, including expiration reconciliation and Lifetime replacement.
+7. Flush previous occupying records when PostgreSQL uniqueness requires it.
+8. Persist the subscription.
+9. Persist the immutable history entry.
+10. Commit.
+
+The subscription and historical event must commit atomically. If the final history insertion fails, subscription creation and related transitions roll back. Previously committed state remains.
+
+Hibernate may INSERT a new subscription before flushing a pending UPDATE. Replacement and expiration reconciliation therefore flush the occupying row before inserting the successor. Unnecessary flushes are not added elsewhere.
 
 ## Race handling
 
 | Race | Handling |
 |---|---|
-| Identical events concurrently | Unique event key; one insert wins; the other observes the applied event |
-| Same event id, conflicting payload | Reject; no second mutation |
-| Two simultaneous purchases | Account lock plus occupying unique index; loser gets conflict |
-| Purchase versus cancellation | Account lock serializes; later operation sees committed state |
-| Renewal versus expiration | Time check uses `Clock` under the lock; renewal may restore ACTIVE if still allowed |
-| Refund versus renewal | Serialize; recalculate entitlement after both attempts |
-| Upgrade versus quota charge | Same account lock; charge uses the snapshot resolved in that transaction |
-| Downgrade versus word creation | Same; Free limits apply to the charge; counters stay monotonic |
-| Duplicate refund | Event id uniqueness |
-| Out-of-order delivery | Reject stale events that would rewind a newer applied state (OD-026) |
-| Failed transaction | Full rollback; no partial Premium grant |
+| Identical events concurrently | Unique event key; one insert wins |
+| Same event id, conflicting fingerprint | Unique conflict; later service compares fingerprints and fails closed (Phase 8.4) |
+| Two simultaneous occupying subscriptions | Occupying unique index; loser gets conflict |
+| Expired ACTIVE still occupying | Purchase transaction marks EXPIRED, flushes, then inserts |
+| Lifetime replacement | Mark SUPERSEDED, flush, insert Lifetime |
+| Purchase versus cancellation | Account lock serializes in Phase 8.4 |
+| Failed transaction | Full rollback; no partial grant |
 
 ## Sequence: successful purchase
 
 ```mermaid
 sequenceDiagram
-  participant Mock as MockPaymentProvider
+  participant Provider
   participant Sub as SubscriptionService
   participant DB as PostgreSQL
-  Mock->>Sub: verified purchase event
-  Sub->>DB: lock account
-  Sub->>DB: insert subscription ACTIVE
-  Sub->>DB: insert transaction PURCHASE_SUCCEEDED
+  Provider->>Sub: verified purchase event
+  Sub->>DB: begin and lock account
+  Sub->>DB: read provider event identity
+  Sub->>DB: load occupying subscriptions
+  Sub->>DB: expire or supersede if required
+  Sub->>DB: flush occupying transitions
+  Sub->>DB: insert subscription
+  Sub->>DB: insert history
   Sub->>DB: commit
-  Sub-->>Mock: applied
+  Sub-->>Provider: applied
 ```
 
 ## Sequence: duplicate provider event
@@ -80,10 +102,12 @@ sequenceDiagram
   participant Sub as SubscriptionService
   participant DB as PostgreSQL
   Provider->>Sub: event E1
-  Sub->>DB: insert E1 and apply
+  Sub->>DB: lock, insert subscription, insert E1, commit
   Provider->>Sub: event E1 again
   Sub->>DB: unique conflict on provider event id
-  Sub-->>Provider: already applied, no second grant
+  Sub->>DB: rollback failed transaction
+  Sub->>DB: load existing fingerprint in a clean transaction
+  Sub-->>Provider: already applied or conflict
 ```
 
 ## Sequence: failed renewal and grace
@@ -93,13 +117,16 @@ sequenceDiagram
   participant Provider
   participant Sub as SubscriptionService
   participant Ent as EntitlementService
-  Provider->>Sub: renewal failed
+  Provider->>Sub: RENEWAL_FAILED
+  Sub->>Sub: persist one history row RENEWAL_FAILED / APPLIED
   Sub->>Sub: set GRACE_PERIOD once
   Ent->>Ent: now < grace_period_until => Premium
-  Provider->>Sub: renewal failed again
-  Sub->>Sub: append failure, keep original grace end
+  Provider->>Sub: later RENEWAL_FAILED with a new event id
+  Sub->>Sub: append that new event, keep original grace end
   Ent->>Ent: now >= grace_period_until => recalculate
 ```
+
+One provider event produces one history row. Grace start is a subscription state change, not a second provider-backed history insert.
 
 ## Sequence: membership change and quota charge
 
@@ -117,4 +144,4 @@ sequenceDiagram
   Usage->>DB: commit
 ```
 
-If Premium expires during the request, the locked resolution uses `Clock` at charge time. Counters are not reset.
+If Premium expires during the request, the locked resolution uses `Clock` at charge time. Counters are not reset. This sequence remains Phase 8.3 / 8.5 work.

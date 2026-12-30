@@ -1,6 +1,6 @@
 # Lifecycle and transitions
 
-Status: APPROVED product timing where cited. Status names, grace start instant, and several race outcomes are PROPOSED or OPEN.
+Status: APPROVED product timing where cited. Persistence transitions needed for expiry, grace, and SUPERSEDED replacement are IMPLEMENTED on `SubscriptionEntity`. Purchase orchestration remains Phase 8.4.
 
 ## Time rules
 
@@ -19,9 +19,16 @@ Status: APPROVED product timing where cited. Status names, grace start instant, 
 
 APPROVED: 72 hours; repeated failures do not extend the original window; Lifetime has no grace.
 
-PROPOSED: `grace_period_until = expires_at + 72 hours`, independent of when the first failure event is recorded. A late failure notification does not create a fresh 72 hours after receipt. If the failure is recorded after `grace_period_until`, the grant expires without a new grace window.
+APPROVED mock-provider timing for implementation: grace starts at the original paid-period expiration.
 
-The alternative start at first failure timestamp remains OPEN under OD-012.
+```
+gracePeriodStart = expiresAt
+gracePeriodUntil = expiresAt.plus(Duration.ofHours(72))
+```
+
+Example: paid period ends `2026-01-01T12:00:00Z`; grace begins at that instant and ends at `2026-01-04T12:00:00Z`. The end boundary is exclusive. Repeated failures must not extend the original deadline. Late failure notifications must not restart grace. Lifetime cannot enter grace. Voluntary non-renewal must not trigger grace.
+
+The 72-hour duration is mock-provider policy. It is not hardcoded in database CHECK constraints. Later store mapping remains OPEN under OD-012.
 
 ## Entitlement does not wait for cleanup
 
@@ -45,7 +52,8 @@ stateDiagram-v2
   GRACE_PERIOD --> REFUNDED: full refund
   ACTIVE --> REVOKED: revocation
   GRACE_PERIOD --> REVOKED: revocation
-  ACTIVE --> ACTIVE: Lifetime replaces recurring
+  ACTIVE --> SUPERSEDED: Lifetime replaces recurring
+  GRACE_PERIOD --> SUPERSEDED: Lifetime replaces recurring
 ```
 
 Lifetime rows stay ACTIVE until refund or revocation. They never enter GRACE_PERIOD.
@@ -58,7 +66,7 @@ Lifetime rows stay ACTIVE until refund or revocation. They never enter GRACE_PER
 | 2 | none | YEARLY | purchase success | same | ACTIVE | Immediate Premium | same | same | PURCHASE_SUCCEEDED |
 | 3 | none | LIFETIME | purchase success | same | ACTIVE | Immediate Lifetime Premium | `expires_at` null; auto-renew false | same | LIFETIME_ACTIVATED |
 | 4 | ACTIVE | MONTHLY/YEARLY | renewal success | within period or grace; event new | ACTIVE | Premium continues; new `expires_at` | update period; clear grace | Lifetime; terminal status | RENEWAL_SUCCEEDED |
-| 5 | ACTIVE | MONTHLY/YEARLY | renewal failure | auto-renew was expected | GRACE_PERIOD | Premium remains | set grace window once | Lifetime; voluntary non-renewal | RENEWAL_FAILED, GRACE_STARTED |
+| 5 | ACTIVE | MONTHLY/YEARLY | renewal failure | auto-renew was expected | GRACE_PERIOD | Premium remains | set grace window once; one history row | Lifetime; voluntary non-renewal | RENEWAL_FAILED |
 | 6 | GRACE_PERIOD | MONTHLY/YEARLY | renewal success | grace still valid | ACTIVE | Premium restored as active | clear grace; new period | grace already expired | GRACE_RECOVERED |
 | 7 | GRACE_PERIOD | MONTHLY/YEARLY | grace end / cleanup | `now >= grace_period_until` | EXPIRED | Recalculate; Free if no other grant | persist EXPIRED | n/a | GRACE_EXPIRED |
 | 8 | GRACE_PERIOD | MONTHLY/YEARLY | repeated failure | original grace exists | GRACE_PERIOD | unchanged | append failure; do not extend grace | n/a | RENEWAL_FAILED |
@@ -66,7 +74,7 @@ Lifetime rows stay ACTIVE until refund or revocation. They never enter GRACE_PER
 | 10 | ACTIVE | MONTHLY/YEARLY | cancel reversal | cancelled; period not ended | ACTIVE | unchanged Premium | restore auto-renew; clear `cancelled_at` | period already ended | AUTO_RENEW_ENABLED |
 | 11 | ACTIVE | MONTHLY | change to YEARLY | no pending conflict | ACTIVE | Premium continues on Monthly until boundary | set pending YEARLY at `expires_at` | Lifetime; OD-023 | PLAN_CHANGE_SCHEDULED |
 | 12 | ACTIVE | YEARLY | change to MONTHLY | same | ACTIVE | Premium continues on Yearly until boundary | set pending MONTHLY | same | PLAN_CHANGE_SCHEDULED |
-| 13 | ACTIVE or GRACE_PERIOD | MONTHLY/YEARLY | Lifetime purchase | Lifetime not already valid | current recurring row EXPIRED or superseded; new Lifetime ACTIVE | Immediate Lifetime | close recurring occupying row; insert Lifetime | valid Lifetime exists | LIFETIME_ACTIVATED |
+| 13 | ACTIVE or GRACE_PERIOD | MONTHLY/YEARLY | Lifetime purchase | Lifetime not already valid | current recurring row SUPERSEDED; new Lifetime ACTIVE | Immediate Lifetime | preserve original billing timestamps; disable auto-renew; clear pending plan; flush; insert Lifetime | valid Lifetime exists | LIFETIME_ACTIVATED |
 | 14 | ACTIVE | LIFETIME | any new purchase | Lifetime valid | unchanged | unchanged Premium | reject | always while valid | IGNORED or reject |
 | 15 | ACTIVE/GRACE | any | full refund | provider-approved or legally required | REFUNDED | Recalculate remaining grants | `refunded_at`; status REFUNDED | already terminal without remaining grant rules | REFUND_FULL |
 | 16 | ACTIVE | any | partial refund | OD-021 | OPEN | Recalculate after product rule | append refund; grant mutation OPEN | n/a | REFUND_PARTIAL |
@@ -82,6 +90,12 @@ Lifetime rows stay ACTIVE until refund or revocation. They never enter GRACE_PER
 Voluntary non-renewal does not enter grace (SUB-011). After `expires_at`, entitlement is Free unless another grant exists.
 
 Cancellation during grace is OD-031.
+
+## One external event, one history entry
+
+A verified external provider event produces at most one provider-backed `subscription_transactions` row. Purchase success and activation, renewal success and grace recovery, Lifetime purchase and replacement, and refund plus entitlement recalculation follow the same rule. Internal lifecycle rows, when later required, use `event_origin = INTERNAL` and a null `provider_event_id`. Do not fabricate external payment identifiers.
+
+A SUPERSEDED recurring subscription is not automatically reactivated after a Lifetime refund. That restoration policy remains OPEN (OD-025).
 
 ## Unresolved product rules
 

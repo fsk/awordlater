@@ -2,7 +2,7 @@
 
 AWordLater is a single Spring Boot 3.5 / Java 21 API.
 
-This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Proposed subscription design is in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
+This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Subscription persistence is implemented; entitlement and payment services remain later phases. Design notes are in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
 
 ## Packages
 
@@ -12,6 +12,7 @@ life.awordlater
 ├── word/{controller,service,repository,entity,mapper,dto}
 ├── plan/{controller,service,repository,entity,mapper,dto}
 ├── usage/{controller,service,repository,entity,mapper,dto}
+├── subscription/{entity,repository,model}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -25,6 +26,9 @@ erDiagram
     accounts ||--o{ words : owns
     accounts ||--o{ plans : owns
     accounts ||--o{ usage_daily : owns
+    accounts ||--o{ subscriptions : owns
+    accounts ||--o{ subscription_transactions : owns
+    subscriptions ||--o{ subscription_transactions : records
     words ||--o{ word_meanings : has
     words ||--o{ word_synonyms : has
     plans ||--o{ plan_events : has
@@ -84,6 +88,24 @@ erDiagram
         int addition_count
         int reminder_count
     }
+    subscriptions {
+        uuid id PK
+        uuid owner_id FK
+        varchar plan
+        varchar status
+        varchar provider
+        timestamptz started_at
+        timestamptz expires_at
+        bigint version
+    }
+    subscription_transactions {
+        uuid id PK
+        uuid owner_id FK
+        uuid subscription_id FK
+        varchar provider_event_id
+        varchar event_fingerprint
+        numeric amount
+    }
 ```
 
 `plan_events.word_id` has no FK to `words.id`, so deleting a word leaves historical plan events intact.
@@ -93,9 +115,10 @@ erDiagram
 - `BaseEntity`: generated UUID id
 - `AuditableEntity`: `createdAt`, `updatedAt`
 - `VersionedEntity`: optimistic lock
-- `AccountEntity`, `WordEntity` extend `VersionedEntity`
+- `AccountEntity`, `WordEntity`, `SubscriptionEntity` extend `VersionedEntity`
 - `SessionEntity`, `PlanEntity`, `UsageDailyEntity` extend `AuditableEntity`
-- `PlanEventEntity` extends `BaseEntity`
+- `PlanEventEntity`, `SubscriptionTransactionEntity` extend `BaseEntity`
+- `SubscriptionTransactionEntity` is immutable history
 
 ## API compatibility
 
@@ -141,8 +164,11 @@ Fresh databases apply:
 7. `V7__create_plan_events.sql`
 8. `V8__create_usage_daily.sql`
 9. `V9__create_indexes.sql`
+10. `V10__create_subscriptions.sql`
+11. `V11__create_subscription_transactions.sql`
+12. `V12__create_subscription_indexes.sql`
 
-These files create the final relational schema directly. There is no JSONB, Liquibase, or legacy rename path.
+These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` remains until Phase 8.5.
 
 Do not edit applied Flyway files. Later schema changes go in new versioned migrations.
 

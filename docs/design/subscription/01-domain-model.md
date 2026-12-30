@@ -1,6 +1,6 @@
 # Domain model
 
-Status: PROPOSED design on top of APPROVED product concepts.
+Status: persistence enums and entities IMPLEMENTED in Phase 8.2. MembershipTier, Feature, and entitlement snapshots remain PROPOSED until Phase 8.3.
 
 ## Distinct concepts
 
@@ -30,21 +30,28 @@ public enum SubscriptionStatus {
   GRACE_PERIOD,
   EXPIRED,
   REVOKED,
-  REFUNDED
+  REFUNDED,
+  SUPERSEDED
 }
+
+public enum SubscriptionEventOrigin { PROVIDER, INTERNAL }
 ```
 
 FAILED belongs to a transaction outcome, not to subscription lifecycle. A failed purchase never grants Premium.
 
 CANCELLED is not a subscription status. Disabling auto-renew leaves the row ACTIVE until the paid period ends (SUB-007).
 
-PENDING is proposed for a purchase that has been accepted for processing but is not yet paid. Mock success can skip a long-lived PENDING row and insert ACTIVE directly. Keep PENDING only if implementation needs an in-flight purchase record. If unused, omit it from the first schema and add it later. Recommendation: include PENDING in the enum and check constraint so a later store integration does not need a status rewrite; mock success may still write ACTIVE immediately.
+PENDING is retained for a purchase that has been accepted for processing but is not yet paid. Mock success can skip a long-lived PENDING row and insert ACTIVE directly. PENDING does not grant Premium and does not occupy the active entitlement slot. Abandoned PENDING handling and purchase-request idempotency remain Phase 8.4.
 
 ## Occupying versus terminal statuses
 
-Occupying statuses, proposed unique per owner: `PENDING`, `ACTIVE`, `GRACE_PERIOD`.
+Occupying statuses, unique per owner: `ACTIVE`, `GRACE_PERIOD`.
 
-Terminal statuses: `EXPIRED`, `REVOKED`, `REFUNDED`.
+PENDING does not occupy the entitlement slot and does not grant Premium.
+
+Terminal statuses: `EXPIRED`, `REVOKED`, `REFUNDED`, `SUPERSEDED`.
+
+SUPERSEDED means a previously valid recurring subscription was replaced before its original billing period ended. It is not REFUNDED, REVOKED, or naturally EXPIRED.
 
 A persisted occupying status is not sufficient for Premium. Entitlement also checks time boundaries (SUB-022).
 
@@ -66,10 +73,10 @@ Lifetime: `expires_at` is null. Valid while status is ACTIVE and `revoked_at` is
 
 ## Entity inheritance
 
-PROPOSED:
+IMPLEMENTED:
 
 - `SubscriptionEntity` extends `VersionedEntity` because lifecycle rows are updated and need optimistic locking.
-- `SubscriptionTransactionEntity` extends `BaseEntity` only. History is append-only. No `updated_at`. No `@Version`.
+- `SubscriptionTransactionEntity` extends `BaseEntity` and is `@Immutable`. History is append-only. No `updated_at`. No `@Version`.
 
 Ownership uses `owner_id`, matching `sessions`, `words`, `plans`, and `usage_daily`. Do not introduce `account_id` for the same relationship.
 

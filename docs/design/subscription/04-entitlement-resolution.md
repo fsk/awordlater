@@ -1,6 +1,6 @@
 # Entitlement resolution
 
-Status: PROPOSED service design. APPROVED direction: centralized resolution, subscriptions as source of truth.
+Status: PROPOSED service design. APPROVED direction: centralized resolution, subscriptions as source of truth. Phase 8.2 persisted occupying rows and timestamp fields. EntitlementService is not implemented.
 
 ## API
 
@@ -47,7 +47,7 @@ The snapshot is immutable and valid only for the current operation. Do not store
 1. Load occupying subscription rows for `ownerId`. One query is enough.
 2. Evaluate each row against `clock.instant()`.
 3. A grant is effective when status is ACTIVE and the paid interval contains `now`, or status is GRACE_PERIOD and the grace interval contains `now`.
-4. Ignore PENDING, EXPIRED, REVOKED, REFUNDED, and stale ACTIVE rows past their boundary.
+4. Ignore PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED, and stale ACTIVE rows past their boundary.
 5. If any effective grant exists, tier is PREMIUM. If several exist, PREMIUM still applies; overlapping grants are OD-021 / OD-030.
 6. Offline window uses the effective plan: MONTHLY 7 days, YEARLY 30 days, LIFETIME 90 days, and must not exceed remaining entitlement validity (OFF-002, OFF-003).
 7. If no effective grant exists, tier is FREE.

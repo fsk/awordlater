@@ -2,14 +2,14 @@
 
 Authoritative OPEN list: [../../product/open-decisions.md](../../product/open-decisions.md). This file only indexes Phase 8 design items.
 
-## Blocks Phase 8.2 schema
+## Phase 8.2 schema outcomes
 
-| ID | Topic |
-|---|---|
-| OD-010 | Approve or revise the proposed physical schema |
-| OD-027 | Confirm event-id uniqueness versus transaction-id uniqueness |
-| OD-033 | Confirm `NUMERIC(12,2)` and currency checks |
-| OD-024 | Confirm `ON DELETE RESTRICT` until deletion policy exists |
+| ID | Topic | Phase 8.2 result |
+|---|---|---|
+| OD-010 | Physical schema | IMPLEMENTED as V10–V12. See [02-database-design.md](02-database-design.md). |
+| OD-027 | Event versus transaction identity | IMPLEMENTED: unique `(provider, provider_event_id)`; `provider_transaction_id` is not globally unique. |
+| OD-033 | Monetary precision | IMPLEMENTED as `NUMERIC(19,4)` and `VARCHAR(3)`. Java rejects scale above 4. Currency minor units remain a provider concern. |
+| OD-024 | Account deletion | Schema uses `ON DELETE RESTRICT`. Retention and privacy policy remain OPEN. |
 
 ## Blocks Phase 8.4 lifecycle
 

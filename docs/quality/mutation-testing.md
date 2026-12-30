@@ -22,6 +22,9 @@ Mutated production classes:
 - `PersistenceExceptionClassifier`
 - `PersistenceErrorTranslator`
 - `SafeDiagnostics`
+- `SubscriptionEntity`
+- `SubscriptionTransactionEntity`
+- `SubscriptionEventFingerprint`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -43,6 +46,24 @@ Official Phase 7 run on 2026-12-29:
 | Test strength | 96% |
 
 No mandatory mutation threshold is configured.
+
+## Phase 8.2 result
+
+Official Phase 8.2 run on 2026-12-30 after subscription persistence landed:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 325 |
+| Killed | 313 (96%) |
+| Survived | 12 |
+| No coverage | 0 |
+| Timed out | 0 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 544/581 (94%) |
+| Tests examined | 49 |
+| Test strength | 96% |
+
+The Phase 7 survivors remain. Additional Phase 8.2 survivors are four `SubscriptionEventFingerprint` void-call mutants: omitting the provider field write, and omitting digest updates for the null marker, length prefix, or payload. Current tests use a single `MOCK` provider and compare fingerprints rather than inspecting digest internals. No production code was excluded to raise the mutation score.
 
 ## Surviving mutation analysis
 

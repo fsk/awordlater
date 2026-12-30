@@ -100,7 +100,8 @@ class ArchitectureTest {
               "life.awordlater.account..",
               "life.awordlater.word..",
               "life.awordlater.plan..",
-              "life.awordlater.usage..");
+              "life.awordlater.usage..",
+              "life.awordlater.subscription..");
 
   @ArchTest
   static final ArchRule productionMappersAreInterfaces =
@@ -142,6 +143,24 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..exception..");
+
+  @ArchTest
+  static final ArchRule subscriptionHistoryRepositoryDoesNotExposeDeletes =
+      noClasses()
+          .that()
+          .haveSimpleName("SubscriptionTransactionRepository")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("JpaRepository");
+
+  @ArchTest
+  static final ArchRule subscriptionPackagesDoNotDependOnPaymentAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.subscription..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..provider..", "..payment..");
 
   @ArchTest
   static final ArchRule controllersDoNotDependOnPersistenceClassification =

@@ -456,6 +456,9 @@
                                 <param>life.awordlater.account.service.AccountService</param>
                                 <param>life.awordlater.account.dto.request.CredentialsRequest</param>
                                 <param>life.awordlater.word.entity.WordEntity</param>
+                                <param>life.awordlater.subscription.entity.SubscriptionEntity</param>
+                                <param>life.awordlater.subscription.entity.SubscriptionTransactionEntity</param>
+                                <param>life.awordlater.subscription.model.SubscriptionEventFingerprint</param>
                                 <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
                                 <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>
                                 <param>life.awordlater.shared.exception.SafeDiagnostics</param>
@@ -467,6 +470,8 @@
                                 <param>life.awordlater.account.service.AccountServiceTest</param>
                                 <param>life.awordlater.account.dto.request.*</param>
                                 <param>life.awordlater.word.entity.*</param>
+                                <param>life.awordlater.subscription.entity.*</param>
+                                <param>life.awordlater.subscription.model.*</param>
                                 <param>life.awordlater.shared.exception.*</param>
                             </targetTests>
                             <excludedTestClasses>

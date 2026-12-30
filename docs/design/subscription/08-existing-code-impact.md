@@ -1,6 +1,6 @@
 # Existing code impact
 
-Status: inventory of the repository at Phase 8.1 inspection. No Java file is modified in this phase.
+Status: Phase 8.1 inventory, updated after Phase 8.2 persistence. Current authorization still reads `accounts.premium`. Subscription tables and entities now exist and are unused by current request paths.
 
 Search covered `premium`, `AccountPrincipal`, `accounts.premium`, and native account inserts. Current authorization still reads the boolean.
 
@@ -40,7 +40,7 @@ After Phase 8:
 | `src/main/java/life/awordlater/plan/controller/PlanController.java` | `PlanController` | principal injection | Passes principal through | Principal shape change | 8.3 | Medium | Plan ITs |
 | `src/main/java/life/awordlater/shared/configuration/properties/UsageProperties.java` | `UsageProperties` | `dailyLimit` | Free cap 10 | Become part of membership limits or remain the Free addition/question cap with one owner | 8.3 | Medium | Usage tests |
 | `src/main/resources/application.yml` | n/a | `awordlater.usage.daily-limit` | Free daily cap | Keep until membership properties replace it; add mock payment flag in implementation | 8.3/8.4 | Medium | Config tests |
-| `src/test/java/life/awordlater/architecture/ArchitectureTest.java` | `ArchitectureTest` | `sharedDoesNotDependOnFeatures` lines 93-102 | Shared must not depend on account/word/plan/usage | Add `subscription` to the forbidden feature list | 8.2/8.3 | Medium | ArchUnit |
+| `src/test/java/life/awordlater/architecture/ArchitectureTest.java` | `ArchitectureTest` | `sharedDoesNotDependOnFeatures` | Shared must not depend on feature packages | `subscription` is now in the forbidden feature list | 8.2 | Medium | ArchUnit |
 
 `AccountRepository.findByIdForUpdate` does not read premium. Keep it as the account lock.
 

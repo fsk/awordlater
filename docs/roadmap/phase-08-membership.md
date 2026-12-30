@@ -30,7 +30,7 @@ Every implementation subphase must remain independently buildable and testable. 
 | Subphase | Scope | Independently testable result |
 |---|---|---|
 | 8.1 | Architecture, domain, and database design | Documentation only. Complete. |
-| 8.2 | Flyway subscription tables, entities, repositories | Schema applies; Hibernate validates; `accounts.premium` still present so current Java keeps compiling |
+| 8.2 | Flyway subscription tables, entities, repositories | IMPLEMENTED. Schema applies; Hibernate validates; `accounts.premium` still present so current Java keeps compiling |
 | 8.3 | EntitlementService and centralized membership resolution | Feature and limit resolution tests; `/v1/me.premium` derived from entitlements while the column may still exist unused for authorization |
 | 8.4 | Subscription lifecycle and MockPaymentProvider | Lifecycle, grace, refund, mock isolation tests |
 | 8.5 | API integration, remaining service migration, drop `accounts.premium` | Public contract preserved; Java, SQL, fixtures, and column drop land together |
@@ -48,7 +48,7 @@ APPROVED recommendation:
 
 The clean transition removes legacy compatibility mechanisms. It must not create an intentionally broken intermediate commit.
 
-Highest existing migration at Phase 8.1 inspection: V9. Proposed files start at V10. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
+Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
 
 ## Expected database impact
 
@@ -89,4 +89,4 @@ Mock provider isolation, no production Premium grant from mock, no secrets in lo
 
 ## Outstanding decisions
 
-OD-010 through OD-013 and OD-021 through OD-033. Phase 8.1 proposals are not approved DDL or API.
+OD-011 through OD-013 and OD-021 through OD-026, OD-028 through OD-032 remain open for later phases. Phase 8.2 implemented the persistence schema for OD-010, OD-027, and OD-033. OD-024 retention policy remains OPEN; the schema uses RESTRICT.

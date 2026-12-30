@@ -1,6 +1,6 @@
 # AWordLater agent rules
 
-- Root package: `life.awordlater`. Feature packages: `account`, `word`, `plan`, `usage`. Shared code lives in `shared`. A future `subscription` package is proposed for Phase 8 and is not implemented yet.
+- Root package: `life.awordlater`. Feature packages: `account`, `word`, `plan`, `usage`, `subscription`. Shared code lives in `shared`.
 - Controllers talk to services. Services own transactions. Repositories persist. MapStruct mappers only transform.
 - Do not reintroduce JSONB, `JsonNode`, `Map<String, Object>` API responses, Liquibase, or composite IDs.
 - Preserve public HTTP paths, methods, status codes, request/response JSON names, empty error bodies, quotas, and plan replay.

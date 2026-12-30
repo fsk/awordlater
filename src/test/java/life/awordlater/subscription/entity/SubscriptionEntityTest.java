@@ -1,0 +1,243 @@
+package life.awordlater.subscription.entity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.lang.reflect.Method;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.UUID;
+import life.awordlater.subscription.model.SubscriptionPlan;
+import life.awordlater.subscription.model.SubscriptionProvider;
+import life.awordlater.subscription.model.SubscriptionStatus;
+import org.junit.jupiter.api.Test;
+
+class SubscriptionEntityTest {
+
+  private static final UUID OWNER = UUID.fromString("11111111-1111-1111-1111-111111111111");
+  private static final Instant START = Instant.parse("2026-01-01T12:00:00Z");
+  private static final Instant MONTH_END = Instant.parse("2026-02-01T12:00:00Z");
+  private static final Instant YEAR_END = Instant.parse("2027-01-01T12:00:00Z");
+  private static final Instant GRACE_END = Instant.parse("2026-02-04T12:00:00Z");
+
+  @Test
+  void createsValidMonthlyYearlyAndLifetimeSubscriptions() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    SubscriptionEntity yearly =
+        SubscriptionEntity.yearly(OWNER, SubscriptionProvider.MOCK, "sub-y", START, YEAR_END);
+    SubscriptionEntity lifetime =
+        SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
+
+    assertThat(monthly.getOwnerId()).isEqualTo(OWNER);
+    assertThat(monthly.getProviderSubscriptionId()).isEqualTo("sub-m");
+    assertThat(monthly.getPlan()).isEqualTo(SubscriptionPlan.MONTHLY);
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+    assertThat(monthly.isAutoRenewEnabled()).isTrue();
+    assertThat(yearly.getExpiresAt()).isEqualTo(YEAR_END);
+    assertThat(lifetime.isLifetime()).isTrue();
+    assertThat(lifetime.getExpiresAt()).isNull();
+    assertThat(lifetime.isAutoRenewEnabled()).isFalse();
+    assertThat(monthly.getId()).isNull();
+    assertThat(monthly.getVersion()).isNull();
+  }
+
+  @Test
+  void rejectsInvalidRecurringPeriodAndLifetimeInvariants() {
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, START))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.builder()
+                    .ownerId(OWNER)
+                    .plan(SubscriptionPlan.LIFETIME)
+                    .provider(SubscriptionProvider.MOCK)
+                    .startedAt(START)
+                    .expiresAt(MONTH_END)
+                    .autoRenewEnabled(false)
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.builder()
+                    .ownerId(OWNER)
+                    .plan(SubscriptionPlan.LIFETIME)
+                    .provider(SubscriptionProvider.MOCK)
+                    .startedAt(START)
+                    .autoRenewEnabled(true)
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void expiresOccupyingSubscriptionOnlyAfterValidityEnds() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+
+    assertThat(monthly.isExpiredAt(MONTH_END.minusSeconds(1))).isFalse();
+    assertThat(monthly.isExpiredAt(MONTH_END)).isTrue();
+    assertThatThrownBy(() -> monthly.expire(MONTH_END.minusSeconds(1)))
+        .isInstanceOf(IllegalStateException.class);
+
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.expire(MONTH_END);
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
+    assertThat(monthly.occupiesEntitlementSlot()).isFalse();
+    assertThat(monthly.getExpiresAt()).isEqualTo(MONTH_END);
+    assertThat(monthly.getPendingPlan()).isNull();
+    assertThat(monthly.isExpiredAt(MONTH_END.plusSeconds(1))).isFalse();
+  }
+
+  @Test
+  void gracePeriodUsesExclusiveDeadlineAndDoesNotExtend() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    assertThatThrownBy(() -> monthly.enterGracePeriod(MONTH_END))
+        .isInstanceOf(IllegalArgumentException.class);
+    monthly.enterGracePeriod(GRACE_END);
+
+    assertThat(monthly.isWithinGrace(MONTH_END)).isTrue();
+    assertThat(monthly.isWithinGrace(GRACE_END.minusSeconds(1))).isTrue();
+    assertThat(monthly.isWithinGrace(GRACE_END)).isFalse();
+    monthly.enterGracePeriod(GRACE_END);
+    assertThatThrownBy(() -> monthly.enterGracePeriod(GRACE_END.plusSeconds(1)))
+        .isInstanceOf(IllegalStateException.class);
+
+    assertThat(monthly.isExpiredAt(GRACE_END.minusSeconds(1))).isFalse();
+    assertThat(monthly.isExpiredAt(GRACE_END)).isTrue();
+    monthly.expire(GRACE_END);
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
+    assertThat(monthly.getGracePeriodUntil()).isEqualTo(GRACE_END);
+  }
+
+  @Test
+  void lifetimeCannotEnterGraceAndVoluntaryCancelDoesNotStartGrace() {
+    SubscriptionEntity lifetime =
+        SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
+    assertThatThrownBy(() -> lifetime.enterGracePeriod(GRACE_END))
+        .isInstanceOf(IllegalStateException.class);
+
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    monthly.disableAutoRenewal(START.plusSeconds(60));
+    assertThatThrownBy(() -> monthly.enterGracePeriod(GRACE_END))
+        .isInstanceOf(IllegalStateException.class);
+    monthly.restoreAutoRenewal();
+    assertThat(monthly.isAutoRenewEnabled()).isTrue();
+  }
+
+  @Test
+  void schedulesOnlyOppositeRecurringPlanAtBillingBoundary() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
+
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.MONTHLY, MONTH_END))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, START))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.LIFETIME, MONTH_END))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void supersedePreservesBillingTimestampsAndClearsPendingChange() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.markSuperseded();
+
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.SUPERSEDED);
+    assertThat(monthly.getStartedAt()).isEqualTo(START);
+    assertThat(monthly.getExpiresAt()).isEqualTo(MONTH_END);
+    assertThat(monthly.isAutoRenewEnabled()).isFalse();
+    assertThat(monthly.getPendingPlan()).isNull();
+    assertThat(monthly.occupiesEntitlementSlot()).isFalse();
+    assertThatThrownBy(monthly::markSuperseded).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void terminalTransitionsRejectFurtherMutation() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.revoke(START.plusSeconds(10));
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REVOKED);
+    assertThat(monthly.getPendingPlan()).isNull();
+    assertThatThrownBy(() -> monthly.refund(START.plusSeconds(11)))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> monthly.revoke(START.plusSeconds(12)))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> monthly.disableAutoRenewal(START.plusSeconds(13)))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void builderCannotAssignTechnicalFieldsAndEntityHasNoPublicSetters() {
+    assertThat(
+            Arrays.stream(SubscriptionEntity.SubscriptionEntityBuilder.class.getMethods())
+                .map(Method::getName))
+        .doesNotContain("id", "createdAt", "updatedAt", "version", "statusAfterBuild");
+    assertThat(
+            Arrays.stream(SubscriptionEntity.class.getMethods())
+                .map(Method::getName)
+                .filter(name -> name.startsWith("set")))
+        .isEmpty();
+  }
+
+  @Test
+  void pendingDoesNotOccupySlotAndPaidPeriodIsHalfOpen() {
+    SubscriptionEntity pending =
+        SubscriptionEntity.builder()
+            .ownerId(OWNER)
+            .plan(SubscriptionPlan.MONTHLY)
+            .status(SubscriptionStatus.PENDING)
+            .provider(SubscriptionProvider.MOCK)
+            .startedAt(START)
+            .expiresAt(MONTH_END)
+            .autoRenewEnabled(true)
+            .build();
+    assertThat(pending.occupiesEntitlementSlot()).isFalse();
+    pending.expire(START);
+    assertThat(pending.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
+
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    assertThat(monthly.isWithinPaidPeriod(START)).isTrue();
+    assertThat(monthly.isWithinPaidPeriod(MONTH_END)).isFalse();
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.refund(START.plusSeconds(3));
+    assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REFUNDED);
+    assertThat(monthly.getPendingPlan()).isNull();
+
+    SubscriptionEntity lifetime =
+        SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
+    assertThat(lifetime.isExpiredAt(START.plusSeconds(1))).isFalse();
+    SubscriptionEntity trimmed =
+        SubscriptionEntity.monthly(
+            OWNER, SubscriptionProvider.MOCK, "  sub-trim  ", START, MONTH_END);
+    assertThat(trimmed.getProviderSubscriptionId()).isEqualTo("sub-trim");
+    SubscriptionEntity withoutProviderId =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, null, START, MONTH_END);
+    assertThat(withoutProviderId.getProviderSubscriptionId()).isNull();
+  }
+
+  @Test
+  void rejectsMissingOwnerAndBlankProviderSubscriptionId() {
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.monthly(
+                    null, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(
+            () ->
+                SubscriptionEntity.monthly(
+                    OWNER, SubscriptionProvider.MOCK, "  ", START, MONTH_END))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+}

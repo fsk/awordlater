@@ -176,7 +176,7 @@ APPROVED mock-provider policy:
 - Voluntary non-renewal does not trigger a grace period.
 - Lifetime subscriptions do not use grace periods.
 
-Whether the 72-hour window starts at the original paid-period boundary or at the first recorded failure is PROPOSED in [../design/subscription/03-lifecycle-and-transitions.md](../design/subscription/03-lifecycle-and-transitions.md) and remains OPEN until product confirmation (OD-012).
+APPROVED mock-provider timing: grace starts at the original paid-period expiration. `gracePeriodUntil = expiresAt + 72 hours`. The end boundary is exclusive. Later store-provider mapping remains OPEN under OD-012.
 
 Real payment provider rules and verified provider events must be reconciled during future integration.
 

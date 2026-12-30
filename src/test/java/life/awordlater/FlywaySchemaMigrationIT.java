@@ -34,7 +34,9 @@ class FlywaySchemaMigrationIT {
           "word_synonyms",
           "plans",
           "plan_events",
-          "usage_daily");
+          "usage_daily",
+          "subscriptions",
+          "subscription_transactions");
 
   private static final Set<String> REQUIRED_CONSTRAINTS =
       Set.of(
@@ -69,7 +71,38 @@ class FlywaySchemaMigrationIT {
           "uq_usage_daily_owner_date",
           "fk_usage_daily_owner",
           "ck_usage_daily_addition_count",
-          "ck_usage_daily_reminder_count");
+          "ck_usage_daily_reminder_count",
+          "pk_subscriptions",
+          "uq_subscriptions_owner_id",
+          "uq_subscriptions_owner_id_provider",
+          "fk_subscriptions_owner",
+          "ck_subscriptions_plan",
+          "ck_subscriptions_status",
+          "ck_subscriptions_provider",
+          "ck_subscriptions_provider_subscription_id",
+          "ck_subscriptions_lifetime",
+          "ck_subscriptions_recurring_period",
+          "ck_subscriptions_grace_status",
+          "ck_subscriptions_grace_bounds",
+          "ck_subscriptions_pending_plan",
+          "ck_subscriptions_cancelled",
+          "ck_subscriptions_revoked",
+          "ck_subscriptions_refunded",
+          "ck_subscriptions_superseded",
+          "pk_subscription_transactions",
+          "fk_subscription_transactions_owner",
+          "fk_subscription_transactions_subscription_owner",
+          "ck_subscription_transactions_provider",
+          "ck_subscription_transactions_origin",
+          "ck_subscription_transactions_event_type",
+          "ck_subscription_transactions_status",
+          "ck_subscription_transactions_provider_event",
+          "ck_subscription_transactions_provider_transaction_id",
+          "ck_subscription_transactions_fingerprint",
+          "ck_subscription_transactions_subscription_required",
+          "ck_subscription_transactions_amount_currency",
+          "ck_subscription_transactions_amount_non_negative",
+          "ck_subscription_transactions_currency");
 
   private static final Set<String> REQUIRED_INDEXES =
       Set.of(
@@ -86,7 +119,18 @@ class FlywaySchemaMigrationIT {
           "pk_plan_events",
           "uq_plan_events_plan_position",
           "pk_usage_daily",
-          "uq_usage_daily_owner_date");
+          "uq_usage_daily_owner_date",
+          "pk_subscriptions",
+          "uq_subscriptions_owner_id",
+          "uq_subscriptions_owner_id_provider",
+          "uq_subscriptions_owner_occupying",
+          "uq_subscriptions_provider_subscription",
+          "idx_subscriptions_owner_started",
+          "pk_subscription_transactions",
+          "uq_subscription_transactions_provider_event",
+          "idx_subscription_transactions_subscription_recorded",
+          "idx_subscription_transactions_owner_recorded",
+          "idx_subscription_transactions_provider_transaction");
 
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
@@ -96,12 +140,12 @@ class FlywaySchemaMigrationIT {
   @Autowired Flyway flyway;
 
   @Test
-  void emptyDatabaseAppliesNineSuccessfulMigrations() {
+  void emptyDatabaseAppliesTwelveSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(9);
+    assertThat(applied).hasSize(12);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
-        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -113,7 +157,10 @@ class FlywaySchemaMigrationIT {
             "V6__create_plans.sql",
             "V7__create_plan_events.sql",
             "V8__create_usage_daily.sql",
-            "V9__create_indexes.sql");
+            "V9__create_indexes.sql",
+            "V10__create_subscriptions.sql",
+            "V11__create_subscription_transactions.sql",
+            "V12__create_subscription_indexes.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -125,6 +172,61 @@ class FlywaySchemaMigrationIT {
       assertThat(queryStrings(statement, constraintsSql())).containsAll(REQUIRED_CONSTRAINTS);
       assertThat(queryStrings(statement, indexesSql())).containsAll(REQUIRED_INDEXES);
       assertThat(queryStrings(statement, planEventWordForeignKeysSql())).isEmpty();
+      assertThat(
+              queryStrings(
+                  statement,
+                  """
+                  select column_name
+                  from information_schema.columns
+                  where table_schema = 'public' and table_name = 'accounts'
+                  """))
+          .contains("premium");
+      try (ResultSet subscriptions = statement.executeQuery("select count(*) from subscriptions")) {
+        assertThat(subscriptions.next()).isTrue();
+        assertThat(subscriptions.getInt(1)).isZero();
+      }
+      try (ResultSet history =
+          statement.executeQuery("select count(*) from subscription_transactions")) {
+        assertThat(history.next()).isTrue();
+        assertThat(history.getInt(1)).isZero();
+      }
+      try (ResultSet money =
+          statement.executeQuery(
+              """
+              select numeric_precision, numeric_scale
+              from information_schema.columns
+              where table_schema = 'public'
+                and table_name = 'subscription_transactions'
+                and column_name = 'amount'
+              """)) {
+        assertThat(money.next()).isTrue();
+        assertThat(money.getInt("numeric_precision")).isEqualTo(19);
+        assertThat(money.getInt("numeric_scale")).isEqualTo(4);
+      }
+      try (ResultSet fingerprint =
+          statement.executeQuery(
+              """
+              select character_maximum_length
+              from information_schema.columns
+              where table_schema = 'public'
+                and table_name = 'subscription_transactions'
+                and column_name = 'event_fingerprint'
+              """)) {
+        assertThat(fingerprint.next()).isTrue();
+        assertThat(fingerprint.getInt(1)).isEqualTo(64);
+      }
+      try (ResultSet currency =
+          statement.executeQuery(
+              """
+              select character_maximum_length
+              from information_schema.columns
+              where table_schema = 'public'
+                and table_name = 'subscription_transactions'
+                and column_name = 'currency'
+              """)) {
+        assertThat(currency.next()).isTrue();
+        assertThat(currency.getInt(1)).isEqualTo(3);
+      }
     }
   }
 
@@ -149,7 +251,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
   }
 
   @Test
@@ -165,7 +267,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(9);
+      assertThat(restartedFlyway.info().applied()).hasSize(12);
     }
   }
 

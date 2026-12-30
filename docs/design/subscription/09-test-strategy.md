@@ -1,6 +1,6 @@
 # Test strategy
 
-Status: PROPOSED future verification. Do not add or run these tests in Phase 8.1.
+Status: Phase 8.2 persistence tests IMPLEMENTED. Entitlement, lifecycle orchestration, mock isolation, and API membership tests remain later phases.
 
 Use existing conventions: JUnit, Testcontainers PostgreSQL, injected `Clock`, SQL capture utilities, ArchUnit, `./mvnw clean verify`.
 
@@ -22,6 +22,14 @@ Add tests in the same subphase as the behavior. Phase 8.6 repeats and extends th
 | Refund | Full refund recalculates; remaining grant keeps Premium |
 | Invalid transitions | Failed purchase does not grant; voluntary non-renewal skips grace |
 | Provider classification | Duplicate event; failed payment outcome stays on the transaction |
+
+## Phase 8.2 implemented persistence tests
+
+- `SubscriptionEntityTest`, `SubscriptionTransactionEntityTest`, `SubscriptionEventFingerprintTest`
+- `SubscriptionPersistenceIT`, `SubscriptionConstraintIT`, `SubscriptionTransactionPersistenceIT`
+- `SubscriptionReplacementIT`, `SubscriptionConcurrencyIT`, `SubscriptionRollbackIT`
+- `FlywaySchemaMigrationIT`, `FlywayUpgradeIT`
+- Architecture rules for shared/`subscription` boundaries and history repository deletes
 
 ## Integration tests
 
