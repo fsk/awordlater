@@ -70,6 +70,12 @@ public class SubscriptionEntity extends VersionedEntity {
   @Column(name = "refunded_at")
   private Instant refundedAt;
 
+  @Column(name = "billing_anchor_at", nullable = false)
+  private Instant billingAnchorAt;
+
+  @Column(name = "replaces_subscription_id")
+  private UUID replacesSubscriptionId;
+
   @Builder
   private SubscriptionEntity(
       UUID ownerId,
@@ -89,6 +95,7 @@ public class SubscriptionEntity extends VersionedEntity {
     this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
     this.expiresAt = expiresAt;
     this.autoRenewEnabled = autoRenewEnabled;
+    this.billingAnchorAt = this.startedAt;
     validateNewState();
   }
 
@@ -249,6 +256,87 @@ public class SubscriptionEntity extends VersionedEntity {
     this.cancelledAt = null;
   }
 
+  public void renew(Instant periodStart, Instant periodEnd, SubscriptionPlan nextPlan) {
+    Objects.requireNonNull(periodStart, "periodStart");
+    Objects.requireNonNull(periodEnd, "periodEnd");
+    Objects.requireNonNull(nextPlan, "nextPlan");
+    if (isLifetime() || nextPlan == SubscriptionPlan.LIFETIME) {
+      throw new IllegalStateException("lifetime subscriptions cannot renew");
+    }
+    if (status != SubscriptionStatus.ACTIVE && status != SubscriptionStatus.GRACE_PERIOD) {
+      throw new IllegalStateException("only occupying recurring subscriptions can renew");
+    }
+    if (!periodEnd.isAfter(periodStart)) {
+      throw new IllegalArgumentException("renewed billing period must be positive");
+    }
+    this.plan = nextPlan;
+    this.startedAt = periodStart;
+    this.expiresAt = periodEnd;
+    this.status = SubscriptionStatus.ACTIVE;
+    this.gracePeriodUntil = null;
+    clearPendingPlan();
+  }
+
+  public void linkReplacement(UUID replacedSubscriptionId) {
+    Objects.requireNonNull(replacedSubscriptionId, "replacedSubscriptionId");
+    if (!isLifetime()) {
+      throw new IllegalStateException("only lifetime subscriptions can replace another grant");
+    }
+    if (getId() != null && getId().equals(replacedSubscriptionId)) {
+      throw new IllegalArgumentException("a subscription cannot replace itself");
+    }
+    if (this.replacesSubscriptionId != null
+        && !this.replacesSubscriptionId.equals(replacedSubscriptionId)) {
+      throw new IllegalStateException("replacement link is immutable");
+    }
+    this.replacesSubscriptionId = replacedSubscriptionId;
+  }
+
+  public void restoreAfterLifetimeRefund(Instant at) {
+    Objects.requireNonNull(at, "at");
+    if (isLifetime()) {
+      throw new IllegalStateException("lifetime subscriptions cannot be restored");
+    }
+    if (status != SubscriptionStatus.SUPERSEDED) {
+      throw new IllegalStateException("only a superseded recurring subscription can be restored");
+    }
+    if (expiresAt == null || !at.isBefore(expiresAt) || at.isBefore(startedAt)) {
+      throw new IllegalStateException("expired paid periods cannot be restored");
+    }
+    this.status = SubscriptionStatus.ACTIVE;
+    this.autoRenewEnabled = false;
+    this.gracePeriodUntil = null;
+    clearPendingPlan();
+  }
+
+  public void revokeIncludingSuperseded(Instant revokedAt) {
+    Objects.requireNonNull(revokedAt, "revokedAt");
+    if (status == SubscriptionStatus.REVOKED) {
+      return;
+    }
+    if (status != SubscriptionStatus.SUPERSEDED && !occupiesEntitlementSlot()) {
+      throw new IllegalStateException("subscription cannot be revoked from its current status");
+    }
+    this.status = SubscriptionStatus.REVOKED;
+    this.revokedAt = revokedAt;
+    this.autoRenewEnabled = false;
+    clearPendingPlan();
+  }
+
+  public void refundIncludingSuperseded(Instant refundedAt) {
+    Objects.requireNonNull(refundedAt, "refundedAt");
+    if (status == SubscriptionStatus.REFUNDED) {
+      return;
+    }
+    if (status != SubscriptionStatus.SUPERSEDED && !occupiesEntitlementSlot()) {
+      throw new IllegalStateException("subscription cannot be refunded from its current status");
+    }
+    this.status = SubscriptionStatus.REFUNDED;
+    this.refundedAt = refundedAt;
+    this.autoRenewEnabled = false;
+    clearPendingPlan();
+  }
+
   public void schedulePlanChange(SubscriptionPlan pendingPlan, Instant effectiveAt) {
     Objects.requireNonNull(pendingPlan, "pendingPlan");
     Objects.requireNonNull(effectiveAt, "effectiveAt");
@@ -321,6 +409,10 @@ public class SubscriptionEntity extends VersionedEntity {
     if (!occupiesEntitlementSlot()) {
       throw new IllegalStateException("subscription is not occupying an entitlement slot");
     }
+  }
+
+  public void clearPendingPlanChange() {
+    clearPendingPlan();
   }
 
   private void clearPendingPlan() {

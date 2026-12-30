@@ -466,6 +466,8 @@
                                 <param>life.awordlater.subscription.model.MembershipSnapshot</param>
                                 <param>life.awordlater.subscription.service.EntitlementService</param>
                                 <param>life.awordlater.subscription.service.MembershipPolicy</param>
+                                <param>life.awordlater.subscription.model.MockBillingCalendar</param>
+                                <param>life.awordlater.subscription.entity.SubscriptionPurchaseRequestEntity</param>
                                 <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
                                 <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>
                                 <param>life.awordlater.shared.exception.SafeDiagnostics</param>

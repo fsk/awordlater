@@ -1,6 +1,6 @@
 # Payment provider
 
-Status: PROPOSED. Mock-only operation is APPROVED. Real stores are DEFERRED (DF-002).
+Status: IMPLEMENTED for the mock provider in Phase 8.4. Real stores are DEFERRED (DF-002).
 
 ## Minimal components
 
@@ -18,7 +18,22 @@ Do not add Apple or Google classes. Do not add store SDKs.
 public interface PaymentProvider {
   SubscriptionProvider provider();
 
-  VerifiedPaymentEvent verify(ProviderEventEnvelope envelope);
+  VerifiedPaymentEvent purchase(PurchaseRequest request);
+
+  VerifiedPaymentEvent failPurchase(PurchaseRequest request);
+
+  VerifiedPaymentEvent renew(
+      String providerSubscriptionId, SubscriptionPlan plan, Instant periodStart, Instant periodEnd);
+
+  VerifiedPaymentEvent failRenewal(
+      String providerSubscriptionId, SubscriptionPlan plan, Instant periodStart, Instant periodEnd);
+
+  VerifiedPaymentEvent refundFull(String providerSubscriptionId, String originalTransactionId);
+
+  VerifiedPaymentEvent refundPartial(
+      String providerSubscriptionId, String originalTransactionId, String amount);
+
+  VerifiedPaymentEvent revoke(String providerSubscriptionId);
 }
 ```
 
@@ -32,9 +47,10 @@ public record VerifiedPaymentEvent(
     String providerEventId,
     String providerSubscriptionId,
     String providerTransactionId,
-    PaymentEventType eventType,
-    Instant occurredAt,
+    String originalProviderTransactionId,
+    SubscriptionEventType eventType,
     SubscriptionPlan plan,
+    Instant occurredAt,
     Instant periodStart,
     Instant periodEnd,
     BigDecimal amount,
@@ -52,7 +68,7 @@ Distinguish:
 
 ## Mock enablement
 
-PROPOSED configuration, default disabled:
+IMPLEMENTED configuration, default disabled:
 
 ```yaml
 awordlater:
@@ -74,7 +90,7 @@ Fail closed:
 | `local` + `staging` | Startup fails |
 | default profile + mock enabled | Startup fails |
 
-PROPOSED: invalid mock configuration fails application startup. Silent ignore is weaker than fail-closed.
+Invalid mock configuration fails application startup.
 
 Allowed profiles for mock: `local` and `test` only, and only when `awordlater.payment.mock.enabled=true`.
 
@@ -82,12 +98,7 @@ Allowed profiles for mock: `local` and `test` only, and only when `awordlater.pa
 
 Do not add unauthenticated or ordinary authenticated URLs that activate Premium.
 
-Local developers simulate purchases through:
-
-- Automated tests that call `MockPaymentProvider` in-process
-- An optional local-only mechanism bound to the `local` profile, not registered otherwise
-
-Exact local simulation transport is PROPOSED. It must be absent from production security configuration.
+Local developers simulate purchases through automated tests that call `SubscriptionService` and `MockPaymentProvider` in-process. No local HTTP simulation endpoint was added.
 
 ## Logging
 

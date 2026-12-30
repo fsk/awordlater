@@ -19,28 +19,28 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | MEM-009 | Clean transition: no Premium backfill, synthetic Lifetime, LEGACY provider, dual-write, or dual-read | APPROVED | PARTIAL | 8 | V10–V13 add empty tables and integrity checks only | Migration and fixture review |
 | MEM-010 | EntitlementService is the single application decision point for membership and features | APPROVED | PARTIAL | 8 | `EntitlementService` exists; current callers still use `accounts.premium` | Architecture tests |
 | MEM-011 | Membership changes never reset daily usage counters | APPROVED | NOT_IMPLEMENTED | 8 | `usage_daily` | Downgrade quota ITs |
-| SUB-001 | MockPaymentProvider only in permitted local/test | APPROVED | NOT_IMPLEMENTED | 8 | none | Environment tests |
-| SUB-002 | Production never grants Premium via mock | APPROVED | NOT_IMPLEMENTED | 8 | none | Security tests |
-| SUB-003 | Free to Monthly/Yearly/Lifetime activates immediately | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-004 | Monthly↔Yearly activates at period end | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-005 | Monthly/Yearly to Lifetime activates immediately | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-006 | Lifetime cannot buy another subscription while valid | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-007 | Cancel auto-renew keeps access until period end | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-008 | Cancellation reversal where supported | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
-| SUB-009 | 72-hour grace for failed recurring renewal | APPROVED | PARTIAL | 8 | `grace_period_until`; entity exclusive window | Persistence checks; 72h orchestration later |
-| SUB-010 | Repeated failures do not extend original grace | APPROVED | PARTIAL | 8 | `SubscriptionEntity.enterGracePeriod` | Entity tests; provider orchestration later |
-| SUB-011 | Voluntary non-renewal does not start grace | APPROVED | PARTIAL | 8 | `auto_renew_enabled` guard | Entity tests; lifecycle service later |
-| SUB-012 | Lifetime does not use grace | APPROVED | PARTIAL | 8 | `ck_subscriptions_lifetime` | Persistence checks; lifecycle service later |
-| SUB-013 | Support legally required and provider-approved refunds | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund tests; legal review |
-| SUB-014 | Preserve vocabulary and history on refund | APPROVED | NOT_IMPLEMENTED | 8 | none | Refund ITs |
-| SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | NOT_IMPLEMENTED | 8 | none | Entitlement tests |
+| SUB-001 | MockPaymentProvider only in permitted local/test | APPROVED | IMPLEMENTED | 8 | `MockPaymentAccess`; default disabled | Environment tests |
+| SUB-002 | Production never grants Premium via mock | APPROVED | IMPLEMENTED | 8 | `EntitlementService` fail-closed MOCK grants | Security tests |
+| SUB-003 | Free to Monthly/Yearly/Lifetime activates immediately | APPROVED | IMPLEMENTED | 8 | `SubscriptionService.purchase` | Lifecycle tests |
+| SUB-004 | Monthly↔Yearly activates at period end | APPROVED | IMPLEMENTED | 8 | `pending_plan` applied on confirmed renewal | Lifecycle tests |
+| SUB-005 | Monthly/Yearly to Lifetime activates immediately | APPROVED | IMPLEMENTED | 8 | Lifetime upgrade supersedes occupying recurring grant | Lifecycle tests |
+| SUB-006 | Lifetime cannot buy another subscription while valid | APPROVED | IMPLEMENTED | 8 | occupying Lifetime conflict | Lifecycle tests |
+| SUB-007 | Cancel auto-renew keeps access until period end | APPROVED | IMPLEMENTED | 8 | `cancelAutoRenewal` | Lifecycle tests |
+| SUB-008 | Cancellation reversal where supported | APPROVED | IMPLEMENTED | 8 | `restoreAutoRenewal` | Lifecycle tests |
+| SUB-009 | 72-hour grace for failed recurring renewal | APPROVED | IMPLEMENTED | 8 | `Duration.ofHours(72)` from `expiresAt` | Lifecycle tests |
+| SUB-010 | Repeated failures do not extend original grace | APPROVED | IMPLEMENTED | 8 | `SubscriptionEntity.enterGracePeriod` | Entity and lifecycle tests |
+| SUB-011 | Voluntary non-renewal does not start grace | APPROVED | IMPLEMENTED | 8 | `auto_renew_enabled` guard | Entity and lifecycle tests |
+| SUB-012 | Lifetime does not use grace | APPROVED | IMPLEMENTED | 8 | `ck_subscriptions_lifetime` | Persistence and lifecycle tests |
+| SUB-013 | Support legally required and provider-approved refunds | APPROVED | PARTIAL | 8 | mock full/partial refund processing; legal review remains OPEN | Refund tests |
+| SUB-014 | Preserve vocabulary and history on refund | APPROVED | IMPLEMENTED | 8 | refund does not delete words | Refund ITs |
+| SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | IMPLEMENTED | 8 | `EntitlementService` after lifecycle commit | Entitlement tests |
 | SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | PARTIAL | 8 | `EntitlementService` reads subscriptions; public API still uses `accounts.premium` | Architecture review |
 | SUB-017 | Append-only subscription transactions | APPROVED | PARTIAL | 8 | `subscription_transactions` | Persistence ITs; ORM immutability only |
 | SUB-018 | No `subscription_plan_features` table | APPROVED | IMPLEMENTED | 8 | schema has no such table | Schema review |
 | SUB-019 | Do not finalize unapproved prices | APPROVED | NOT_IMPLEMENTED | 8 | none | Review |
-| SUB-020 | Lifetime never auto-renews, never enters grace, never expires through recurring billing | APPROVED | PARTIAL | 8 | `ck_subscriptions_lifetime` | Persistence checks; lifecycle service later |
-| SUB-021 | Ending one subscription does not imply FREE if another valid grant exists | APPROVED | NOT_IMPLEMENTED | 8 | none | Entitlement tests |
-| SUB-022 | Entitlement correctness does not depend on a scheduler running at expiry | APPROVED | PARTIAL | 8 | occupying index has no `now()`; `isExpiredAt` | Persistence ITs; EntitlementService later |
+| SUB-020 | Lifetime never auto-renews, never enters grace, never expires through recurring billing | APPROVED | IMPLEMENTED | 8 | `ck_subscriptions_lifetime`; Lifetime purchase and refund paths | Persistence and lifecycle tests |
+| SUB-021 | Ending one subscription does not imply FREE if another valid grant exists | APPROVED | IMPLEMENTED | 8 | Lifetime refund restores an eligible replaced recurring grant | Restoration tests |
+| SUB-022 | Entitlement correctness does not depend on a scheduler running at expiry | APPROVED | IMPLEMENTED | 8 | `EntitlementService` evaluates timestamps; stale occupying rows are reconciled on write | Entitlement and purchase-after-expiry tests |
 | DEV-001 | Free 1 device, Premium 3 devices | APPROVED | NOT_IMPLEMENTED | 9 | unlimited sessions | Device ITs |
 | DEV-002 | Same registered device login does not consume extra slot | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
 | DEV-003 | Do not auto-remove devices at the limit | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |

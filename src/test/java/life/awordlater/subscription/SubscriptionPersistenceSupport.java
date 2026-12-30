@@ -96,8 +96,9 @@ public final class SubscriptionPersistenceSupport {
         """
         insert into subscriptions(
             id, owner_id, plan, status, provider, provider_subscription_id,
-            started_at, expires_at, auto_renew_enabled, created_at, updated_at, version)
-        values (?, ?, 'MONTHLY', ?, 'MOCK', ?, ?, ?, ?, ?, ?, 0)
+            started_at, expires_at, auto_renew_enabled, billing_anchor_at,
+            created_at, updated_at, version)
+        values (?, ?, 'MONTHLY', ?, 'MOCK', ?, ?, ?, ?, ?, ?, ?, 0)
         """,
         id,
         ownerId,
@@ -106,6 +107,7 @@ public final class SubscriptionPersistenceSupport {
         java.sql.Timestamp.from(START),
         java.sql.Timestamp.from(MONTH_END),
         autoRenew,
+        java.sql.Timestamp.from(START),
         java.sql.Timestamp.from(START),
         java.sql.Timestamp.from(START));
     return id;

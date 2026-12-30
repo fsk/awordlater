@@ -1,6 +1,6 @@
 # Lifecycle and transitions
 
-Status: APPROVED product timing where cited. Persistence transitions needed for expiry, grace, and SUPERSEDED replacement are IMPLEMENTED on `SubscriptionEntity`. Lifetime cannot enter EXPIRED. Purchase orchestration remains Phase 8.4.
+Status: APPROVED product timing where cited. Persistence transitions needed for expiry, grace, SUPERSEDED replacement, and Lifetime restoration are IMPLEMENTED on `SubscriptionEntity`. Lifetime cannot enter EXPIRED. Purchase orchestration is IMPLEMENTED in Phase 8.4 through `SubscriptionService`.
 
 ## Time rules
 
@@ -95,8 +95,8 @@ Cancellation during grace is OD-031.
 
 A verified external provider event produces at most one provider-backed `subscription_transactions` row. Purchase success and activation, renewal success and grace recovery, Lifetime purchase and replacement, and refund plus entitlement recalculation follow the same rule. Internal lifecycle rows, when later required, use `event_origin = INTERNAL` and a null `provider_event_id`. Do not fabricate external payment identifiers.
 
-A SUPERSEDED recurring subscription is not automatically reactivated after a Lifetime refund. That restoration policy remains OPEN (OD-025).
+A full Lifetime refund restores the directly replaced recurring subscription when its original paid period is still valid and the grant was not separately refunded or revoked. Automatic renewal stays disabled. This is the approved OD-025 rule.
 
 ## Unresolved product rules
 
-OD-012, OD-021, OD-022, OD-023, OD-025, OD-026, OD-030, OD-031.
+OD-012, OD-021, OD-022, OD-023, OD-026, OD-030, OD-031.

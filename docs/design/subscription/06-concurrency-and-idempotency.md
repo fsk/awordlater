@@ -1,6 +1,6 @@
 # Concurrency and idempotency
 
-Status: persistence guarantees IMPLEMENTED in Phase 8.2. Entitlement reads IMPLEMENTED in Phase 8.3. Purchase orchestration and provider verification remain Phase 8.4. Concurrency tests classify unique conflicts by SQLSTATE and constraint name.
+Status: persistence guarantees IMPLEMENTED in Phase 8.2. Entitlement reads IMPLEMENTED in Phase 8.3. Purchase orchestration, mock provider verification, request idempotency, and event conflict handling are IMPLEMENTED in Phase 8.4. Concurrency tests classify unique conflicts by SQLSTATE and constraint name.
 
 ## Current guarantees
 

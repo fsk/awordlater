@@ -7,7 +7,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Feature | FREE | PREMIUM | Current implementation |
 |---|---|---|---|
 | Flashcard practice | Unlimited | Unlimited | Native sample screens only; backend lists words |
-| Daily word additions | 10 | Unlimited | IMPLEMENTED: 10/day free; Premium flag bypasses the cap. Phase 8.3 `MembershipLimits` records the same commercial limits without changing charging. |
+| Daily word additions | 10 | Unlimited | IMPLEMENTED: 10/day free; Premium flag bypasses the cap. Phase 8.3 `MembershipLimits` records the same commercial limits without changing charging. Phase 8.4 keeps `UsageService` on the legacy limit and fails startup if it diverges from the Free membership quota. |
 | Daily vocabulary questions | 10 | Unlimited | IMPLEMENTED as 10 reminder charges/day, not questions |
 | Personal vocabulary | Single | Single | IMPLEMENTED |
 | Language pairs | 1 | Unlimited | Not implemented; optional free-text `language` |

@@ -44,7 +44,6 @@ awordlater:
   membership:
     free-daily-word-additions: 10
     free-daily-scheduled-questions: 10
-    free-daily-ai-generations: 0
     premium-daily-ai-generations: 50
     free-active-devices: 1
     premium-active-devices: 3
@@ -63,6 +62,9 @@ awordlater:
     monthly-offline-days: 7
     yearly-offline-days: 30
     lifetime-offline-days: 90
+  payment:
+    mock:
+      enabled: false
   plan:
     max-minutes: 1440
     start-grace: 5s

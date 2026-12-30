@@ -154,13 +154,75 @@ class ArchitectureTest {
           .haveSimpleName("JpaRepository");
 
   @ArchTest
-  static final ArchRule subscriptionPackagesDoNotDependOnPaymentAdapters =
+  static final ArchRule paymentProvidersDoNotDependOnControllers =
       noClasses()
           .that()
-          .resideInAPackage("life.awordlater.subscription..")
+          .resideInAPackage("life.awordlater.subscription.provider..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..provider..", "..payment..");
+          .resideInAPackage("..controller..");
+
+  @ArchTest
+  static final ArchRule entitiesDoNotDependOnPaymentProviders =
+      noClasses()
+          .that()
+          .areAnnotatedWith(Entity.class)
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.subscription.provider..");
+
+  @ArchTest
+  static final ArchRule unrelatedFeaturesDoNotManufacturePremiumThroughMembershipPolicy =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "life.awordlater.word..",
+              "life.awordlater.usage..",
+              "life.awordlater.account..",
+              "life.awordlater.plan..")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("MembershipPolicy");
+
+  @ArchTest
+  static final ArchRule membershipPolicyDoesNotQueryRepositories =
+      noClasses()
+          .that()
+          .haveSimpleName("MembershipPolicy")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..repository..");
+
+  @ArchTest
+  static final ArchRule subscriptionEntitiesDoNotDependOnEntitlementService =
+      noClasses()
+          .that()
+          .haveSimpleName("SubscriptionEntity")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("EntitlementService");
+
+  @ArchTest
+  static final ArchRule controllersDoNotDependOnPaymentProviders =
+      noClasses()
+          .that()
+          .resideInAPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.subscription.provider..");
+
+  @ArchTest
+  static final ArchRule subscriptionLifecycleDoesNotReadLegacyPremium =
+      noClasses()
+          .that()
+          .haveSimpleName("SubscriptionService")
+          .or()
+          .haveSimpleName("SubscriptionEventApplicator")
+          .or()
+          .haveSimpleName("EntitlementService")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("AccountPrincipal");
 
   @ArchTest
   static final ArchRule controllersDoNotDependOnPersistenceClassification =

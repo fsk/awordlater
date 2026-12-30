@@ -27,7 +27,16 @@ class MembershipSnapshotTest {
     assertThat(free.hasFeature(Feature.AI_WORD_COMPLETION)).isFalse();
     assertThat(monthly.isPremium()).isTrue();
     assertThat(monthly.hasFeature(Feature.CUSTOM_CHALLENGE_TARGET)).isTrue();
-    assertThat(monthly.features()).containsExactlyInAnyOrder(Feature.values());
+    assertThat(monthly.features()).containsExactlyInAnyOrderElementsOf(Feature.PREMIUM_ONLY);
+    assertThat(Feature.PREMIUM_ONLY)
+        .containsExactlyInAnyOrder(
+            Feature.AI_WORD_COMPLETION,
+            Feature.OFFLINE_STUDY,
+            Feature.OFFLINE_SYNC,
+            Feature.SPACED_REPETITION,
+            Feature.PERSISTENT_NOTIFICATIONS,
+            Feature.CUSTOM_CHALLENGE_TARGET);
+    assertThat(Feature.values()).containsExactlyInAnyOrderElementsOf(Feature.PREMIUM_ONLY);
     assertThatThrownBy(() -> monthly.features().add(Feature.OFFLINE_SYNC))
         .isInstanceOf(UnsupportedOperationException.class);
     assertThat(lifetime.validUntil()).isNull();
@@ -58,6 +67,64 @@ class MembershipSnapshotTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () -> MembershipSnapshot.premium(SubscriptionPlan.YEARLY, premiumLimits(), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> MembershipSnapshot.free(premiumLimits()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> MembershipSnapshot.premium(SubscriptionPlan.MONTHLY, freeLimits(), VALID_UNTIL))
+        .isInstanceOf(IllegalArgumentException.class);
+    MembershipSnapshot minimumAiQuota =
+        MembershipSnapshot.premium(
+            SubscriptionPlan.MONTHLY,
+            new MembershipLimits(
+                UsageLimit.unlimited(),
+                UsageLimit.unlimited(),
+                UsageLimit.limited(1),
+                UsageLimit.limited(3),
+                UsageLimit.unlimited(),
+                UsageLimit.limited(3),
+                List.of(5, 10, 15, 20, 30),
+                10),
+            VALID_UNTIL);
+    assertThat(minimumAiQuota.limits().dailyAiGenerations().finiteValue()).isEqualTo(1);
+    assertThatThrownBy(
+            () ->
+                MembershipSnapshot.free(
+                    new MembershipLimits(
+                        UsageLimit.unlimited(),
+                        UsageLimit.limited(10),
+                        UsageLimit.limited(0),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        List.of(10),
+                        10)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                MembershipSnapshot.free(
+                    new MembershipLimits(
+                        UsageLimit.limited(10),
+                        UsageLimit.unlimited(),
+                        UsageLimit.limited(0),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        List.of(10),
+                        10)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                MembershipSnapshot.free(
+                    new MembershipLimits(
+                        UsageLimit.limited(10),
+                        UsageLimit.limited(10),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        UsageLimit.limited(1),
+                        List.of(10),
+                        10)))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

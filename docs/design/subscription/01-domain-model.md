@@ -41,7 +41,7 @@ FAILED belongs to a transaction outcome, not to subscription lifecycle. A failed
 
 CANCELLED is not a subscription status. Disabling auto-renew leaves the row ACTIVE until the paid period ends (SUB-007).
 
-PENDING is retained for a purchase that has been accepted for processing but is not yet paid. Mock success can skip a long-lived PENDING row and insert ACTIVE directly. PENDING does not grant Premium and does not occupy the active entitlement slot. Abandoned PENDING handling and purchase-request idempotency remain Phase 8.4.
+PENDING is retained for a purchase that has been accepted for processing but is not yet paid. Mock success can skip a long-lived PENDING row and insert ACTIVE directly. PENDING does not grant Premium and does not occupy the active entitlement slot. Purchase-request idempotency is implemented in `subscription_purchase_requests`. Abandoned in-flight `ACCEPTED` requests still block a different request identifier until the original request is retried or failed.
 
 ## Occupying versus terminal statuses
 

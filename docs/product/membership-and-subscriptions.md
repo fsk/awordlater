@@ -9,7 +9,8 @@ IMPLEMENTED:
 - `accounts.premium` is a boolean, default `false`.
 - `GET /v1/me` returns `premium`.
 - Premium bypasses the free daily addition and reminder caps and still records usage.
-- There is no subscription, payment, entitlement, or refund model.
+- Subscription persistence, entitlement resolution, and mock lifecycle orchestration exist. Public HTTP authorization still uses `accounts.premium` until Phase 8.5.
+- A full Lifetime refund restores the directly replaced recurring subscription until its original valid paid expiration, with automatic renewal disabled, when that grant remains otherwise eligible.
 
 Do not remove or modify `accounts.premium` in documentation-only work. Replacement belongs to Phase 8.
 

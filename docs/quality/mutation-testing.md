@@ -32,6 +32,8 @@ Mutated production classes:
 - `MembershipSnapshot`
 - `EntitlementService`
 - `MembershipPolicy`
+- `MockBillingCalendar`
+- `SubscriptionPurchaseRequestEntity`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -89,6 +91,24 @@ Official Phase 8.3 run on 2026-12-30 after entitlement resolution landed:
 | Test strength | 98% |
 
 The Phase 7 and UsageService survivors remain. The Phase 8.2 fingerprint survivors were killed by canonical SHA-256 fixtures. The remaining Phase 8.3 survivor is `UsageLimit.remaining` line 45: changing `used >= finiteValue` to `used > finiteValue` still returns `0` when `used == finiteValue`. No production code was excluded to raise the mutation score.
+
+## Phase 8.4 result
+
+Official Phase 8.4 run on 2026-12-30 after subscription lifecycle landed:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 442 |
+| Killed | 432 (98%) |
+| Survived | 10 |
+| No coverage | 0 |
+| Timed out | 1 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 819/880 (93%) |
+| Tests examined | 86 |
+| Test strength | 98% |
+
+PIT counts the timed-out mutant as killed in the headline score. The timeout is `MockBillingCalendar.nextPeriodEnd` line 23: changing `periods++` to `periods--` loops until the timeout. The remaining Phase 8.4 survivor is `MockBillingCalendar.nextPeriodEnd` line 24: changing `periods > 10_000` to `periods >= 10_000` does not affect ordinary anniversary calculations. Restoration `clearPendingPlan` and Premium AI-quota boundary mutants were killed by unit tests. No production code was excluded to raise the mutation score.
 
 ## Surviving mutation analysis
 

@@ -15,7 +15,7 @@ class MembershipPolicyTest {
 
   private static final MembershipProperties PROPERTIES =
       new MembershipProperties(
-          10, 10, 0, 50, 1, 3, 1, 1, 3, 10, List.of(10), List.of(5, 10, 15, 20, 30), 7, 30, 90);
+          10, 10, 50, 1, 3, 1, 1, 3, 10, List.of(10), List.of(5, 10, 15, 20, 30), 7, 30, 90);
 
   @Test
   void buildsApprovedFreeAndPremiumLimitsAndOfflineCaps() {

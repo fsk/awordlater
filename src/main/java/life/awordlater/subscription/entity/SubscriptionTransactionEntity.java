@@ -76,6 +76,12 @@ public class SubscriptionTransactionEntity extends BaseEntity {
   @Column(name = "recorded_at", nullable = false)
   private Instant recordedAt;
 
+  @Column(name = "original_transaction_id")
+  private UUID originalTransactionId;
+
+  @Column(name = "original_provider_transaction_id", length = 128)
+  private String originalProviderTransactionId;
+
   @Builder
   private SubscriptionTransactionEntity(
       UUID ownerId,
@@ -90,7 +96,9 @@ public class SubscriptionTransactionEntity extends BaseEntity {
       BigDecimal amount,
       String currency,
       Instant occurredAt,
-      Instant recordedAt) {
+      Instant recordedAt,
+      UUID originalTransactionId,
+      String originalProviderTransactionId) {
     this.ownerId = Objects.requireNonNull(ownerId, "ownerId");
     this.subscriptionId = subscriptionId;
     this.provider = Objects.requireNonNull(provider, "provider");
@@ -106,6 +114,10 @@ public class SubscriptionTransactionEntity extends BaseEntity {
     requireAmountCurrencyPair(this.amount, this.currency);
     this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
     this.recordedAt = Objects.requireNonNull(recordedAt, "recordedAt");
+    this.originalTransactionId = originalTransactionId;
+    this.originalProviderTransactionId =
+        ProviderIdentifier.optional(
+            originalProviderTransactionId, "original provider transaction id");
     requireSubscriptionWhenNeeded();
   }
 

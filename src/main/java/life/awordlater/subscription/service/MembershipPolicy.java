@@ -25,7 +25,7 @@ public class MembershipPolicy {
         new MembershipLimits(
             UsageLimit.limited(properties.freeDailyWordAdditions()),
             UsageLimit.limited(properties.freeDailyScheduledQuestions()),
-            UsageLimit.limited(properties.freeDailyAiGenerations()),
+            UsageLimit.limited(0),
             UsageLimit.limited(properties.freeActiveDevices()),
             UsageLimit.limited(properties.freeLanguagePairs()),
             UsageLimit.limited(properties.freeRestrictedApplications()),
@@ -43,11 +43,11 @@ public class MembershipPolicy {
             properties.defaultChallengeTarget());
   }
 
-  public MembershipSnapshot freeSnapshot() {
+  MembershipSnapshot freeSnapshot() {
     return MembershipSnapshot.free(freeLimits);
   }
 
-  public MembershipSnapshot premiumSnapshot(SubscriptionEntity subscription) {
+  MembershipSnapshot premiumSnapshot(SubscriptionEntity subscription) {
     return MembershipSnapshot.premium(
         subscription.getPlan(), premiumLimits, validUntil(subscription));
   }

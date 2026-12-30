@@ -32,7 +32,6 @@ Each OPEN item records the problem, current approved constraints, a proposed res
 | OD-022 | Backend clock and provider timestamp disagreement | Provider `occurred_at` may disagree with the injected application `Clock`. | Business logic uses the injected `Clock`. Persist absolute timestamps as `timestamptz`. | Define which clock owns validity boundaries and how much skew is accepted. | 8.4 | Yes for boundary tests |
 | OD-023 | Purchase during a scheduled plan transition | A new purchase or Lifetime upgrade may arrive while Monthly↔Yearly is pending. | Monthly↔Yearly applies at the period boundary. Lifetime activation is immediate. | Define whether a new purchase cancels, replaces, or waits for `pending_plan`. | 8.4 | Yes for transition tests |
 | OD-024 | Account deletion during an active subscription | Deletion, retention, and provider cancellation interact. | Current FKs cascade user-owned operational rows. Financial history retention is unreviewed. | Decide deletion, anonymization, and provider cancellation before commercial release. Do not auto-cascade financial history without review. | 8.2 / commercial | Yes for account-deletion API; schema can proceed with RESTRICT pending review |
-| OD-025 | Refund of Lifetime after upgrading from a recurring subscription | Lifetime activation may have ended or superseded a recurring grant. | Recalculate from remaining valid grants. Lifetime refund/revocation recalculates entitlement. | Define whether the prior recurring grant can resume. | 8.4 | Yes for Lifetime refund tests |
 | OD-026 | Duplicate and out-of-order provider events | Providers may redeliver or reorder events. | Process events idempotently. Do not claim exactly-once delivery. | Persist processed event identity; ignore duplicates; define stale-event rejection. | 8.4/8.6 | Yes for event processor |
 | OD-027 | Provider transaction identity versus event identity | Phase 8.2 implemented unique `(provider, provider_event_id)` and non-unique `provider_transaction_id`. | Event identifiers are required for deduplication. | Implemented. | 8.2 | No; constraints landed |
 | OD-028 | Subscription expiration during an active usage transaction | A charge may start while Premium is valid and finish after expiry. | Membership changes never reset counters. Quota accounting stays atomic. | Resolve entitlement under the account lock at charge time; do not reset usage. | 8.5/8.6 | Yes for concurrency tests |
@@ -41,6 +40,12 @@ Each OPEN item records the problem, current approved constraints, a proposed res
 | OD-031 | Renewal cancellation during grace period | Auto-renew may be cancelled after a failed renewal. | Voluntary non-renewal does not start grace. Grace keeps Premium until it expires. Cancellation keeps access until the paid period expires. | Define whether cancel during grace ends access immediately, at `grace_period_until`, or is rejected. | 8.4 | Yes for grace cancellation tests |
 | OD-032 | Subscription and financial history retention | Append-only payment history conflicts with naive account deletion and privacy erasure. | Preserve vocabulary on refund. No commercial launch yet. | Review retention, legal hold, and privacy before commercial release. | commercial | No for local mock Phase 8; yes for launch |
 | OD-033 | Mock payment currency and minor units | Phase 8.2 stores `NUMERIC(19,4)` and `VARCHAR(3)`. Java rejects scale above 4. | Use `BigDecimal` / `NUMERIC`. Do not invent approved prices. | Currency-specific minor units remain a provider responsibility. | 8.2 / 8.4 | No for persistence |
+
+## APPROVED
+
+| ID | Topic | Decision |
+|---|---|---|
+| OD-025 | Lifetime refund after upgrading from a recurring subscription | Restore the directly replaced recurring subscription until its original valid paid expiration, with automatic renewal disabled, when that grant remains otherwise eligible. Do not extend the period, recharge, or restore a separately refunded or revoked grant. |
 
 ## DEFERRED
 

@@ -32,7 +32,7 @@ Every implementation subphase must remain independently buildable and testable. 
 | 8.1 | Architecture, domain, and database design | Documentation only. Complete. |
 | 8.2 | Flyway subscription tables, entities, repositories | IMPLEMENTED. Schema applies; Hibernate validates; `accounts.premium` still present so current Java keeps compiling |
 | 8.3 | EntitlementService and centralized membership resolution | IMPLEMENTED. Feature and limit resolution tests exist. `/v1/me.premium` remains derived from `accounts.premium` until Phase 8.5 |
-| 8.4 | Subscription lifecycle and MockPaymentProvider | Lifecycle, grace, refund, mock isolation tests |
+| 8.4 | Subscription lifecycle and MockPaymentProvider | IMPLEMENTED. Lifecycle, grace, refund, restoration, and mock isolation tests exist. Public API remains unchanged until Phase 8.5 |
 | 8.5 | API integration, remaining service migration, drop `accounts.premium` | Public contract preserved; Java, SQL, fixtures, and column drop land together |
 | 8.6 | Concurrency, idempotency, security, and regression verification | Additional suites on the completed Phase 8 behavior |
 | 8.7 | Final architecture review, quality verification, documentation | `./mvnw clean verify` and documentation consistency |
@@ -48,7 +48,7 @@ APPROVED recommendation:
 
 The clean transition removes legacy compatibility mechanisms. It must not create an intentionally broken intermediate commit.
 
-Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. The future `accounts.premium` drop is V14. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
+Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. Phase 8.4 added `V14__subscription_lifecycle_integrity.sql`. The future `accounts.premium` drop is V15. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
 
 ## Expected database impact
 

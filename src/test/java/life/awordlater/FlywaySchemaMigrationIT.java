@@ -36,7 +36,8 @@ class FlywaySchemaMigrationIT {
           "plan_events",
           "usage_daily",
           "subscriptions",
-          "subscription_transactions");
+          "subscription_transactions",
+          "subscription_purchase_requests");
 
   private static final Set<String> REQUIRED_CONSTRAINTS =
       Set.of(
@@ -103,7 +104,16 @@ class FlywaySchemaMigrationIT {
           "ck_subscription_transactions_subscription_required",
           "ck_subscription_transactions_amount_currency",
           "ck_subscription_transactions_amount_non_negative",
-          "ck_subscription_transactions_currency");
+          "ck_subscription_transactions_currency",
+          "ck_subscriptions_replaces_not_self",
+          "ck_subscriptions_replaces_lifetime",
+          "fk_subscriptions_replaces_owner",
+          "fk_subscription_transactions_original",
+          "ck_subscription_transactions_original_provider_transaction_id",
+          "pk_subscription_purchase_requests",
+          "uq_subscription_purchase_requests_owner_request",
+          "fk_subscription_purchase_requests_owner",
+          "fk_subscription_purchase_requests_subscription_owner");
 
   private static final Set<String> REQUIRED_INDEXES =
       Set.of(
@@ -130,7 +140,11 @@ class FlywaySchemaMigrationIT {
           "uq_subscription_transactions_provider_event",
           "idx_subscription_transactions_subscription_recorded",
           "idx_subscription_transactions_owner_recorded",
-          "idx_subscription_transactions_provider_transaction");
+          "idx_subscription_transactions_provider_transaction",
+          "idx_subscription_transactions_original",
+          "pk_subscription_purchase_requests",
+          "uq_subscription_purchase_requests_owner_request",
+          "idx_subscription_purchase_requests_owner_status");
 
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
@@ -140,12 +154,12 @@ class FlywaySchemaMigrationIT {
   @Autowired Flyway flyway;
 
   @Test
-  void emptyDatabaseAppliesThirteenSuccessfulMigrations() {
+  void emptyDatabaseAppliesFourteenSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(13);
+    assertThat(applied).hasSize(14);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
-        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -161,7 +175,8 @@ class FlywaySchemaMigrationIT {
             "V10__create_subscriptions.sql",
             "V11__create_subscription_transactions.sql",
             "V12__create_subscription_indexes.sql",
-            "V13__strengthen_subscription_integrity.sql");
+            "V13__strengthen_subscription_integrity.sql",
+            "V14__subscription_lifecycle_integrity.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -255,7 +270,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("14");
   }
 
   @Test
@@ -271,7 +286,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(13);
+      assertThat(restartedFlyway.info().applied()).hasSize(14);
     }
   }
 

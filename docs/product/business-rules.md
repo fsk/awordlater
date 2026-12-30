@@ -41,6 +41,8 @@ APPROVED:
 - Subscriptions are the source of truth for paid rights.
 - EntitlementService is the single application decision point after Phase 8.
 - `accounts.premium` is removed by a clean transition. Existing test Premium flags are not backfilled.
+- A full Lifetime refund restores the directly replaced recurring subscription until its original valid paid expiration, with automatic renewal disabled, when that grant remains otherwise eligible.
+- Mock payment simulation is development-only and cannot grant Premium outside an exclusive `local` or `test` profile.
 
 ## Vocabulary
 

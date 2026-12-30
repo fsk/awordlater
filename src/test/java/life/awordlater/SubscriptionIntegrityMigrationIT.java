@@ -1,14 +1,17 @@
 package life.awordlater;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.UUID;
+import life.awordlater.shared.exception.PersistenceExceptionClassifier;
+import life.awordlater.shared.exception.PersistenceFailure;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.MigrationState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -117,7 +120,7 @@ class SubscriptionIntegrityMigrationIT {
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("13");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("14");
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
@@ -207,7 +210,56 @@ class SubscriptionIntegrityMigrationIT {
               .formatted(subscriptionId, ownerId, subscriptionId));
     }
 
-    assertThatThrownBy(() -> flyway(null).migrate()).isInstanceOf(FlywayException.class);
+    FlywayException failure =
+        catchThrowableOfType(() -> flyway(null).migrate(), FlywayException.class);
+    assertThat(failure).isNotNull();
+    PersistenceFailure classified = new PersistenceExceptionClassifier().classify(failure);
+    assertThat(classified.sqlState()).isEqualTo("23514");
+    if (classified.constraintName() != null) {
+      assertThat(classified.constraintName()).isEqualTo("ck_subscriptions_terminal_auto_renew");
+    }
+    Flyway failed = flyway(null);
+    assertThat(failed.info().current().getVersion().getVersion()).isEqualTo("12");
+    assertThat(failed.info().applied())
+        .noneMatch(
+            info ->
+                info.getVersion() != null
+                    && "13".equals(info.getVersion().getVersion())
+                    && info.getState() == MigrationState.SUCCESS);
+
+    try (Connection connection = POSTGRES.createConnection("");
+        Statement statement = connection.createStatement()) {
+      try (ResultSet columns =
+          statement.executeQuery(
+              """
+              select count(*) from information_schema.columns
+              where table_schema = 'public'
+                and table_name = 'subscriptions'
+                and column_name = 'billing_anchor_at'
+              """)) {
+        assertThat(columns.next()).isTrue();
+        assertThat(columns.getInt(1)).isZero();
+      }
+      try (ResultSet row =
+          statement.executeQuery(
+              "select status, auto_renew_enabled from subscriptions where id = '"
+                  + subscriptionId
+                  + "'")) {
+        assertThat(row.next()).isTrue();
+        assertThat(row.getString(1)).isEqualTo("EXPIRED");
+        assertThat(row.getBoolean(2)).isTrue();
+      }
+      statement.executeUpdate(
+          "update subscriptions set auto_renew_enabled = false where id = '"
+              + subscriptionId
+              + "'");
+    }
+
+    Flyway repaired = flyway(null);
+    repaired.migrate();
+    repaired.validate();
+    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("14");
+    assertThat(repaired.info().pending()).isEmpty();
   }
 
   private void migrateTo(String version) {

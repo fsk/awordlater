@@ -1,10 +1,10 @@
 # Database design
 
-Status: IMPLEMENTED for Phase 8.2 persistence and Phase 8.3 integrity corrections. Purchase orchestration and `accounts.premium` removal remain later phases.
+Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, and Phase 8.4 lifecycle integrity. `accounts.premium` removal remains Phase 8.5.
 
-Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. V1–V12 remain unchanged.
+Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. V1–V13 remain unchanged.
 
-Two business tables are sufficient: `subscriptions` and `subscription_transactions`. No catalog, membership, or entitlement table is required.
+Subscriptions, immutable transaction history, and purchase-request identity are persisted. No catalog, membership, or entitlement table is required.
 
 ## Naming
 
@@ -31,13 +31,15 @@ Use `owner_id` for the account foreign key. Current tables already use `owner_id
 | `pending_plan_effective_at` | `timestamptz` | `Instant` | yes | When pending plan applies |
 | `revoked_at` | `timestamptz` | `Instant` | yes | Revocation instant |
 | `refunded_at` | `timestamptz` | `Instant` | yes | Full-refund instant |
+| `billing_anchor_at` | `timestamptz` | `Instant` | no | Original mock billing anniversary |
+| `replaces_subscription_id` | `uuid` | `UUID` | yes | Directly replaced recurring grant |
 | `created_at` | `timestamptz` | `Instant` | no | Audit |
 | `updated_at` | `timestamptz` | `Instant` | no | Audit |
 | `version` | `bigint` | `Long` | no | Optimistic lock |
 
 `superseded_at` is omitted. SUPERSEDED status plus preserved `started_at` / `expires_at` and the later Lifetime history row already record replacement. A second timestamp would duplicate that history.
 
-PENDING is retained so a later store integration can persist an in-flight purchase without a status rewrite. PENDING does not occupy the entitlement slot and does not grant Premium. Recurring PENDING rows still require a billing period in this schema. Abandoned PENDING handling and purchase-request idempotency belong to Phase 8.4.
+PENDING is retained so a later store integration can persist an in-flight purchase without a status rewrite. PENDING does not occupy the entitlement slot and does not grant Premium. Recurring PENDING rows still require a billing period in this schema. Phase 8.4 purchase-request idempotency uses `subscription_purchase_requests` rather than long-lived PENDING subscription rows.
 
 ### `subscriptions` constraints
 
@@ -64,7 +66,7 @@ PENDING is retained so a later store integration can persist an in-flight purcha
 
 The occupying index does not use `now()`. A stale ACTIVE row whose `expires_at` has passed still occupies the slot until a purchase transaction, under the account lock, marks it EXPIRED. Entitlement reads must still deny Premium from that stale row. Scheduler cleanup is optional.
 
-The 72-hour mock grace duration is not a database constraint. Provider policy belongs to Phase 8.4.
+The 72-hour mock grace duration is not a database constraint. Phase 8.4 applies `Duration.ofHours(72)` in lifecycle orchestration.
 
 CHECK constraints use explicit `IS NULL` / `IS NOT NULL` so PostgreSQL three-valued logic cannot accept incomplete grace or pending rows.
 
@@ -125,7 +127,7 @@ Canonical SHA-256 input uses length-prefixed UTF-8 fields, a null marker byte, e
 
 Excluded: trace id, HTTP request id, `recorded_at`, retry count, credentials, signatures, secrets, raw payloads.
 
-Phase 8.2 implements the column, format check, Java format validation, and the canonical helper. Binding that helper to a verified provider-neutral event DTO remains Phase 8.4. Conflicting-event business handling is therefore not complete.
+Phase 8.2 implements the column, format check, Java format validation, and the canonical helper. Phase 8.4 binds that helper to `VerifiedPaymentEvent`. The canonical field list is unchanged. `originalProviderTransactionId` is stored and compared independently of the fingerprint. A reused event identifier with a different fingerprint or original payment reference is `EVENT_PAYLOAD_CONFLICT`.
 
 ### `subscription_transactions` constraints
 
@@ -156,6 +158,8 @@ Do not unique `provider_transaction_id` globally. A purchase, partial refund, an
 | `idx_subscription_transactions_subscription_recorded` | (`subscription_id`, `recorded_at`, `id`) where subscription present | Subscription audit trail |
 | `idx_subscription_transactions_owner_recorded` | (`owner_id`, `recorded_at desc`, `id desc`) | Account audit trail |
 | `idx_subscription_transactions_provider_transaction` | (`provider`, `provider_transaction_id`) where present | Refund correlation |
+| `idx_subscription_transactions_original` | (`original_transaction_id`) where present | Refunds against one original payment |
+| `idx_subscription_purchase_requests_owner_status` | (`owner_id`, `status`) | In-flight purchase lookup |
 
 No speculative performance indexes were added. The extra unique parent key is the cost of composite ownership integrity.
 
@@ -185,6 +189,7 @@ Operational tables still cascade from `accounts`. Subscription ownership and his
 | V11 | `V11__create_subscription_transactions.sql` | 8.2 | Create history table, composite ownership FK, event uniqueness |
 | V12 | `V12__create_subscription_indexes.sql` | 8.2 | Secondary indexes listed above |
 | V13 | `V13__strengthen_subscription_integrity.sql` | 8.3 | Drop redundant owner unique key; terminal auto-renew, Lifetime status, and identifier checks |
-| V14 | `V14__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
+| V14 | `V14__subscription_lifecycle_integrity.sql` | 8.4 | Billing anchor, replacement link, refund original reference, purchase-request identity |
+| V15 | `V15__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
 
 No `IF NOT EXISTS`. No backfill DML. No mock seed data. Hibernate `ddl-auto: validate` succeeds with `AccountEntity.premium` still mapped.
