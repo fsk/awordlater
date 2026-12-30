@@ -81,6 +81,6 @@ Avoid duplicate choices, semantically equivalent correct choices, known synonyms
 
 Do not assume semantic ambiguity can always be eliminated. If an unambiguous question cannot be generated, skip that candidate and select another eligible word.
 
-Insufficient vocabulary: notifications and challenge generation must handle too few eligible words or too few same-pair distractors. Challenge eligibility starts at 20 eligible entries; see [daily-challenge.md](daily-challenge.md).
+Insufficient vocabulary: notifications and challenge generation must handle too few eligible words or too few same-pair distractors. Challenge unlock currently requires 20 eligible entries; see [daily-challenge.md](daily-challenge.md). Learned words remain excluded from ordinary active study (LRN-010). Whether learned words still count toward the Challenge unlock threshold is PROPOSED as PR-003 and is not yet approved.
 
 The backend evaluates answers. Ordinary online question responses must not expose the correct answer before submission. Offline evaluation is a separate trusted-boundary concern for Phase 15.

@@ -28,6 +28,8 @@ Do not assume that the backend can directly block mobile applications.
 
 Application access must not become permanently blocked because the product cannot generate enough valid questions. See [daily-challenge.md](daily-challenge.md).
 
+Challenge unlock eligibility, active study eligibility, question eligibility, and restriction eligibility are distinct. The proposed unlock rule that learned words still count toward the 20-entry threshold is PR-003 and is not yet approved.
+
 ## Platform investigation
 
 Required before implementation:

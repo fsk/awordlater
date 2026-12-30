@@ -1,6 +1,6 @@
 # AWordLater agent rules
 
-- Root package: `life.awordlater`. Feature packages: `account`, `word`, `plan`, `usage`. Shared code lives in `shared`.
+- Root package: `life.awordlater`. Feature packages: `account`, `word`, `plan`, `usage`. Shared code lives in `shared`. A future `subscription` package is proposed for Phase 8 and is not implemented yet.
 - Controllers talk to services. Services own transactions. Repositories persist. MapStruct mappers only transform.
 - Do not reintroduce JSONB, `JsonNode`, `Map<String, Object>` API responses, Liquibase, or composite IDs.
 - Preserve public HTTP paths, methods, status codes, request/response JSON names, empty error bodies, quotas, and plan replay.
@@ -17,3 +17,4 @@
 - Preserve existing engineering conventions. Do not silently change product behavior or implement unrelated future phases.
 - Update documentation when approved behavior changes. Preserve applied Flyway migrations.
 - After implementation, run the appropriate verification and report deviations and unresolved decisions.
+- Current Premium authorization still uses `accounts.premium`. Target Phase 8 rules: subscriptions are the paid-rights source of truth; `EntitlementService` is the single decision point; do not backfill test Premium flags; preserve `GET /v1/me.premium`; membership changes never reset daily usage counters. Read `docs/product/membership-and-subscriptions.md` and `docs/design/subscription/README.md` before Phase 8 implementation.

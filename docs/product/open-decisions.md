@@ -1,31 +1,46 @@
 # Open decisions
 
-These items are OPEN or DEFERRED. They are not approved implementation choices.
+These items are OPEN, DEFERRED, or PROPOSED. They are not approved implementation choices unless a later record says so.
+
+Each OPEN item records the problem, current approved constraints, a proposed resolution, the implementation phase, and whether it blocks that phase.
 
 ## OPEN
 
-| ID | Topic | Notes |
-|---|---|---|
-| OD-001 | Word normalization algorithm | Unicode, locale case, Turkish dotted/dotless I, accents. See vocabulary spec. |
-| OD-002 | Spaced repetition algorithm | Backend-owned; no formula chosen. |
-| OD-003 | Learned-word counting | Five distinct local days of correct answers is approved as a suggestion trigger. Exact definition of an objectively correct answer versus flashcard self-assessment remains open. |
-| OD-004 | Duplicate-word API payload | Must return enough information to open the existing entry. Exact JSON is not approved. Current error bodies are empty. |
-| OD-005 | Recycle-bin restore conflict | Concurrent restore versus new insert. |
-| OD-006 | Device selection incomplete | Behavior after Premium expiry or device-limit hit, before the user selects a device. |
-| OD-007 | Challenge eligibility drop | Fewer than 20 eligible words after deletion, downgrade, learned exclusions, insufficient distractors. Access must not stay permanently blocked. Exact UX is open. |
-| OD-008 | Challenge target change mid-day | Premium target change during an active challenge. |
-| OD-009 | Legacy plan reconciliation | Existing `plans` / `plan_events` versus recurring daily study settings. |
-| OD-010 | Subscription physical schema | Conceptual tables only. No finalized columns. |
-| OD-011 | Subscription prices | Not approved. |
-| OD-012 | Grace-period provider mapping | Mock policy is approved. Real provider events need later reconciliation. |
-| OD-013 | Statutory termination and refunds | Legal review required before commercial launch. |
-| OD-014 | Persistent reminder overlap and snooze | Implementation review required. |
-| OD-015 | Offline cryptography and sync protocol | Assumptions must be documented in Phase 15. |
-| OD-016 | Application restriction feasibility | Native prototype required. Android and iOS may differ. |
-| OD-017 | Technical safety limits | Abuse protection is allowed; numeric safety limits are not set here. |
-| OD-018 | Time-zone change during a local day | Quota and challenge day boundary after a zone change. |
-| OD-019 | First language-pair selection | When a Free user chooses the pair: registration versus first word. |
-| OD-020 | Question skip policy | Exact algorithm when a candidate cannot form an unambiguous question. |
+| ID | Topic | Problem | Current approved constraints | Proposed resolution | Phase | Blocks implementation |
+|---|---|---|---|---|---|---|
+| OD-001 | Word normalization algorithm | Duplicate detection needs a language-aware key. | Uniqueness is owner + normalized word + language pair. | Document Unicode, locale case, Turkish dotted/dotless I, and accents before Phase 10 coding. | 10 | Yes for Phase 10 uniqueness |
+| OD-002 | Spaced repetition algorithm | Premium selection needs a backend-owned formula. | Backend owns the algorithm. | Choose and document the formula in Phase 12. | 12 | Yes for Phase 12 SRS |
+| OD-003 | Learned-word counting | Five distinct local days of correct answers is a suggestion trigger. | Suggestion must not auto-change learned state. | Define whether flashcard self-assessment counts. | 12 | Yes for suggestion tests |
+| OD-004 | Duplicate-word API payload | Clients need the existing entry. | Current error bodies are empty. | Approve a contract change before returning identifiers. | 10 | Yes for duplicate API |
+| OD-005 | Recycle-bin restore conflict | Concurrent restore versus new insert. | Database uniqueness remains the final protection. | Define conflict status and payload. | 10 | Yes for restore API |
+| OD-006 | Device selection incomplete | Behavior after Premium expiry or device-limit hit, before the user selects a device. | User chooses the retained device. Data is preserved. | Specify extra-device usability, login, and notifications. | 9 | Yes for Phase 9 downgrade |
+| OD-007 | Challenge eligibility drop | Access after deletion, downgrade, learned exclusions, or insufficient questions. | Application access must not stay permanently blocked. Exact UX is open. | After OD-007 product confirmation, align unlock, generation, and restriction rules. See also PR-003. | 13/16 | Yes for Phase 13 eligibility UX |
+| OD-008 | Challenge target change mid-day | Premium target change during an active challenge. | Targets are 5/10/15/20/30. | Define whether the active day keeps the original target. | 13 | No for schema; yes for challenge UX |
+| OD-009 | Legacy plan reconciliation | Existing `plans` / `plan_events` versus recurring daily study settings. | Do not drop or freeze plans without review. | Reconcile in Phase 14. | 14 | Yes for Phase 14 |
+| OD-010 | Subscription physical schema | Phase 7.1 left columns OPEN. Phase 8.1 now proposes a schema. | Two conceptual tables; no `subscription_plan_features`. V1–V9 immutable. | Review [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md) before Phase 8.2. | 8.2 | Yes for Phase 8.2 DDL |
+| OD-011 | Subscription prices | Commercial amounts are not approved. | Do not hardcode unapproved prices. | Keep mock amounts as test fixtures only. | 8+ | No for mock lifecycle; yes for commercial launch |
+| OD-012 | Grace-period provider mapping | Mock policy is approved. Real provider events and the mock grace start instant need confirmation. | 72 hours; repeated failures do not extend grace; Lifetime has no grace. | Confirm whether grace starts at the paid-period boundary or the first failure. Reconcile real providers later. | 8.4 / later stores | Yes for grace clock tests if the start instant stays unconfirmed |
+| OD-013 | Statutory termination and refunds | Legal duties are not finalized. | Support legally required and provider-approved refunds. Preserve vocabulary. | Legal review before commercial launch. | commercial | No for mock Phase 8; yes for launch |
+| OD-014 | Persistent reminder overlap and snooze | Implementation review required. | Persistent mode is Premium-only. | Specify overlap and snooze in Phase 14. | 14 | Yes for persistent reminders |
+| OD-015 | Offline cryptography and sync protocol | Assumptions must be documented. | Offline windows 7/30/90; backend remains online source of truth. | Document protocol in Phase 15. | 15 | Yes for Phase 15 |
+| OD-016 | Application restriction feasibility | Native prototype required. | Optional user-authorized restriction. | Android and iOS investigation. | 16 | Yes for Phase 16 |
+| OD-017 | Technical safety limits | Abuse protection is allowed. | Unlimited membership usage does not prohibit safety limits. | Set numeric safety limits after measurement. | 8+ | No for commercial entitlement model |
+| OD-018 | Time-zone change during a local day | Quota and challenge day boundary after a zone change. | Account IANA zone; local `LocalDate` accounting. | Define day-boundary behavior. | 8+ | No for Phase 8 schema |
+| OD-019 | First language-pair selection | When a Free user chooses the pair. | Free has one fixed pair. | Registration versus first word. | 10 | Yes for Phase 10 Free pair |
+| OD-020 | Question skip policy | Exact algorithm when a candidate cannot form an unambiguous question. | Skip and select another eligible word. Do not permanently block. | Specify skip order in Phase 13. | 13 | Yes for question generation |
+| OD-021 | Overlapping grants after partial refunds | A partial refund may leave more than one historically paid grant. | Recalculate entitlements from remaining valid grants. Preserve vocabulary. | Define whether a partial refund shortens, splits, or leaves the current grant, and how overlap is resolved. | 8.4 | Yes for partial-refund entitlement tests |
+| OD-022 | Backend clock and provider timestamp disagreement | Provider `occurred_at` may disagree with the injected application `Clock`. | Business logic uses the injected `Clock`. Persist absolute timestamps as `timestamptz`. | Define which clock owns validity boundaries and how much skew is accepted. | 8.4 | Yes for boundary tests |
+| OD-023 | Purchase during a scheduled plan transition | A new purchase or Lifetime upgrade may arrive while Monthly↔Yearly is pending. | Monthly↔Yearly applies at the period boundary. Lifetime activation is immediate. | Define whether a new purchase cancels, replaces, or waits for `pending_plan`. | 8.4 | Yes for transition tests |
+| OD-024 | Account deletion during an active subscription | Deletion, retention, and provider cancellation interact. | Current FKs cascade user-owned operational rows. Financial history retention is unreviewed. | Decide deletion, anonymization, and provider cancellation before commercial release. Do not auto-cascade financial history without review. | 8.2 / commercial | Yes for account-deletion API; schema can proceed with RESTRICT pending review |
+| OD-025 | Refund of Lifetime after upgrading from a recurring subscription | Lifetime activation may have ended or superseded a recurring grant. | Recalculate from remaining valid grants. Lifetime refund/revocation recalculates entitlement. | Define whether the prior recurring grant can resume. | 8.4 | Yes for Lifetime refund tests |
+| OD-026 | Duplicate and out-of-order provider events | Providers may redeliver or reorder events. | Process events idempotently. Do not claim exactly-once delivery. | Persist processed event identity; ignore duplicates; define stale-event rejection. | 8.4/8.6 | Yes for event processor |
+| OD-027 | Provider transaction identity versus event identity | A purchase, refund, and revocation may share one provider transaction id. | Event identifiers are required for deduplication. | Use `(provider, provider_event_id)` as the idempotency key. Do not require global uniqueness of `provider_transaction_id`. | 8.2 | Yes for unique constraints |
+| OD-028 | Subscription expiration during an active usage transaction | A charge may start while Premium is valid and finish after expiry. | Membership changes never reset counters. Quota accounting stays atomic. | Resolve entitlement under the account lock at charge time; do not reset usage. | 8.5/8.6 | Yes for concurrency tests |
+| OD-029 | Simultaneous subscription purchase requests | Two purchases may race for one account. | One effective paid path per account is the intended product rule; Lifetime cannot stack. | Serialize on the account row; reject the loser with a conflict. | 8.4/8.6 | Yes for purchase concurrency |
+| OD-030 | Existing recurring subscription renewal after Lifetime activation | A store may still emit renewal events for a superseded recurring subscription. | Lifetime cannot purchase another subscription while valid. Recurring-to-Lifetime is immediate. | Ignore or record-and-reject renewals that would create a second valid grant. Provider cancellation of the old recurring subscription is a later store concern. | 8.4 | Yes for Lifetime conflict tests |
+| OD-031 | Renewal cancellation during grace period | Auto-renew may be cancelled after a failed renewal. | Voluntary non-renewal does not start grace. Grace keeps Premium until it expires. Cancellation keeps access until the paid period expires. | Define whether cancel during grace ends access immediately, at `grace_period_until`, or is rejected. | 8.4 | Yes for grace cancellation tests |
+| OD-032 | Subscription and financial history retention | Append-only payment history conflicts with naive account deletion and privacy erasure. | Preserve vocabulary on refund. No commercial launch yet. | Review retention, legal hold, and privacy before commercial release. | commercial | No for local mock Phase 8; yes for launch |
+| OD-033 | Mock payment currency and minor units | Amounts need a precision rule before persistence. | Use `BigDecimal` / `NUMERIC`. Do not invent approved prices. | Confirm ISO currency scale for mock fixtures. Proposed default: `NUMERIC(12,2)` with ISO-4217 codes. | 8.2 | Yes for amount check constraints |
 
 ## DEFERRED
 
@@ -43,3 +58,5 @@ These items are OPEN or DEFERRED. They are not approved implementation choices.
 |---|---|---|
 | PR-001 | Caffeine local cache | Proposed for shared AI dictionary lookup. |
 | PR-002 | Conceptual component names | `EntitlementService`, `MockPaymentProvider`, and similar names are conceptual until implementation. |
+| PR-003 | Daily Challenge unlock versus study eligibility | Challenge unlock counts accessible, non-deleted entries, including learned entries. Recycled and locked-language-pair entries do not count. Learned entries remain excluded from ordinary active study. See [daily-challenge.md](daily-challenge.md). Pending product confirmation. |
+| PR-004 | Phase 8.1 subscription architecture | Domain, schema, lifecycle, entitlement, mock provider, API, and package proposals in [../design/subscription/](../design/subscription/README.md). Not approved DDL or API. |

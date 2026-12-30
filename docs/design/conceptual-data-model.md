@@ -32,10 +32,10 @@ erDiagram
 
 | Concept | Disposition |
 |---|---|
-| Accounts | Evolve: keep identity and zone; `premium` becomes compatibility during Phase 8 |
+| Accounts | Evolve: keep identity and zone; drop `premium` after entitlement migration. No compatibility authorization path |
 | Sessions | Evolve or complement with device-bound sessions in Phase 9 |
 | Devices | Proposed new |
-| Subscriptions | Proposed new |
+| Subscriptions | Proposed new; Phase 8.1 schema in [subscription/02-database-design.md](subscription/02-database-design.md) |
 | Subscription transactions | Proposed new, append-only |
 | Vocabulary entries | Evolve `words` toward source/target languages, recycle, learned |
 | Language pairs | Proposed: account selection and lock state, not a second dictionary |
@@ -62,6 +62,7 @@ erDiagram
     accounts ||--o{ sessions : authenticates
     accounts ||--o{ devices : registers
     accounts ||--o{ subscriptions : holds
+    accounts ||--o{ subscription_transactions : records
     subscriptions ||--o{ subscription_transactions : records
     accounts ||--o{ vocabulary_entries : owns
     vocabulary_entries ||--o{ meanings : has
@@ -96,7 +97,8 @@ APPROVED future:
 
 - Vocabulary: owner + normalized word + source language + target language, including recycled rows according to Phase 10 design
 - Shared dictionary: normalized word + source language + target language
-- Provider event identifiers for subscription processing
+- Provider event identifiers for subscription processing: unique `(provider, provider_event_id)`
+- Occupying subscription rows per owner, subject to Phase 8.1 review
 - Logical question answer acceptance: first valid answer wins
 
 ## Lifecycle and retention

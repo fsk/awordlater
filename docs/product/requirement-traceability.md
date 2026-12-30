@@ -4,6 +4,8 @@ Single source of requirement IDs. Domain documents own the full rule text.
 
 Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
 
+Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
+
 | ID | Description | Approval | Implementation | Phase | Existing reference | Verification |
 |---|---|---|---|---|---|---|
 | MEM-001 | FREE and PREMIUM tiers | APPROVED | PARTIAL | 8 | `accounts.premium` | Entitlement ITs |
@@ -11,9 +13,12 @@ Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
 | MEM-003 | Feature matrix in feature-matrix.md | APPROVED | PARTIAL | 8–16 | quotas 10/10 | Matrix review |
 | MEM-004 | No advertisements | APPROVED | IMPLEMENTED | current | absence of ads | Product review |
 | MEM-005 | Unlimited usage still allows abuse protection | APPROVED | NOT_IMPLEMENTED | 8+ | none | Policy review; limits OPEN |
-| MEM-006 | Replace `accounts.premium` via safe migration | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
+| MEM-006 | Replace `accounts.premium` through a clean transition; drop the column after Java and fixture migration | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
 | MEM-007 | Preserve public `premium` field where required | APPROVED | IMPLEMENTED | 8 | `GET /v1/me` | API contract tests |
-| MEM-008 | Preserve existing Premium accounts in transition | APPROVED | NOT_IMPLEMENTED | 8 | `accounts.premium` | Migration IT |
+| MEM-008 | Preserve existing Premium accounts in transition | SUPERSEDED | NOT_IMPLEMENTED | 8 | historical Phase 7.1 | Historical record only |
+| MEM-009 | Clean transition: no Premium backfill, synthetic Lifetime, LEGACY provider, dual-write, or dual-read | APPROVED | NOT_IMPLEMENTED | 8 | none | Migration and fixture review |
+| MEM-010 | EntitlementService is the single application decision point for membership and features | APPROVED | NOT_IMPLEMENTED | 8 | none | Architecture tests |
+| MEM-011 | Membership changes never reset daily usage counters | APPROVED | NOT_IMPLEMENTED | 8 | `usage_daily` | Downgrade quota ITs |
 | SUB-001 | MockPaymentProvider only in permitted local/test | APPROVED | NOT_IMPLEMENTED | 8 | none | Environment tests |
 | SUB-002 | Production never grants Premium via mock | APPROVED | NOT_IMPLEMENTED | 8 | none | Security tests |
 | SUB-003 | Free to Monthly/Yearly/Lifetime activates immediately | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
@@ -33,6 +38,9 @@ Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
 | SUB-017 | Append-only subscription transactions | APPROVED | NOT_IMPLEMENTED | 8 | none | Persistence ITs |
 | SUB-018 | No `subscription_plan_features` table | APPROVED | NOT_IMPLEMENTED | 8 | none | Schema review |
 | SUB-019 | Do not finalize unapproved prices | APPROVED | NOT_IMPLEMENTED | 8 | none | Review |
+| SUB-020 | Lifetime never auto-renews, never enters grace, never expires through recurring billing | APPROVED | NOT_IMPLEMENTED | 8 | none | Lifecycle tests |
+| SUB-021 | Ending one subscription does not imply FREE if another valid grant exists | APPROVED | NOT_IMPLEMENTED | 8 | none | Entitlement tests |
+| SUB-022 | Entitlement correctness does not depend on a scheduler running at expiry | APPROVED | NOT_IMPLEMENTED | 8 | none | Clock-based tests |
 | DEV-001 | Free 1 device, Premium 3 devices | APPROVED | NOT_IMPLEMENTED | 9 | unlimited sessions | Device ITs |
 | DEV-002 | Same registered device login does not consume extra slot | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
 | DEV-003 | Do not auto-remove devices at the limit | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
@@ -96,6 +104,7 @@ Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
 | CHL-009 | Completion unlocks restricted apps for the local day | APPROVED | NOT_IMPLEMENTED | 13/16 | none | Integration tests |
 | CHL-010 | Notification quota separate from challenge | APPROVED | NOT_IMPLEMENTED | 13/14 | reminder quota | Quota tests |
 | CHL-011 | Do not permanently block apps if questions cannot be generated | APPROVED | NOT_IMPLEMENTED | 13/16 | none | Eligibility tests |
+| CHL-012 | Challenge unlock counts learned accessible entries; study pool still excludes learned words | PROPOSED | NOT_IMPLEMENTED | 13 | none | Eligibility tests after confirmation |
 | NTF-001 | Recurring daily study settings | APPROVED | NOT_IMPLEMENTED | 14 | client plans | Settings ITs |
 | NTF-002 | No weekly/holiday/bootcamp/weekend modes | APPROVED | NOT_IMPLEMENTED | 14 | none | Scope review |
 | NTF-003 | Backend owns schedule, selection, usage, evaluation | APPROVED | PARTIAL | 14 | `PlanService` | Architecture tests |
@@ -127,16 +136,18 @@ Implementation status uses IMPLEMENTED, PARTIAL, or NOT_IMPLEMENTED.
 
 ## Counts
 
-| Prefix | Count |
-|---|---:|
-| MEM | 8 |
-| SUB | 19 |
-| DEV | 10 |
-| VOC | 18 |
-| AI | 11 |
-| LRN | 13 |
-| CHL | 11 |
-| NTF | 15 |
-| OFF | 5 |
-| RST | 8 |
-| Total | 118 |
+| Prefix | Active IDs | Including SUPERSEDED / PROPOSED |
+|---|---:|---:|
+| MEM | 10 APPROVED + 1 SUPERSEDED | 11 |
+| SUB | 22 | 22 |
+| DEV | 10 | 10 |
+| VOC | 18 | 18 |
+| AI | 11 | 11 |
+| LRN | 13 | 13 |
+| CHL | 11 APPROVED + 1 PROPOSED | 12 |
+| NTF | 15 | 15 |
+| OFF | 5 | 5 |
+| RST | 8 | 8 |
+| Total rows |  | 125 |
+
+MEM-008 remains reserved as a SUPERSEDED identifier. It must not be reused for an unrelated requirement.

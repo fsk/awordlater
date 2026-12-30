@@ -27,4 +27,8 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 
 Premium products MONTHLY, YEARLY, and LIFETIME share this Premium column. Offline authorization duration differs by product; see [offline-learning.md](offline-learning.md).
 
-Requirement IDs: MEM-001 through MEM-005 in [requirement-traceability.md](requirement-traceability.md).
+Unlimited daily additions and scheduled questions are commercial unlimited entitlements. They are not boolean feature flags and are not represented as `Integer.MAX_VALUE`. AI remains a finite Premium quota of 50 successful new generations per local day.
+
+Membership changes do not reset the usage counters that implement these daily limits (MEM-011).
+
+Requirement IDs: MEM-001 through MEM-007 and MEM-009 through MEM-011 in [requirement-traceability.md](requirement-traceability.md). MEM-008 is SUPERSEDED.

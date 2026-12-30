@@ -17,3 +17,4 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-005](ADR-005-shared-ai-dictionary-and-caching.md) | Shared AI dictionary and caching | APPROVED with PROPOSED cache |
 | [ADR-006](ADR-006-postgresql-notification-scheduling.md) | PostgreSQL-backed notification scheduling | APPROVED |
 | [ADR-007](ADR-007-offline-entitlement-architecture.md) | Offline entitlement architecture | APPROVED |
+| [ADR-008](ADR-008-clean-premium-transition.md) | Clean transition from `accounts.premium` | APPROVED |

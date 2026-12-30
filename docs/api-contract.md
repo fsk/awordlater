@@ -74,6 +74,7 @@ Synthetic examples only.
 
 - Errors: `401`
 - Ownership: returns only the authenticated account's local-day usage
+- Current implementation reads `accounts.premium`. Phase 8 must keep this JSON field and derive it from entitlement resolution.
 
 ## GET /v1/words
 

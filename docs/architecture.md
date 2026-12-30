@@ -2,7 +2,7 @@
 
 AWordLater is a single Spring Boot 3.5 / Java 21 API.
 
-This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md).
+This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Proposed subscription design is in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
 
 ## Packages
 

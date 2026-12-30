@@ -21,6 +21,13 @@ IMPLEMENTED today:
 - Premium bypasses those caps and still records usage.
 - Lock order is accounts → usage_daily → business rows.
 
+APPROVED target (MEM-011):
+
+- Membership changes never reset daily usage counters.
+- Remaining finite quota is `max(0, limit - used)`.
+- Unlimited entitlement is explicit and is not encoded as `Integer.MAX_VALUE`.
+- Future lock order must stay consistent with account locking. Phase 8.1 proposes accounts → subscriptions → subscription_transactions → usage_daily → business rows. See [../design/subscription/06-concurrency-and-idempotency.md](../design/subscription/06-concurrency-and-idempotency.md).
+
 Target usage metrics must distinguish word additions, new scheduled vocabulary questions, AI generations, and Daily Challenge progress. Those counters do not all need to live in one table.
 
 Details: [notifications.md](notifications.md), [daily-challenge.md](daily-challenge.md), [ai-assistant.md](ai-assistant.md).
@@ -28,6 +35,12 @@ Details: [notifications.md](notifications.md), [daily-challenge.md](daily-challe
 ## Membership
 
 See [membership-and-subscriptions.md](membership-and-subscriptions.md) and [feature-matrix.md](feature-matrix.md).
+
+APPROVED:
+
+- Subscriptions are the source of truth for paid rights.
+- EntitlementService is the single application decision point after Phase 8.
+- `accounts.premium` is removed by a clean transition. Existing test Premium flags are not backfilled.
 
 ## Vocabulary
 

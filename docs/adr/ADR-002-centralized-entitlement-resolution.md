@@ -2,6 +2,7 @@
 
 - Status: APPROVED
 - Date: 2026-12-30
+- Updated: 2026-12-30 (Phase 7.2)
 
 ## Context
 
@@ -9,12 +10,15 @@ Premium is currently `accounts.premium`. The target product has two tiers, three
 
 ## Decision
 
-Resolve paid rights through a centralized entitlement service. Subscriptions are the business source of truth. Model numeric limits separately from boolean features. Do not add a `subscription_plan_features` table. Avoid unnecessary persisted entitlement duplication.
+Resolve paid rights through a centralized entitlement service. Subscriptions are the business source of truth. `EntitlementService` is the single application-level decision point. Model numeric limits separately from boolean features. Do not add a `subscription_plan_features` table. Avoid unnecessary persisted entitlement duplication.
 
-Preserve existing Premium accounts and the public `premium` response field during migration. Do not modify `accounts.premium` in Phase 7.1.
+Do not authorize with a fallback such as `account.premium() || subscription.isActive()`. Preserve the public `premium` response field. Derive that field from effective entitlement.
+
+The Phase 7.1 instruction to preserve existing Premium accounts during migration is SUPERSEDED by [ADR-008](ADR-008-clean-premium-transition.md). Do not modify `accounts.premium` in documentation-only work.
 
 ## Consequences
 
-- Feature checks must not scatter new boolean reads of `accounts.premium` after Phase 8.
-- Compatibility work is required for `/v1/me`.
-- Physical schema remains OPEN until Phase 8 review.
+- Feature checks must not scatter new boolean reads of `accounts.premium`.
+- Session principals must not become a long-lived Premium cache.
+- `/v1/me.premium` remains a derived public field.
+- Physical schema remains a Phase 8.1 proposal under OD-010 until implementation review.

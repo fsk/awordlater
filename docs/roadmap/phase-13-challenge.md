@@ -30,7 +30,7 @@ Challenge status, question fetch, answer submit. Online responses must not inclu
 
 ## Business invariants
 
-CHL-001–CHL-011, LRN-011–LRN-013. Free target 10. Premium configurable. Local-day reset. Logical question counts once. In-app questions can complete the challenge even if notification quota is exhausted.
+CHL-001–CHL-011, LRN-011–LRN-013. Free target 10. Premium configurable. Local-day reset. Logical question counts once. In-app questions can complete the challenge even if notification quota is exhausted. CHL-012 / PR-003 remain PROPOSED until product confirmation.
 
 ## Unit tests
 

@@ -51,6 +51,7 @@ Product specifications and the implementation roadmap are written in English.
 | Current architecture | [docs/architecture.md](docs/architecture.md) |
 | Current API contract | [docs/api-contract.md](docs/api-contract.md) |
 | Target design | [docs/design/target-architecture.md](docs/design/target-architecture.md) |
+| Subscription design | [docs/design/subscription/README.md](docs/design/subscription/README.md) |
 | Gap analysis | [docs/design/current-state-gap-analysis.md](docs/design/current-state-gap-analysis.md) |
 | Roadmap | [docs/roadmap/README.md](docs/roadmap/README.md) |
 | ADRs | [docs/adr/README.md](docs/adr/README.md) |

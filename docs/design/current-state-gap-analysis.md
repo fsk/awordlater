@@ -10,7 +10,7 @@ The backend is a working vocabulary API with quotas and client-created reminder 
 
 | Area | Current IMPLEMENTED | Target APPROVED | Gap |
 |---|---|---|---|
-| Membership | `accounts.premium` boolean | Subscriptions + entitlements | Phase 8 |
+| Membership | `accounts.premium` boolean | Subscriptions + EntitlementService; clean drop of the boolean | Phase 8 |
 | Payments | None | Mock provider, later stores | Phase 8 |
 | Devices | Unbounded sessions | Free 1 / Premium 3 | Phase 9 |
 | Vocabulary | Optional `language` string | Source/target BCP 47 pairs | Phase 10 |
@@ -66,11 +66,15 @@ Already documented in Phase 7 review: no TLS in local Compose, no login rate lim
 1. Current `language` is optional free text; target requires source and target languages.
 2. Current delete is permanent; target is recycle-then-purge.
 3. Current words are not unique; target uniqueness needs normalization (OD-001).
-4. Current `GET /v1/me.premium` must survive entitlement migration (MEM-007).
+4. Current `GET /v1/me.premium` must survive entitlement migration (MEM-007). The boolean column itself is not preserved as an authorization source (MEM-006, MEM-009). Existing test Premium flags are not backfilled.
 5. Current reminder charge happens at plan creation; target charges new scheduled questions and must not multiply by device count.
 6. Current sessions are not device-limited.
 7. Current error bodies are empty; some target flows need richer client payloads.
 8. `AGENTS.md` currently requires preserving quotas and plan replay; later phases must update that rule only when the approved contract changes.
+
+## Premium transition
+
+APPROVED: clean transition. No customer Premium grants exist. Do not add a compatibility read of `accounts.premium` after entitlement resolution lands. Fixture updates belong to the implementation phase that removes the column.
 
 ## Historical documentation
 

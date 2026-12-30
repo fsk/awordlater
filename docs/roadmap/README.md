@@ -1,10 +1,10 @@
 # Implementation roadmap
 
-Phase 7.1 produced this documentation. Do not start a later phase until its entry criteria are met. Do not implement multiple future phases in one change unless an approved plan says so.
+Phase 7.1 produced this documentation. Phase 7.2 corrected review findings. Phase 8.1 produced the subscription design. Do not start a later phase until its entry criteria are met. Do not implement multiple future phases in one change unless an approved plan says so.
 
 | Phase | Document | Depends on |
 |---|---|---|
-| 8 | [phase-08-membership.md](phase-08-membership.md) | Phase 7.1 docs |
+| 8 | [phase-08-membership.md](phase-08-membership.md) | Phase 7.2 docs and Phase 8.1 design |
 | 9 | [phase-09-devices.md](phase-09-devices.md) | Phase 8 entitlements |
 | 10 | [phase-10-vocabulary.md](phase-10-vocabulary.md) | Phase 8 language-pair limits |
 | 11 | [phase-11-ai-assistant.md](phase-11-ai-assistant.md) | Phase 8 Premium, Phase 10 language model |
@@ -16,7 +16,7 @@ Phase 7.1 produced this documentation. Do not start a later phase until its entr
 
 ## Cross-phase dependencies and conflicts
 
-- Phase 8 must preserve `GET /v1/me.premium` and existing Premium accounts.
+- Phase 8 must preserve `GET /v1/me.premium`. Existing test Premium flags are not preserved (MEM-009).
 - Phase 9 device limits interact with Phase 8 downgrade and Phase 15 offline revocation delay.
 - Phase 10 language-pair downgrade interacts with Phase 8 Premium expiry and Phase 13 challenge eligibility.
 - Phase 11 AI quota is independent of Phase 10 word-addition quota.

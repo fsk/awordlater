@@ -27,7 +27,7 @@ Native clients own UI, TTS, local notifications when offline, and platform restr
 
 IMPLEMENTED: `account`, `word`, `plan`, `usage`, `shared`.
 
-PROPOSED future feature packages, names not finalized: subscription or entitlement, device, learning, challenge, notification, dictionary, offline.
+PROPOSED future feature packages, names not finalized: `subscription` (including membership and entitlement resolution), device, learning, challenge, notification, dictionary, offline. Phase 8.1 package proposal: [subscription/README.md](subscription/README.md).
 
 Keep feature-based packages. Do not introduce generic service hierarchies, generic CRUD frameworks, unnecessary use-case interfaces, or premature microservices.
 
@@ -81,6 +81,7 @@ A structured error envelope remains future work: [../future-error-response.md](.
 Conceptual, not implemented:
 
 - Entitlement resolution: [entitlement-architecture.md](entitlement-architecture.md)
+- Subscription architecture: [subscription/README.md](subscription/README.md)
 - Shared AI dictionary: [ai-dictionary-architecture.md](ai-dictionary-architecture.md)
 - Notification scheduling: [notification-architecture.md](notification-architecture.md)
 - Conceptual data model: [conceptual-data-model.md](conceptual-data-model.md)

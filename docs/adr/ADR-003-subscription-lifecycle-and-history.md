@@ -13,6 +13,8 @@ Store subscription lifecycle state separately from append-only subscription tran
 
 Approved mock-provider lifecycle, grace, and refund rules are specified in [../product/membership-and-subscriptions.md](../product/membership-and-subscriptions.md). Prices are not finalized.
 
+Lifetime never enters recurring grace and never expires through recurring billing. Ending one subscription recalculates entitlement from remaining valid grants.
+
 ## Consequences
 
 - History is retained when entitlements are recalculated.
