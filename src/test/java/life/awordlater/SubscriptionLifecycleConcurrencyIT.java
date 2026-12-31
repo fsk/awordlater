@@ -56,6 +56,9 @@ class SubscriptionLifecycleConcurrencyIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired MutableClockConfiguration.MutableClock clock;
 
+  @Autowired
+  life.awordlater.subscription.service.SubscriptionPurchaseRequestService purchaseRequests;
+
   @BeforeEach
   void resetClock() {
     clock.setInstant(java.time.Instant.parse("2026-01-15T12:00:00Z"));
@@ -386,6 +389,39 @@ class SubscriptionLifecycleConcurrencyIT {
     assertThat(refundedAmount(ownerId)).isEqualByComparingTo("9.9900");
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
     assertThat(occupyingCount(ownerId)).isZero();
+  }
+
+  @Test
+  void failedRetryRacingAnActiveReservationDoesNotChargeTwice() throws Exception {
+    UUID ownerId = owner();
+    subscriptions.failPurchase(ownerId, "fail-a-" + ownerId, SubscriptionPlan.MONTHLY);
+    purchaseRequests.reserve(
+        new life.awordlater.subscription.model.PurchaseRequest(
+            ownerId, "active-b-" + ownerId, SubscriptionPlan.MONTHLY));
+    int before = mockPayments.chargeCount();
+    int invocations = mockPayments.purchaseInvocations();
+    Outcome outcome =
+        run(
+            4,
+            () -> subscriptions.purchase(ownerId, "fail-a-" + ownerId, SubscriptionPlan.MONTHLY));
+    assertThat(outcome.conflicts).isEqualTo(4);
+    assertThat(outcome.unexpected).isEmpty();
+    assertThat(mockPayments.chargeCount()).isEqualTo(before);
+    assertThat(mockPayments.purchaseInvocations()).isEqualTo(invocations);
+    assertThat(occupyingCount(ownerId)).isZero();
+  }
+
+  @Test
+  void concurrentFailedRetriesChargeOnce() throws Exception {
+    UUID ownerId = owner();
+    subscriptions.failPurchase(ownerId, "retry-" + ownerId, SubscriptionPlan.MONTHLY);
+    int before = mockPayments.chargeCount();
+    Outcome outcome =
+        run(4, () -> subscriptions.purchase(ownerId, "retry-" + ownerId, SubscriptionPlan.MONTHLY));
+    assertThat(outcome.applied + outcome.replayed).isEqualTo(4);
+    assertThat(outcome.unexpected).isEmpty();
+    assertThat(mockPayments.chargeCount()).isEqualTo(before + 1);
+    assertThat(occupyingCount(ownerId)).isEqualTo(1);
   }
 
   @Test

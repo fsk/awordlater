@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +51,9 @@ public class SubscriptionEventApplicator {
   @Transactional
   public EventProcessingResult apply(UUID ownerId, VerifiedPaymentEvent event) {
     requireMockAccess(event);
+    if (FinancialEquivalencePolicy.missingMandatoryPaymentIdentity(event)) {
+      throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+    }
     accountLocks.lockRequired(ownerId);
     Instant now = clock.instant();
     var existing =
@@ -332,11 +337,6 @@ public class SubscriptionEventApplicator {
     }
     BigDecimal refundAmount =
         RefundAccountingPolicy.resolveFullRefundAmount(remaining, event.amount());
-    boolean latestPayment = isCurrentPeriodPayment(subscription, original);
-    if (latestPayment && subscription.getStatus() != SubscriptionStatus.REVOKED) {
-      subscription.refundIncludingSuperseded(now);
-      subscriptions.saveAndFlush(subscription);
-    }
     history.refund(
         ownerId,
         subscription.getId(),
@@ -345,11 +345,7 @@ public class SubscriptionEventApplicator {
         original.getCurrency(),
         now,
         original.getId());
-    if (latestPayment
-        && subscription.isLifetime()
-        && subscription.getReplacesSubscriptionId() != null) {
-      restorePrevious(ownerId, subscription, now);
-    }
+    applyRefundConsequences(ownerId, original, now);
     return applied(subscription.getId(), event);
   }
 
@@ -399,28 +395,102 @@ public class SubscriptionEventApplicator {
         now,
         original.getId());
     if (fullyRefunded) {
-      applyFullRefundConsequences(ownerId, original, now);
+      applyRefundConsequences(ownerId, original, now);
     }
     return applied(original.getSubscriptionId(), event);
   }
 
-  private void applyFullRefundConsequences(
+  private void applyRefundConsequences(
       UUID ownerId, SubscriptionTransactionEntity original, Instant now) {
     SubscriptionEntity subscription =
         subscriptions
             .findByIdAndOwnerId(original.getSubscriptionId(), ownerId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
-    if (!isCurrentPeriodPayment(subscription, original)) {
+    if (subscription.getStatus() == SubscriptionStatus.REVOKED) {
       return;
     }
-    if (subscription.getStatus() != SubscriptionStatus.REFUNDED
-        && subscription.getStatus() != SubscriptionStatus.REVOKED) {
-      subscription.refundIncludingSuperseded(now);
-      subscriptions.saveAndFlush(subscription);
+    if (original.getEventType() == SubscriptionEventType.LIFETIME_ACTIVATED
+        || coverageIncomplete(subscription.getId())) {
+      if (original.getEventType() != SubscriptionEventType.LIFETIME_ACTIVATED
+          && !isCurrentPeriodPayment(subscription, original)) {
+        return;
+      }
+      if (subscription.getStatus() != SubscriptionStatus.REFUNDED) {
+        subscription.refundIncludingSuperseded(now);
+        subscriptions.saveAndFlush(subscription);
+      }
+      if (subscription.isLifetime() && subscription.getReplacesSubscriptionId() != null) {
+        restorePrevious(ownerId, subscription, now);
+      }
+      return;
     }
-    if (subscription.isLifetime() && subscription.getReplacesSubscriptionId() != null) {
-      restorePrevious(ownerId, subscription, now);
+    PaymentCoveragePolicy.CoverageWindow window =
+        PaymentCoveragePolicy.remainingWindow(remainingCoverages(subscription.getId()), now);
+    if (!window.present()) {
+      if (subscription.getStatus() != SubscriptionStatus.REFUNDED) {
+        subscription.refundIncludingSuperseded(now);
+        subscriptions.saveAndFlush(subscription);
+      }
+      return;
     }
+    SubscriptionPlan unpaidPlan =
+        subscription.getPendingPlan() != null && !subscription.isPendingPlanConfirmed()
+            ? subscription.getPendingPlan()
+            : null;
+    subscription.alignPaidCoverage(
+        window.plan(),
+        window.startedAt(),
+        window.expiresAt(),
+        window.currentPeriodStart(),
+        window.pendingPlan(),
+        window.pendingPlanEffectiveAt(),
+        window.pendingPlanConfirmed(),
+        window.coverageGapStartAt(),
+        window.coverageGapEndAt());
+    if (unpaidPlan != null && window.pendingPlan() == null && subscription.getExpiresAt() != null) {
+      subscription.schedulePlanChange(unpaidPlan, subscription.getExpiresAt());
+    }
+    subscriptions.saveAndFlush(subscription);
+  }
+
+  private boolean coverageIncomplete(UUID subscriptionId) {
+    return transactions
+        .findBySubscriptionIdAndStatusAndEventTypeIn(
+            subscriptionId, SubscriptionTransactionStatus.APPLIED, PAYMENT_EVENTS)
+        .stream()
+        .anyMatch(
+            payment ->
+                payment.getEventType() != SubscriptionEventType.LIFETIME_ACTIVATED
+                    && (payment.getCoverageStartAt() == null
+                        || payment.getCoverageEndAt() == null
+                        || payment.getPurchasedPlan() == null));
+  }
+
+  private List<PaymentCoverage> remainingCoverages(UUID subscriptionId) {
+    List<SubscriptionTransactionEntity> payments =
+        transactions.findBySubscriptionIdAndStatusAndEventTypeIn(
+            subscriptionId, SubscriptionTransactionStatus.APPLIED, PAYMENT_EVENTS);
+    List<PaymentCoverage> coverages = new ArrayList<>();
+    for (SubscriptionTransactionEntity payment : payments) {
+      Instant start = payment.getCoverageStartAt();
+      SubscriptionPlan plan = payment.getPurchasedPlan();
+      if (start == null && payment.getEventType() == SubscriptionEventType.LIFETIME_ACTIVATED) {
+        start = payment.getOccurredAt();
+        plan = SubscriptionPlan.LIFETIME;
+      }
+      if (start == null || plan == null) {
+        continue;
+      }
+      boolean fullyRefunded =
+          payment.getAmount() != null
+              && RefundAccountingPolicy.remaining(payment.getAmount(), refundedAmount(payment))
+                      .signum()
+                  <= 0;
+      coverages.add(
+          new PaymentCoverage(
+              payment.getId(), start, payment.getCoverageEndAt(), plan, fullyRefunded));
+    }
+    return coverages;
   }
 
   private EventProcessingResult revoke(UUID ownerId, VerifiedPaymentEvent event, Instant now) {
@@ -553,36 +623,10 @@ public class SubscriptionEventApplicator {
     if (!stored.getOwnerId().equals(ownerId)) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND);
     }
-    if (financiallyEquivalent(stored, event)) {
+    if (FinancialEquivalencePolicy.equivalent(stored, event)) {
       return ignored(ownerId, event, now, stored.getSubscriptionId());
     }
     throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
-  }
-
-  private static boolean financiallyEquivalent(
-      SubscriptionTransactionEntity stored, VerifiedPaymentEvent event) {
-    boolean refund =
-        stored.getEventType() == SubscriptionEventType.REFUND_FULL
-            || stored.getEventType() == SubscriptionEventType.REFUND_PARTIAL;
-    if (refund) {
-      return Objects.equals(stored.getProviderTransactionId(), event.providerTransactionId())
-          && Objects.equals(stored.getEventType(), event.eventType())
-          && Objects.equals(
-              stored.getOriginalProviderTransactionId(), event.originalProviderTransactionId())
-          && (event.amount() == null || amountsEqual(stored.getAmount(), event.amount()))
-          && (event.currency() == null || Objects.equals(stored.getCurrency(), event.currency()));
-    }
-    return Objects.equals(stored.getProviderTransactionId(), event.providerTransactionId())
-        && Objects.equals(stored.getEventType(), event.eventType())
-        && amountsEqual(stored.getAmount(), event.amount())
-        && Objects.equals(stored.getCurrency(), event.currency());
-  }
-
-  private static boolean amountsEqual(BigDecimal left, BigDecimal right) {
-    if (left == null || right == null) {
-      return left == null && right == null;
-    }
-    return left.compareTo(right) == 0;
   }
 
   private static EventProcessingResult applied(UUID subscriptionId, VerifiedPaymentEvent event) {

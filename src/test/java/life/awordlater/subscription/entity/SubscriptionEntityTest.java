@@ -432,4 +432,67 @@ class SubscriptionEntityTest {
                     .renew(MONTH_END, START, SubscriptionPlan.MONTHLY, MONTH_END))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void paidCoverageRealignmentKeepsGapsAndConfirmedPendingPlans() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-gap", START, MONTH_END);
+    Instant march = Instant.parse("2026-03-01T12:00:00Z");
+    Instant april = Instant.parse("2026-04-01T12:00:00Z");
+    monthly.alignPaidCoverage(
+        SubscriptionPlan.MONTHLY, START, april, START, null, null, false, MONTH_END, march);
+    assertThat(monthly.grantsPremiumAt(START)).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isFalse();
+    assertThat(monthly.grantsPremiumAt(march.minusNanos(1_000))).isFalse();
+    assertThat(monthly.grantsPremiumAt(march)).isTrue();
+    monthly.alignPaidCoverage(
+        SubscriptionPlan.MONTHLY,
+        START,
+        Instant.parse("2027-02-01T12:00:00Z"),
+        START,
+        SubscriptionPlan.YEARLY,
+        MONTH_END,
+        true,
+        null,
+        null);
+    assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
+    assertThat(monthly.isPendingPlanConfirmed()).isTrue();
+    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
+    monthly.alignPaidCoverage(
+        SubscriptionPlan.MONTHLY, START, MONTH_END, START, null, null, false, null, null);
+    assertThat(monthly.getPendingPlan()).isNull();
+    monthly.renew(
+        MONTH_END, Instant.parse("2027-02-01T12:00:00Z"), SubscriptionPlan.YEARLY, MONTH_END);
+    assertThat(monthly.getCoverageGapStartAt()).isNull();
+    assertThat(monthly.getPendingPlan()).isNull();
+    SubscriptionEntity gapped =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-g2", START, MONTH_END);
+    gapped.alignPaidCoverage(
+        SubscriptionPlan.MONTHLY, START, april, START, null, null, false, MONTH_END, march);
+    gapped.renew(march, april, SubscriptionPlan.MONTHLY, march);
+    assertThat(gapped.getCoverageGapStartAt()).isNull();
+    SubscriptionEntity grace =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-gr", START, MONTH_END);
+    grace.enterGracePeriod(GRACE_END);
+    assertThat(grace.grantsPremiumAt(MONTH_END)).isTrue();
+    grace.alignPaidCoverage(
+        SubscriptionPlan.MONTHLY, START, april, START, null, null, false, MONTH_END, march);
+    assertThat(grace.grantsPremiumAt(MONTH_END)).isFalse();
+    SubscriptionEntity expired =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-x", START, MONTH_END);
+    expired.expire(MONTH_END);
+    assertThatThrownBy(
+            () ->
+                expired.alignPaidCoverage(
+                    SubscriptionPlan.MONTHLY,
+                    START,
+                    MONTH_END,
+                    START,
+                    null,
+                    null,
+                    false,
+                    null,
+                    null))
+        .isInstanceOf(IllegalStateException.class);
+  }
 }

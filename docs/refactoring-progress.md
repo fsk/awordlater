@@ -54,6 +54,7 @@ The project has never been deployed. Development continues on a clean schema.
 | 8.3 Entitlement resolution | COMPLETED | V13 integrity corrections, membership models, EntitlementService, and R-18–R-24. Public API still uses `accounts.premium`. |
 | 8.4 Subscription lifecycle | COMPLETED | V14 lifecycle integrity, SubscriptionService, MockPaymentProvider, and R-25–R-31. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
 | 8.4.1 Subscription lifecycle hardening | COMPLETED | V15 financial integrity and R-32–R-41. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
+| 8.4.2 Subscription financial consistency | COMPLETED | V16 payment coverage, paid plan transitions, purchase attempt fencing, and R42–R49. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
 
 ## Phase 3.1 review findings
 

@@ -37,4 +37,10 @@ public interface PaymentProvider {
       Instant occurredAt);
 
   VerifiedPaymentEvent revoke(String providerSubscriptionId, Instant occurredAt);
+
+  String fullRefundTransactionId(String originalTransactionId);
+
+  String partialRefundTransactionId(String originalTransactionId, String refundRequestId);
+
+  String revokeTransactionId(String providerSubscriptionId);
 }

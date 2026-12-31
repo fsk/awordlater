@@ -77,7 +77,7 @@ V15 adds:
 - `uq_subscription_transactions_applied_refund`
 - pending-plan check relaxed so a confirmed future period may extend `expires_at` past `pending_plan_effective_at`
 
-V1–V14 were not edited. `accounts.premium` remains. The future drop is V16.
+V1–V14 were not edited. `accounts.premium` remains. The future drop is V17.
 
 ## SQL measurements
 
@@ -116,5 +116,5 @@ PIT generated 516 mutations and killed 506 (98%). `PurchaseEligibilityPolicy` ki
 ## Phase 8.5 prerequisites
 
 - Keep V1–V15 immutable.
-- Drop `accounts.premium` only in V16 after public callers use `EntitlementService`.
+- Drop `accounts.premium` only in V17 after public callers use `EntitlementService`.
 - Do not treat mock refund or reservation policy as finalized store policy.

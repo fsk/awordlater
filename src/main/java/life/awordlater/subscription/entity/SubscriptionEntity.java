@@ -64,6 +64,15 @@ public class SubscriptionEntity extends VersionedEntity {
   @Column(name = "pending_plan_effective_at")
   private Instant pendingPlanEffectiveAt;
 
+  @Column(name = "pending_plan_confirmed", nullable = false)
+  private boolean pendingPlanConfirmed;
+
+  @Column(name = "coverage_gap_start_at")
+  private Instant coverageGapStartAt;
+
+  @Column(name = "coverage_gap_end_at")
+  private Instant coverageGapEndAt;
+
   @Column(name = "revoked_at")
   private Instant revokedAt;
 
@@ -167,8 +176,9 @@ public class SubscriptionEntity extends VersionedEntity {
   public boolean grantsPremiumAt(Instant at) {
     Objects.requireNonNull(at, "at");
     return switch (status) {
-      case ACTIVE -> isWithinPaidPeriod(at);
-      case GRACE_PERIOD -> isWithinPaidPeriod(at) || isWithinGrace(at);
+      case ACTIVE -> isWithinPaidPeriod(at) && !isWithinCoverageGap(at);
+      case GRACE_PERIOD ->
+          (isWithinPaidPeriod(at) && !isWithinCoverageGap(at)) || isWithinGrace(at);
       case PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED -> false;
     };
   }
@@ -282,13 +292,53 @@ public class SubscriptionEntity extends VersionedEntity {
     this.expiresAt = periodEnd;
     this.status = SubscriptionStatus.ACTIVE;
     this.gracePeriodUntil = null;
+    clearCoverageGap();
     if (nextPlan != this.plan && evaluatedAt.isBefore(periodStart)) {
       this.pendingPlan = nextPlan;
       this.pendingPlanEffectiveAt = periodStart;
+      this.pendingPlanConfirmed = true;
       return;
     }
     this.plan = nextPlan;
     clearPendingPlan();
+  }
+
+  public void alignPaidCoverage(
+      SubscriptionPlan plan,
+      Instant startedAt,
+      Instant expiresAt,
+      Instant currentPeriodStart,
+      SubscriptionPlan pendingPlan,
+      Instant pendingPlanEffectiveAt,
+      boolean pendingPlanConfirmed,
+      Instant coverageGapStartAt,
+      Instant coverageGapEndAt) {
+    Objects.requireNonNull(plan, "plan");
+    Objects.requireNonNull(startedAt, "startedAt");
+    Objects.requireNonNull(currentPeriodStart, "currentPeriodStart");
+    if (status != SubscriptionStatus.ACTIVE
+        && status != SubscriptionStatus.GRACE_PERIOD
+        && status != SubscriptionStatus.REFUNDED) {
+      throw new IllegalStateException(
+          "only occupying or refunded subscriptions can realign coverage");
+    }
+    this.plan = plan;
+    this.startedAt = startedAt;
+    this.expiresAt = expiresAt;
+    this.currentPeriodStart = currentPeriodStart;
+    this.status = SubscriptionStatus.ACTIVE;
+    this.gracePeriodUntil = null;
+    this.refundedAt = null;
+    if (pendingPlan == null) {
+      clearPendingPlan();
+      replaceCoverageGap(coverageGapStartAt, coverageGapEndAt);
+      return;
+    }
+    this.pendingPlan = pendingPlan;
+    this.pendingPlanEffectiveAt =
+        Objects.requireNonNull(pendingPlanEffectiveAt, "pendingPlanEffectiveAt");
+    this.pendingPlanConfirmed = pendingPlanConfirmed;
+    replaceCoverageGap(coverageGapStartAt, coverageGapEndAt);
   }
 
   public SubscriptionPlan effectivePlanAt(Instant at) {
@@ -380,6 +430,7 @@ public class SubscriptionEntity extends VersionedEntity {
     }
     this.pendingPlan = pendingPlan;
     this.pendingPlanEffectiveAt = effectiveAt;
+    this.pendingPlanConfirmed = false;
   }
 
   public void revoke(Instant revokedAt) {
@@ -402,6 +453,27 @@ public class SubscriptionEntity extends VersionedEntity {
 
   private boolean isWithinPaidPeriod(Instant at) {
     return !at.isBefore(startedAt) && (expiresAt == null || at.isBefore(expiresAt));
+  }
+
+  private boolean isWithinCoverageGap(Instant at) {
+    return coverageGapStartAt != null
+        && coverageGapEndAt != null
+        && !at.isBefore(coverageGapStartAt)
+        && at.isBefore(coverageGapEndAt);
+  }
+
+  private void replaceCoverageGap(Instant gapStart, Instant gapEnd) {
+    if (gapStart == null && gapEnd == null) {
+      clearCoverageGap();
+      return;
+    }
+    this.coverageGapStartAt = Objects.requireNonNull(gapStart, "coverageGapStartAt");
+    this.coverageGapEndAt = Objects.requireNonNull(gapEnd, "coverageGapEndAt");
+  }
+
+  private void clearCoverageGap() {
+    this.coverageGapStartAt = null;
+    this.coverageGapEndAt = null;
   }
 
   private boolean isWithinGrace(Instant at) {
@@ -444,6 +516,7 @@ public class SubscriptionEntity extends VersionedEntity {
   private void clearPendingPlan() {
     this.pendingPlan = null;
     this.pendingPlanEffectiveAt = null;
+    this.pendingPlanConfirmed = false;
   }
 
   private static UUID requireOwner(UUID ownerId) {

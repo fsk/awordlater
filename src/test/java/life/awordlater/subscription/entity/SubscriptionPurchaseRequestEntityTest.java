@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import life.awordlater.subscription.model.PurchaseClaimResult;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.PurchaseRequestStatus;
 import life.awordlater.subscription.model.SubscriptionEventType;
@@ -65,9 +66,38 @@ class SubscriptionPurchaseRequestEntityTest {
             NOW,
             NOW.plusSeconds(900));
     stored.markFailed();
+    UUID previousAttempt = stored.getAttemptId();
     stored.reopenFailed(NOW, NOW.plusSeconds(1800));
     assertThat(stored.getStatus()).isEqualTo(PurchaseRequestStatus.ACCEPTED);
     assertThat(stored.getProviderEventId()).isNull();
+    assertThat(stored.getAttemptId()).isNotEqualTo(previousAttempt);
+    assertThat(stored.claim(previousAttempt, NOW)).isEqualTo(PurchaseClaimResult.REJECTED);
+  }
+
+  @Test
+  void claimRejectsExpiredUnclaimedReservationsAndStaleAttempts() {
+    PurchaseRequest request = new PurchaseRequest(OWNER, "req-c", SubscriptionPlan.MONTHLY);
+    SubscriptionPurchaseRequestEntity stored =
+        SubscriptionPurchaseRequestEntity.accept(
+            OWNER,
+            request.requestId(),
+            request.plan(),
+            SubscriptionProvider.MOCK,
+            request.fingerprint(),
+            NOW,
+            NOW.plusSeconds(900));
+    assertThat(stored.claim(stored.getAttemptId(), NOW.plusSeconds(900)))
+        .isEqualTo(PurchaseClaimResult.REJECTED);
+    assertThat(stored.claim(UUID.randomUUID(), NOW)).isEqualTo(PurchaseClaimResult.REJECTED);
+    assertThat(stored.claim(stored.getAttemptId(), NOW)).isEqualTo(PurchaseClaimResult.ACQUIRED);
+    assertThat(stored.claim(stored.getAttemptId(), NOW.plusSeconds(1)))
+        .isEqualTo(PurchaseClaimResult.ALREADY_CLAIMED);
+    UUID stale = stored.getAttemptId();
+    stored.markFailed();
+    stored.reopenFailed(NOW.plusSeconds(2), NOW.plusSeconds(1800));
+    assertThatThrownBy(() -> stored.markCharged(stale, monthlyEvent()))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> stored.markFailed(stale)).isInstanceOf(IllegalStateException.class);
   }
 
   @Test

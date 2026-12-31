@@ -156,13 +156,13 @@ class FlywaySchemaMigrationIT {
   @Autowired Flyway flyway;
 
   @Test
-  void emptyDatabaseAppliesFifteenSuccessfulMigrations() {
+  void emptyDatabaseAppliesSixteenSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(15);
+    assertThat(applied).hasSize(16);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
-            "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15");
+            "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -180,7 +180,8 @@ class FlywaySchemaMigrationIT {
             "V12__create_subscription_indexes.sql",
             "V13__strengthen_subscription_integrity.sql",
             "V14__subscription_lifecycle_integrity.sql",
-            "V15__strengthen_subscription_financial_integrity.sql");
+            "V15__strengthen_subscription_financial_integrity.sql",
+            "V16__associate_payment_coverage_and_purchase_attempts.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -274,7 +275,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("15");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("16");
   }
 
   @Test
@@ -290,7 +291,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(15);
+      assertThat(restartedFlyway.info().applied()).hasSize(16);
     }
   }
 

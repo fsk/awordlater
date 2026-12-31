@@ -43,6 +43,12 @@ public interface PaymentProvider {
       Instant occurredAt);
 
   VerifiedPaymentEvent revoke(String providerSubscriptionId, Instant occurredAt);
+
+  String fullRefundTransactionId(String originalTransactionId);
+
+  String partialRefundTransactionId(String originalTransactionId, String refundRequestId);
+
+  String revokeTransactionId(String providerSubscriptionId);
 }
 ```
 
@@ -112,6 +118,10 @@ Local developers simulate purchases through automated tests that call `Subscript
 ## Logging
 
 Log provider, event id, event type, owner id, and outcome. Do not log raw provider payloads, tokens, or payment secrets.
+
+## Mock idempotency
+
+The mock provider keys purchase replay by reservation id, partial refund replay by refund request id, and full refund or revoke replay by the original financial identity. Reusing a key with an equivalent command returns the original event, including the original occurrence timestamp. Reusing a key with a different amount, original transaction, owner subscription, or plan raises `EVENT_PAYLOAD_CONFLICT`. Invalid commands are rejected before a cached result is returned. The in-memory cache is process-local. After restart, application replay reuses the persisted occurrence timestamp so the stored fingerprint still matches.
 
 ## Prices
 

@@ -16,6 +16,7 @@ import life.awordlater.subscription.model.SubscriptionEventFingerprint;
 import life.awordlater.subscription.model.SubscriptionEventOrigin;
 import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionMoney;
+import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionTransactionStatus;
 import lombok.AccessLevel;
@@ -82,6 +83,19 @@ public class SubscriptionTransactionEntity extends BaseEntity {
   @Column(name = "original_provider_transaction_id", length = 128)
   private String originalProviderTransactionId;
 
+  @Column(name = "coverage_start_at")
+  private Instant coverageStartAt;
+
+  @Column(name = "coverage_end_at")
+  private Instant coverageEndAt;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "purchased_plan", length = 16)
+  private SubscriptionPlan purchasedPlan;
+
+  @Column(name = "provider_subscription_id", length = 128)
+  private String providerSubscriptionId;
+
   @Builder
   private SubscriptionTransactionEntity(
       UUID ownerId,
@@ -98,7 +112,11 @@ public class SubscriptionTransactionEntity extends BaseEntity {
       Instant occurredAt,
       Instant recordedAt,
       UUID originalTransactionId,
-      String originalProviderTransactionId) {
+      String originalProviderTransactionId,
+      Instant coverageStartAt,
+      Instant coverageEndAt,
+      SubscriptionPlan purchasedPlan,
+      String providerSubscriptionId) {
     this.ownerId = Objects.requireNonNull(ownerId, "ownerId");
     this.subscriptionId = subscriptionId;
     this.provider = Objects.requireNonNull(provider, "provider");
@@ -118,6 +136,11 @@ public class SubscriptionTransactionEntity extends BaseEntity {
     this.originalProviderTransactionId =
         ProviderIdentifier.optional(
             originalProviderTransactionId, "original provider transaction id");
+    this.coverageStartAt = coverageStartAt;
+    this.coverageEndAt = coverageEndAt;
+    this.purchasedPlan = purchasedPlan;
+    this.providerSubscriptionId =
+        ProviderIdentifier.optional(providerSubscriptionId, "provider subscription id");
     requireSubscriptionWhenNeeded();
   }
 

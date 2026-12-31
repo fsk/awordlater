@@ -62,6 +62,16 @@ public interface SubscriptionTransactionRepository
           SubscriptionTransactionStatus status,
           Collection<SubscriptionEventType> eventTypes);
 
+  java.util.List<SubscriptionTransactionEntity> findBySubscriptionIdAndStatusAndEventTypeIn(
+      UUID subscriptionId,
+      SubscriptionTransactionStatus status,
+      Collection<SubscriptionEventType> eventTypes);
+
+  Optional<SubscriptionTransactionEntity> findFirstByProviderAndProviderTransactionIdAndStatus(
+      SubscriptionProvider provider,
+      String providerTransactionId,
+      SubscriptionTransactionStatus status);
+
   Page<SubscriptionTransactionEntity> findBySubscriptionIdOrderByRecordedAtAscIdAsc(
       UUID subscriptionId, Pageable pageable);
 

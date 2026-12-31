@@ -13,6 +13,7 @@ import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.entity.SubscriptionPurchaseRequestEntity;
 import life.awordlater.subscription.model.EventProcessingOutcome;
 import life.awordlater.subscription.model.EventProcessingResult;
+import life.awordlater.subscription.model.PurchaseClaimResult;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.PurchaseRequestStatus;
 import life.awordlater.subscription.model.SubscriptionProvider;
@@ -60,27 +61,29 @@ public class SubscriptionPurchaseRequestService {
   }
 
   @Transactional
-  public void claim(UUID ownerId, String requestId) {
+  public PurchaseClaimResult claim(UUID ownerId, String requestId, UUID attemptId) {
+    accountLocks.lockRequired(ownerId);
+    SubscriptionPurchaseRequestEntity stored = requireLocked(ownerId, requestId);
+    PurchaseClaimResult result = stored.claim(attemptId, clock.instant());
+    if (result == PurchaseClaimResult.ACQUIRED) {
+      purchaseRequests.save(stored);
+    }
+    return result;
+  }
+
+  @Transactional
+  public void markCharged(
+      UUID ownerId, String requestId, UUID attemptId, VerifiedPaymentEvent event) {
     accountLocks.lockRequired(ownerId);
     SubscriptionPurchaseRequestEntity stored = requireLocked(ownerId, requestId);
     if (stored.getStatus() == PurchaseRequestStatus.ACCEPTED) {
-      stored.claim(clock.instant());
+      stored.markCharged(attemptId, event);
       purchaseRequests.save(stored);
     }
   }
 
   @Transactional
-  public void markCharged(UUID ownerId, String requestId, VerifiedPaymentEvent event) {
-    accountLocks.lockRequired(ownerId);
-    SubscriptionPurchaseRequestEntity stored = requireLocked(ownerId, requestId);
-    if (stored.getStatus() == PurchaseRequestStatus.ACCEPTED) {
-      stored.markCharged(event);
-      purchaseRequests.save(stored);
-    }
-  }
-
-  @Transactional
-  public void complete(UUID ownerId, String requestId, UUID subscriptionId) {
+  public void complete(UUID ownerId, String requestId, UUID attemptId, UUID subscriptionId) {
     if (subscriptionId == null) {
       return;
     }
@@ -89,6 +92,9 @@ public class SubscriptionPurchaseRequestService {
         .findByOwnerIdAndRequestId(ownerId, requestId)
         .ifPresent(
             stored -> {
+              if (!attemptId.equals(stored.getAttemptId())) {
+                return;
+              }
               stored.markCompleted(subscriptionId);
               purchaseRequests.save(stored);
             });
@@ -107,15 +113,21 @@ public class SubscriptionPurchaseRequestService {
   }
 
   @Transactional
-  public void fail(UUID ownerId, String requestId) {
+  public void fail(UUID ownerId, String requestId, UUID attemptId) {
     accountLocks.lockRequired(ownerId);
     purchaseRequests
         .findByOwnerIdAndRequestId(ownerId, requestId)
         .ifPresent(
             stored -> {
-              stored.markFailed();
+              stored.markFailed(attemptId);
               purchaseRequests.save(stored);
             });
+  }
+
+  @Transactional
+  public SubscriptionPurchaseRequestEntity awaitCharge(UUID ownerId, String requestId) {
+    accountLocks.lockRequired(ownerId);
+    return requireLocked(ownerId, requestId);
   }
 
   public EventProcessingResult completedReplay(SubscriptionPurchaseRequestEntity stored) {
@@ -129,6 +141,7 @@ public class SubscriptionPurchaseRequestService {
       throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
     }
     if (existing.getStatus() == PurchaseRequestStatus.FAILED) {
+      requireNoBlockingReservation(request);
       requireEligible(request, now);
       existing.reopenFailed(now, now.plus(paymentProperties.mock().reservationTimeout()));
       return purchaseRequests.save(existing);
@@ -137,12 +150,7 @@ public class SubscriptionPurchaseRequestService {
   }
 
   private SubscriptionPurchaseRequestEntity create(PurchaseRequest request, Instant now) {
-    boolean blocked =
-        purchaseRequests.findByOwnerIdAndStatusIn(request.ownerId(), BLOCKING).stream()
-            .anyMatch(existing -> !existing.getRequestId().equals(request.requestId()));
-    if (blocked) {
-      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
-    }
+    requireNoBlockingReservation(request);
     requireEligible(request, now);
     Duration timeout = paymentProperties.mock().reservationTimeout();
     SubscriptionPurchaseRequestEntity created =
@@ -155,6 +163,15 @@ public class SubscriptionPurchaseRequestService {
             now,
             now.plus(timeout));
     return purchaseRequests.save(created);
+  }
+
+  private void requireNoBlockingReservation(PurchaseRequest request) {
+    boolean blocked =
+        purchaseRequests.findByOwnerIdAndStatusIn(request.ownerId(), BLOCKING).stream()
+            .anyMatch(existing -> !existing.getRequestId().equals(request.requestId()));
+    if (blocked) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
   }
 
   private void requireEligible(PurchaseRequest request, Instant now) {

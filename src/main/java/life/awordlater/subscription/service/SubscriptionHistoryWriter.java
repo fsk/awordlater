@@ -45,6 +45,10 @@ class SubscriptionHistoryWriter {
             .recordedAt(recordedAt)
             .originalTransactionId(originalTransactionId)
             .originalProviderTransactionId(event.originalProviderTransactionId())
+            .coverageStartAt(event.periodStart())
+            .coverageEndAt(event.periodEnd())
+            .purchasedPlan(event.plan())
+            .providerSubscriptionId(event.providerSubscriptionId())
             .build());
   }
 
@@ -108,6 +112,10 @@ class SubscriptionHistoryWriter {
             .recordedAt(recordedAt)
             .originalTransactionId(originalTransactionId)
             .originalProviderTransactionId(event.originalProviderTransactionId())
+            .coverageStartAt(event.periodStart())
+            .coverageEndAt(event.periodEnd())
+            .purchasedPlan(event.plan())
+            .providerSubscriptionId(event.providerSubscriptionId())
             .build());
   }
 }

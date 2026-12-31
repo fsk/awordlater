@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -14,6 +16,7 @@ import life.awordlater.subscription.entity.SubscriptionTransactionEntity;
 import life.awordlater.subscription.model.EventProcessingOutcome;
 import life.awordlater.subscription.model.EventProcessingResult;
 import life.awordlater.subscription.model.MockBillingCalendar;
+import life.awordlater.subscription.model.PurchaseClaimResult;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.PurchaseRequestStatus;
 import life.awordlater.subscription.model.SubscriptionEventType;
@@ -79,16 +82,26 @@ public class SubscriptionService {
         || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
       event = stored.chargedEvent();
     } else {
-      purchaseRequests.claim(ownerId, requestId);
-      providerGuard.requireNoActiveTransaction();
-      event = provider.purchase(request, stored.getId(), reservedAt(stored));
-      purchaseRequests.markCharged(ownerId, requestId, event);
+      UUID attemptId = stored.getAttemptId();
+      PurchaseClaimResult claim = purchaseRequests.claim(ownerId, requestId, attemptId);
+      if (claim == PurchaseClaimResult.REJECTED) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
+      if (claim == PurchaseClaimResult.ALREADY_CLAIMED) {
+        stored = awaitChargedRequest(ownerId, requestId);
+        event = stored.chargedEvent();
+      } else {
+        providerGuard.requireNoActiveTransaction();
+        event = provider.purchase(request, stored.getId(), reservedAt(stored));
+        purchaseRequests.markCharged(ownerId, requestId, attemptId, event);
+      }
     }
     try {
       EventProcessingResult result = events.apply(ownerId, event);
       if (result.outcome() == EventProcessingOutcome.APPLIED
           || result.outcome() == EventProcessingOutcome.REPLAYED) {
-        purchaseRequests.complete(ownerId, requestId, result.subscriptionId());
+        purchaseRequests.complete(
+            ownerId, requestId, stored.getAttemptId(), result.subscriptionId());
         return result;
       }
       purchaseRequests.requireReconciliation(ownerId, requestId);
@@ -122,11 +135,15 @@ public class SubscriptionService {
         || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
-    purchaseRequests.claim(ownerId, requestId);
+    UUID attemptId = stored.getAttemptId();
+    PurchaseClaimResult claim = purchaseRequests.claim(ownerId, requestId, attemptId);
+    if (claim != PurchaseClaimResult.ACQUIRED) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
     providerGuard.requireNoActiveTransaction();
     VerifiedPaymentEvent event = provider.failPurchase(request, stored.getId(), reservedAt(stored));
     EventProcessingResult result = events.apply(ownerId, event);
-    purchaseRequests.fail(ownerId, requestId);
+    purchaseRequests.fail(ownerId, requestId, attemptId);
     return result;
   }
 
@@ -172,13 +189,13 @@ public class SubscriptionService {
       return new EventProcessingResult(EventProcessingOutcome.UNRESOLVED, null, null);
     }
     providerGuard.requireNoActiveTransaction();
+    PaymentProvider provider = requireProvider();
     return events.apply(
         ownerId,
-        requireProvider()
-            .refundFull(
-                providerSubscriptionId,
-                originalTransactionId,
-                originalOccurredAt(ownerId, originalTransactionId)));
+        provider.refundFull(
+            providerSubscriptionId,
+            originalTransactionId,
+            refundOccurredAt(ownerId, provider.fullRefundTransactionId(originalTransactionId))));
   }
 
   public EventProcessingResult refundPartial(
@@ -190,23 +207,29 @@ public class SubscriptionService {
     }
     BigDecimal parsed = requirePositiveRefundAmount(amount);
     providerGuard.requireNoActiveTransaction();
+    PaymentProvider provider = requireProvider();
     return events.apply(
         ownerId,
-        requireProvider()
-            .refundPartial(
-                providerSubscriptionId,
-                originalTransactionId,
-                refundRequestId,
-                parsed.toPlainString(),
-                originalOccurredAt(ownerId, originalTransactionId)));
+        provider.refundPartial(
+            providerSubscriptionId,
+            originalTransactionId,
+            refundRequestId,
+            parsed.toPlainString(),
+            refundOccurredAt(
+                ownerId,
+                provider.partialRefundTransactionId(originalTransactionId, refundRequestId))));
   }
 
   public EventProcessingResult revoke(UUID ownerId) {
     SubscriptionEntity target = occupyingOrLatest(ownerId);
     providerGuard.requireNoActiveTransaction();
+    PaymentProvider provider = requireProvider();
     return events.apply(
         ownerId,
-        requireProvider().revoke(target.getProviderSubscriptionId(), target.getStartedAt()));
+        provider.revoke(
+            target.getProviderSubscriptionId(),
+            refundOccurredAt(
+                ownerId, provider.revokeTransactionId(target.getProviderSubscriptionId()))));
   }
 
   @Transactional
@@ -224,7 +247,9 @@ public class SubscriptionService {
       return new EventProcessingResult(EventProcessingOutcome.REPLAYED, occupying.getId(), null);
     }
     occupying.disableAutoRenewal(now);
-    occupying.clearPendingPlanChange();
+    if (!occupying.isPendingPlanConfirmed()) {
+      occupying.clearPendingPlanChange();
+    }
     subscriptions.saveAndFlush(occupying);
     history.internal(
         ownerId,
@@ -319,12 +344,32 @@ public class SubscriptionService {
         .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
   }
 
-  private Instant originalOccurredAt(UUID ownerId, String originalTransactionId) {
+  private Instant refundOccurredAt(UUID ownerId, String providerTransactionId) {
     return transactions
-        .findFirstByProviderAndProviderTransactionIdAndOwnerId(
-            requireProvider().provider(), originalTransactionId, ownerId)
+        .findFirstByProviderAndProviderTransactionIdAndStatus(
+            requireProvider().provider(),
+            providerTransactionId,
+            SubscriptionTransactionStatus.APPLIED)
+        .filter(transaction -> transaction.getOwnerId().equals(ownerId))
         .map(SubscriptionTransactionEntity::getOccurredAt)
-        .orElse(clock.instant());
+        .orElseGet(clock::instant);
+  }
+
+  private SubscriptionPurchaseRequestEntity awaitChargedRequest(UUID ownerId, String requestId) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    while (System.nanoTime() < deadline) {
+      SubscriptionPurchaseRequestEntity stored = purchaseRequests.awaitCharge(ownerId, requestId);
+      if (stored.getStatus() == PurchaseRequestStatus.CHARGED
+          || stored.getStatus() == PurchaseRequestStatus.COMPLETED
+          || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+        return stored;
+      }
+      if (stored.getStatus() != PurchaseRequestStatus.ACCEPTED) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
+      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+    }
+    throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
   }
 
   private String providerSubscriptionIdForOriginal(UUID ownerId, String originalTransactionId) {

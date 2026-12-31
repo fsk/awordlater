@@ -68,7 +68,7 @@ V14: `V14__subscription_lifecycle_integrity.sql`.
 - `PREVIOUS_SUBSCRIPTION_RESTORED`
 - `subscription_purchase_requests`
 
-The future `accounts.premium` drop is V16 in Phase 8.5.
+The future `accounts.premium` drop is V17 in Phase 8.5.
 
 ## Measured SQL counts
 
@@ -92,7 +92,7 @@ These are measured counts, not optimization claims.
 
 - Switch public authorization and `GET /v1/me.premium` to `EntitlementService`
 - Remove `UsageService` dependence on the legacy Premium boolean and `awordlater.usage.daily-limit`
-- Drop `accounts.premium` in V16
+- Drop `accounts.premium` in V17
 - Keep public payment endpoints out of production
 
 OD-021, OD-022, OD-023, OD-026, OD-030, and OD-031 remain open where commercial or provider mapping is still unresolved. OD-025 is approved and implemented for the mock lifecycle.

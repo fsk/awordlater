@@ -1,11 +1,14 @@
 package life.awordlater.subscription.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import life.awordlater.shared.exception.BusinessException;
+import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.subscription.model.ProviderIdentifier;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.SubscriptionEventType;
@@ -90,9 +93,9 @@ class MockPaymentProviderTest {
         .isNotEqualTo(
             provider.refundPartial("sub-1", "txn-1", "refund-b", "1.0000", NOW).providerEventId());
     assertThat(
-            provider.refundPartial("sub-1", "txn-1", "refund-a", "1.0000", NOW).providerEventId())
+            provider.refundPartial("sub-1", "txn-1", "refund-c", "1.0000", NOW).providerEventId())
         .isNotEqualTo(
-            provider.refundPartial("sub-2", "txn-2", "refund-a", "1.0000", NOW).providerEventId());
+            provider.refundPartial("sub-2", "txn-2", "refund-d", "1.0000", NOW).providerEventId());
   }
 
   @Test
@@ -125,5 +128,33 @@ class MockPaymentProviderTest {
     Instant end = Instant.parse("2026-02-15T12:00:00Z");
     assertThat(provider.failRenewal("sub-1", SubscriptionPlan.MONTHLY, NOW, end, end))
         .isEqualTo(provider.failRenewal("sub-1", SubscriptionPlan.MONTHLY, NOW, end, end));
+  }
+
+  @Test
+  void reusedRefundKeysReplayEquivalentCommandsAndRejectConflicts() {
+    VerifiedPaymentEvent first =
+        provider.refundPartial("sub-1", "txn-1", "refund-a", "2.0000", NOW);
+    assertThat(provider.refundPartial("sub-1", "txn-1", "refund-a", "2.0000", NOW.plusSeconds(30)))
+        .isEqualTo(first);
+    assertThatThrownBy(() -> provider.refundPartial("sub-1", "txn-1", "refund-a", "7.0000", NOW))
+        .isInstanceOf(BusinessException.class)
+        .extracting(ex -> ((BusinessException) ex).errorCode())
+        .isEqualTo(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+    assertThatThrownBy(() -> provider.refundPartial("sub-2", "txn-1", "refund-a", "2.0000", NOW))
+        .isInstanceOf(BusinessException.class)
+        .extracting(ex -> ((BusinessException) ex).errorCode())
+        .isEqualTo(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+    assertThatThrownBy(() -> provider.refundPartial("sub-1", "txn-9", "refund-a", "2.0000", NOW))
+        .isInstanceOf(BusinessException.class);
+    assertThatThrownBy(() -> provider.refundPartial("sub-1", "txn-1", "refund-a", "0.0000", NOW))
+        .isInstanceOf(BusinessException.class)
+        .extracting(ex -> ((BusinessException) ex).errorCode())
+        .isEqualTo(ErrorCode.INVALID_REFUND);
+    assertThat(provider.refundFull("sub-1", "txn-full", NOW))
+        .isEqualTo(provider.refundFull("sub-1", "txn-full", NOW.plusSeconds(5)));
+    assertThatThrownBy(() -> provider.refundFull("sub-other", "txn-full", NOW))
+        .isInstanceOf(BusinessException.class)
+        .extracting(ex -> ((BusinessException) ex).errorCode())
+        .isEqualTo(ErrorCode.EVENT_PAYLOAD_CONFLICT);
   }
 }

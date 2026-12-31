@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.UUID;
 import life.awordlater.shared.persistence.VersionedEntity;
 import life.awordlater.subscription.model.ProviderIdentifier;
+import life.awordlater.subscription.model.PurchaseClaimResult;
 import life.awordlater.subscription.model.PurchaseRequestStatus;
 import life.awordlater.subscription.model.SubscriptionEventFingerprint;
 import life.awordlater.subscription.model.SubscriptionEventType;
@@ -85,6 +86,9 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   @Column(name = "claimed_at")
   private Instant claimedAt;
 
+  @Column(name = "attempt_id", nullable = false)
+  private UUID attemptId;
+
   public static SubscriptionPurchaseRequestEntity accept(
       UUID ownerId,
       String requestId,
@@ -102,6 +106,7 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
     entity.status = PurchaseRequestStatus.ACCEPTED;
     entity.reservedAt = Objects.requireNonNull(reservedAt, "reservedAt");
     entity.reservedUntil = Objects.requireNonNull(reservedUntil, "reservedUntil");
+    entity.attemptId = UUID.randomUUID();
     return entity;
   }
 
@@ -122,13 +127,25 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
         && !at.isBefore(reservedUntil);
   }
 
-  public void claim(Instant at) {
+  public PurchaseClaimResult claim(UUID attemptId, Instant at) {
+    Objects.requireNonNull(attemptId, "attemptId");
     Objects.requireNonNull(at, "at");
-    if (status != PurchaseRequestStatus.ACCEPTED) {
-      throw new IllegalStateException("only an accepted purchase request can be claimed");
+    if (!attemptId.equals(this.attemptId) || status != PurchaseRequestStatus.ACCEPTED) {
+      return PurchaseClaimResult.REJECTED;
     }
     if (claimedAt == null) {
+      if (!at.isBefore(reservedUntil)) {
+        return PurchaseClaimResult.REJECTED;
+      }
       this.claimedAt = at;
+      return PurchaseClaimResult.ACQUIRED;
+    }
+    return PurchaseClaimResult.ALREADY_CLAIMED;
+  }
+
+  public void claim(Instant at) {
+    if (claim(attemptId, at) == PurchaseClaimResult.REJECTED) {
+      throw new IllegalStateException("only an accepted unexpired purchase request can be claimed");
     }
   }
 
@@ -139,6 +156,7 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
     this.reservedAt = Objects.requireNonNull(reservedAt, "reservedAt");
     this.reservedUntil = Objects.requireNonNull(reservedUntil, "reservedUntil");
     this.claimedAt = null;
+    this.attemptId = UUID.randomUUID();
     this.status = PurchaseRequestStatus.ACCEPTED;
     this.subscriptionId = null;
     this.providerEventId = null;
@@ -152,7 +170,15 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   }
 
   public void markCharged(VerifiedPaymentEvent event) {
+    markCharged(attemptId, event);
+  }
+
+  public void markCharged(UUID attemptId, VerifiedPaymentEvent event) {
+    Objects.requireNonNull(attemptId, "attemptId");
     Objects.requireNonNull(event, "event");
+    if (!attemptId.equals(this.attemptId)) {
+      throw new IllegalStateException("stale purchase attempt cannot record a charge");
+    }
     if (status == PurchaseRequestStatus.CHARGED
         || status == PurchaseRequestStatus.RECONCILIATION_REQUIRED
         || status == PurchaseRequestStatus.COMPLETED) {
@@ -215,6 +241,14 @@ public class SubscriptionPurchaseRequestEntity extends VersionedEntity {
   }
 
   public void markFailed() {
+    markFailed(attemptId);
+  }
+
+  public void markFailed(UUID attemptId) {
+    Objects.requireNonNull(attemptId, "attemptId");
+    if (!attemptId.equals(this.attemptId)) {
+      throw new IllegalStateException("stale purchase attempt cannot fail a newer reservation");
+    }
     if (status == PurchaseRequestStatus.FAILED) {
       return;
     }

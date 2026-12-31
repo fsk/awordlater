@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import life.awordlater.shared.exception.BusinessException;
+import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.subscription.model.MockBillingCalendar;
 import life.awordlater.subscription.model.ProviderIdentifier;
 import life.awordlater.subscription.model.PurchaseRequest;
@@ -31,6 +33,7 @@ public class MockPaymentProvider implements PaymentProvider {
   private final Map<String, VerifiedPaymentEvent> charges = new ConcurrentHashMap<>();
   private final Map<String, VerifiedPaymentEvent> notifications = new ConcurrentHashMap<>();
   private final AtomicInteger chargeCount = new AtomicInteger();
+  private final AtomicInteger purchaseInvocations = new AtomicInteger();
 
   public MockPaymentProvider(Clock clock) {
     this.clock = clock;
@@ -44,31 +47,40 @@ public class MockPaymentProvider implements PaymentProvider {
   @Override
   public VerifiedPaymentEvent purchase(
       PurchaseRequest request, UUID reservationId, Instant reservedAt) {
+    purchaseInvocations.incrementAndGet();
     String key = reservationId.toString();
-    return charges.computeIfAbsent(
+    return charges.compute(
         key,
-        ignored -> {
-          chargeCount.incrementAndGet();
+        (ignored, existing) -> {
           Instant occurredAt = reservedAt == null ? clock.instant() : reservedAt;
           Instant periodEnd =
               request.plan() == SubscriptionPlan.LIFETIME
                   ? null
                   : MockBillingCalendar.firstPeriodEnd(request.plan(), occurredAt);
           Instant periodStart = request.plan() == SubscriptionPlan.LIFETIME ? null : occurredAt;
-          return event(
-              identifier("pe", reservationId),
-              identifier("ps", reservationId),
-              identifier("pt", reservationId),
-              null,
-              request.plan() == SubscriptionPlan.LIFETIME
-                  ? SubscriptionEventType.LIFETIME_ACTIVATED
-                  : SubscriptionEventType.PURCHASE_SUCCEEDED,
-              request.plan(),
-              occurredAt,
-              periodStart,
-              periodEnd,
-              amount(request.plan()),
-              CURRENCY);
+          VerifiedPaymentEvent created =
+              event(
+                  identifier("pe", reservationId),
+                  identifier("ps", reservationId),
+                  identifier("pt", reservationId),
+                  null,
+                  request.plan() == SubscriptionPlan.LIFETIME
+                      ? SubscriptionEventType.LIFETIME_ACTIVATED
+                      : SubscriptionEventType.PURCHASE_SUCCEEDED,
+                  request.plan(),
+                  occurredAt,
+                  periodStart,
+                  periodEnd,
+                  amount(request.plan()),
+                  CURRENCY);
+          if (existing == null) {
+            chargeCount.incrementAndGet();
+            return created;
+          }
+          if (existing.plan() != request.plan()) {
+            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+          }
+          return existing;
         });
   }
 
@@ -97,26 +109,36 @@ public class MockPaymentProvider implements PaymentProvider {
       Instant periodStart,
       Instant periodEnd) {
     String periodKey = periodEnd == null ? "open" : periodEnd.toString();
-    return notifications.computeIfAbsent(
+    return notifications.compute(
         "renew-" + providerSubscriptionId + "-" + periodKey,
-        ignored -> {
+        (ignored, existing) -> {
           Instant occurredAt = periodStart == null ? clock.instant() : periodStart;
           UUID operationId =
               UUID.nameUUIDFromBytes(
                   ("renew:" + providerSubscriptionId + ":" + periodKey)
                       .getBytes(StandardCharsets.UTF_8));
-          return event(
-              identifier("rn", operationId),
-              providerSubscriptionId,
-              identifier("rt", operationId),
-              null,
-              SubscriptionEventType.RENEWAL_SUCCEEDED,
-              plan,
-              occurredAt,
-              periodStart,
-              periodEnd,
-              amount(plan),
-              CURRENCY);
+          VerifiedPaymentEvent created =
+              event(
+                  identifier("rn", operationId),
+                  providerSubscriptionId,
+                  identifier("rt", operationId),
+                  null,
+                  SubscriptionEventType.RENEWAL_SUCCEEDED,
+                  plan,
+                  existing == null ? occurredAt : existing.occurredAt(),
+                  periodStart,
+                  periodEnd,
+                  amount(plan),
+                  CURRENCY);
+          if (existing == null) {
+            return created;
+          }
+          if (existing.plan() != plan
+              || !java.util.Objects.equals(existing.periodStart(), periodStart)
+              || !java.util.Objects.equals(existing.periodEnd(), periodEnd)) {
+            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+          }
+          return existing;
         });
   }
 
@@ -150,25 +172,34 @@ public class MockPaymentProvider implements PaymentProvider {
   @Override
   public VerifiedPaymentEvent refundFull(
       String providerSubscriptionId, String originalTransactionId, Instant occurredAt) {
-    return notifications.computeIfAbsent(
-        "refund-full-" + originalTransactionId,
-        ignored -> {
+    String key = "refund-full-" + originalTransactionId;
+    return notifications.compute(
+        key,
+        (ignored, existing) -> {
           Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
           UUID operationId =
               UUID.nameUUIDFromBytes(
                   ("refund-full:" + originalTransactionId).getBytes(StandardCharsets.UTF_8));
-          return event(
-              identifier("rff", operationId),
-              providerSubscriptionId,
-              identifier("rftx", operationId),
-              originalTransactionId,
-              SubscriptionEventType.REFUND_FULL,
-              null,
-              stableOccurredAt,
-              null,
-              null,
-              null,
-              null);
+          VerifiedPaymentEvent created =
+              event(
+                  identifier("rff", operationId),
+                  providerSubscriptionId,
+                  identifier("rftx", operationId),
+                  originalTransactionId,
+                  SubscriptionEventType.REFUND_FULL,
+                  null,
+                  existing == null ? stableOccurredAt : existing.occurredAt(),
+                  null,
+                  null,
+                  null,
+                  null);
+          if (existing == null) {
+            return created;
+          }
+          if (!sameRefundCommand(existing, created)) {
+            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+          }
+          return existing;
         });
   }
 
@@ -181,55 +212,119 @@ public class MockPaymentProvider implements PaymentProvider {
       Instant occurredAt) {
     String operationKey = ProviderIdentifier.require(refundRequestId, "refund request id");
     String originalKey = originalTransactionId == null ? "missing-original" : originalTransactionId;
-    return notifications.computeIfAbsent(
-        "refund-partial-" + originalKey + "-" + operationKey,
-        ignored -> {
+    BigDecimal parsed = new BigDecimal(amount);
+    if (parsed.signum() <= 0) {
+      throw new BusinessException(ErrorCode.INVALID_REFUND);
+    }
+    String key = "refund-partial-" + operationKey;
+    return notifications.compute(
+        key,
+        (ignored, existing) -> {
           Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
           UUID operationId =
               UUID.nameUUIDFromBytes(
                   ("refund-partial:" + originalKey + ":" + operationKey)
                       .getBytes(StandardCharsets.UTF_8));
-          return event(
-              identifier("rfp", operationId),
-              providerSubscriptionId,
-              identifier("rpt", operationId),
-              originalTransactionId,
-              SubscriptionEventType.REFUND_PARTIAL,
-              null,
-              stableOccurredAt,
-              null,
-              null,
-              new BigDecimal(amount),
-              CURRENCY);
+          VerifiedPaymentEvent created =
+              event(
+                  identifier("rfp", operationId),
+                  providerSubscriptionId,
+                  identifier("rpt", operationId),
+                  originalTransactionId,
+                  SubscriptionEventType.REFUND_PARTIAL,
+                  null,
+                  existing == null ? stableOccurredAt : existing.occurredAt(),
+                  null,
+                  null,
+                  parsed,
+                  CURRENCY);
+          if (existing == null) {
+            return created;
+          }
+          if (!sameRefundCommand(existing, created)
+              || existing.amount() == null
+              || existing.amount().compareTo(parsed) != 0) {
+            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+          }
+          return existing;
         });
   }
 
   @Override
   public VerifiedPaymentEvent revoke(String providerSubscriptionId, Instant occurredAt) {
-    return notifications.computeIfAbsent(
+    return notifications.compute(
         "revoke-" + providerSubscriptionId,
-        ignored -> {
+        (ignored, existing) -> {
           Instant stableOccurredAt = occurredAt == null ? clock.instant() : occurredAt;
           UUID operationId =
               UUID.nameUUIDFromBytes(
                   ("revoke:" + providerSubscriptionId).getBytes(StandardCharsets.UTF_8));
-          return event(
-              identifier("rv", operationId),
-              providerSubscriptionId,
-              identifier("rvt", operationId),
-              null,
-              SubscriptionEventType.REVOKED,
-              null,
-              stableOccurredAt,
-              null,
-              null,
-              null,
-              null);
+          VerifiedPaymentEvent created =
+              event(
+                  identifier("rv", operationId),
+                  providerSubscriptionId,
+                  identifier("rvt", operationId),
+                  null,
+                  SubscriptionEventType.REVOKED,
+                  null,
+                  existing == null ? stableOccurredAt : existing.occurredAt(),
+                  null,
+                  null,
+                  null,
+                  null);
+          if (existing == null) {
+            return created;
+          }
+          if (!java.util.Objects.equals(
+              existing.providerSubscriptionId(), created.providerSubscriptionId())) {
+            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+          }
+          return existing;
         });
+  }
+
+  @Override
+  public String fullRefundTransactionId(String originalTransactionId) {
+    UUID operationId =
+        UUID.nameUUIDFromBytes(
+            ("refund-full:" + originalTransactionId).getBytes(StandardCharsets.UTF_8));
+    return identifier("rftx", operationId);
+  }
+
+  @Override
+  public String partialRefundTransactionId(String originalTransactionId, String refundRequestId) {
+    String operationKey = ProviderIdentifier.require(refundRequestId, "refund request id");
+    String originalKey = originalTransactionId == null ? "missing-original" : originalTransactionId;
+    UUID operationId =
+        UUID.nameUUIDFromBytes(
+            ("refund-partial:" + originalKey + ":" + operationKey)
+                .getBytes(StandardCharsets.UTF_8));
+    return identifier("rpt", operationId);
+  }
+
+  @Override
+  public String revokeTransactionId(String providerSubscriptionId) {
+    UUID operationId =
+        UUID.nameUUIDFromBytes(
+            ("revoke:" + providerSubscriptionId).getBytes(StandardCharsets.UTF_8));
+    return identifier("rvt", operationId);
   }
 
   public int chargeCount() {
     return chargeCount.get();
+  }
+
+  public int purchaseInvocations() {
+    return purchaseInvocations.get();
+  }
+
+  private static boolean sameRefundCommand(
+      VerifiedPaymentEvent existing, VerifiedPaymentEvent created) {
+    return java.util.Objects.equals(
+            existing.providerSubscriptionId(), created.providerSubscriptionId())
+        && java.util.Objects.equals(
+            existing.originalProviderTransactionId(), created.originalProviderTransactionId())
+        && existing.eventType() == created.eventType();
   }
 
   public VerifiedPaymentEvent replay(VerifiedPaymentEvent event) {

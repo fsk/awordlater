@@ -11,7 +11,7 @@ IMPLEMENTED:
 - Premium bypasses the free daily addition and reminder caps and still records usage.
 - Subscription persistence, entitlement resolution, and mock lifecycle orchestration exist. Public HTTP authorization still uses `accounts.premium` until Phase 8.5.
 - A full Lifetime refund restores the directly replaced recurring subscription until its original valid paid expiration, with automatic renewal disabled, when that grant remains otherwise eligible.
-- Purchase eligibility is checked before a mock provider charge. Early renewal extends paid access without moving the entitlement start into the future. Cumulative partial refunds that equal the original payment apply the same entitlement consequences as a full refund of that payment. These mock-provider rules are not finalized commercial or legal policy.
+- Purchase eligibility is checked before a mock provider charge. Early renewal extends paid access without moving the entitlement start into the future. Cumulative partial refunds that equal the original payment apply the same entitlement consequences as a full refund of that payment. Refunds are associated with the original payment's coverage period. A fully refunded future or historical period does not revoke unrelated remaining paid coverage. Disabling automatic renewal keeps a confirmed paid future plan change and clears only an unpaid scheduled change. These mock-provider rules are not finalized commercial or legal policy.
 
 Do not remove or modify `accounts.premium` in documentation-only work. Replacement belongs to Phase 8.
 
@@ -120,6 +120,7 @@ Automatic renewal cancellation:
 
 - Disable automatic renewal.
 - Preserve access until the paid period expires.
+- Preserve already purchased coverage and a confirmed paid future plan change.
 - Allow cancellation reversal before expiration where supported.
 - Record lifecycle changes in history.
 - Do not introduce a CANCELLED lifecycle status that would remove remaining paid access.
