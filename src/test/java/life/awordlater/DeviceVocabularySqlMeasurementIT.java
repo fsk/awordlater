@@ -50,6 +50,8 @@ class DeviceVocabularySqlMeasurementIT {
 
   @Autowired DeviceService devices;
   @Autowired VocabularyService vocabulary;
+  @Autowired life.awordlater.word.service.VocabularyQueryService queries;
+  @Autowired life.awordlater.word.service.RecycleBinService recycleBin;
   @Autowired SessionRepository sessions;
   @Autowired TokenService tokens;
   @Autowired AccountRepository accounts;
@@ -125,26 +127,26 @@ class DeviceVocabularySqlMeasurementIT {
     int relations = sql().preparedStatements();
 
     sql().clear();
-    vocabulary.lookupDuplicate(account, simple("abandon"));
+    queries.lookupDuplicate(account, simple("abandon"));
     int duplicate = sql().preparedStatements();
 
     UUID recycled = vocabulary.add(account, simple("recycle-me")).id();
-    vocabulary.recycle(account, recycled);
+    recycleBin.recycle(account, recycled);
     sql().clear();
-    vocabulary.restore(account, recycled);
+    recycleBin.restore(account, recycled);
     int restore = sql().preparedStatements();
 
     sql().clear();
-    vocabulary.list(account, 50, 0);
+    queries.list(account, 50, 0);
     int listWords = sql().preparedStatements();
 
-    vocabulary.recycle(account, recycled);
+    recycleBin.recycle(account, recycled);
     sql().clear();
-    vocabulary.recycleBin(account, 50, 0);
+    queries.recycleBin(account, 50, 0);
     int recycleList = sql().preparedStatements();
 
     sql().clear();
-    vocabulary.eligiblePlanWordIds(ownerId, freeSnapshot());
+    queries.eligiblePlanWordIds(ownerId, freeSnapshot());
     int planIds = sql().preparedStatements();
 
     System.out.printf(
@@ -175,16 +177,15 @@ class DeviceVocabularySqlMeasurementIT {
       jdbc.update(
           """
           insert into words(
-              id, owner_id, word, language, synonyms_specified,
-              normalized_word, source_language, target_language, created_at, updated_at, version)
-          select gen_random_uuid(), ?, 'w' || g, null, false,
-                 'w' || g, 'en', 'tr', now(), now(), 0
+              id, owner_id, word, normalized_word, source_language, target_language,
+              created_at, updated_at, version)
+          select gen_random_uuid(), ?, 'w' || g, 'w' || g, 'en', 'tr', now(), now(), 0
           from generate_series(1, ?) g
           """,
           owner.id(),
           size);
       sql().clear();
-      vocabulary.list(owner, 50, 0);
+      queries.list(owner, 50, 0);
       int prepared = sql().preparedStatements();
       System.out.printf("VOCAB_LIST size=%d prepared=%d%n", size, prepared);
       assertThat(prepared).isLessThanOrEqualTo(12);

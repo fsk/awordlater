@@ -45,12 +45,10 @@ public class SecurityConfig {
                         HttpMethod.POST,
                         "/v1/register",
                         "/v1/login",
-                        "/v1/logout",
-                        "/v2/register",
-                        "/v2/login",
-                        "/v2/login/replace")
+                        "/v1/login/replace",
+                        "/v1/logout")
                     .permitAll()
-                    .requestMatchers("/v1/**", "/v2/**")
+                    .requestMatchers("/v1/**")
                     .authenticated()
                     .anyRequest()
                     .denyAll())

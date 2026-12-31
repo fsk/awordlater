@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Pattern;
 import life.awordlater.device.service.DeviceAccessService;
 import life.awordlater.device.service.DeviceService;
 import life.awordlater.shared.exception.BusinessException;
@@ -12,6 +13,7 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -20,6 +22,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @RequiredArgsConstructor
 public class DeviceAccessFilter extends OncePerRequestFilter {
+
+  private static final Pattern DEVICE_ID =
+      Pattern.compile(
+          "^/v1/me/devices/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
   private final DeviceAccessService deviceAccess;
   private final DeviceService devices;
@@ -47,12 +53,29 @@ public class DeviceAccessFilter extends OncePerRequestFilter {
     filterChain.doFilter(request, response);
   }
 
-  private static boolean recoveryPath(HttpServletRequest request) {
+  static boolean recoveryPath(HttpServletRequest request) {
     String path = request.getRequestURI();
-    return "/v1/me".equals(path)
-        || "/v1/logout".equals(path)
-        || path.startsWith("/v1/me/devices")
-        || path.startsWith("/v2/me/language-pair")
-        || "/v2/words/recycle-bin".equals(path);
+    String method = request.getMethod();
+    if (HttpMethod.GET.matches(method) && "/v1/me".equals(path)) {
+      return true;
+    }
+    if (HttpMethod.POST.matches(method) && "/v1/logout".equals(path)) {
+      return true;
+    }
+    if (HttpMethod.GET.matches(method) && "/v1/me/devices".equals(path)) {
+      return true;
+    }
+    if (HttpMethod.POST.matches(method) && "/v1/me/devices/retain".equals(path)) {
+      return true;
+    }
+    if ((HttpMethod.PATCH.matches(method) || HttpMethod.DELETE.matches(method))
+        && DEVICE_ID.matcher(path).matches()) {
+      return true;
+    }
+    if ((HttpMethod.GET.matches(method) || HttpMethod.POST.matches(method))
+        && "/v1/me/language-pair".equals(path)) {
+      return true;
+    }
+    return HttpMethod.GET.matches(method) && "/v1/words/recycle-bin".equals(path);
   }
 }

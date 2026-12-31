@@ -9,10 +9,14 @@ IMPLEMENTED:
 | Table | Role |
 |---|---|
 | `accounts` | Identity, password hash, IANA zone |
-| `sessions` | Token digest sessions, no device identity |
-| `words` | Personal entries with optional free-text `language` |
-| `word_meanings` | Ordered meanings |
-| `word_synonyms` | Ordered word-level synonyms |
+| `sessions` | Token digest sessions bound to devices |
+| `devices` | Installation identity and credential digest |
+| `device_selection_tokens` | Short-lived replacement credentials |
+| `words` | Classified personal entries with source and target languages |
+| `word_senses` | Ordered meanings with stable identifiers |
+| `word_lexical_relations` | Sense-level synonyms and antonyms |
+| `word_examples` | Sense-level example sentences |
+| `account_language_pairs` | Free pair selection and lock state |
 | `plans` | Client-created one-shot reminder plans |
 | `plan_events` | Scheduled word IDs without FK to `words` |
 | `usage_daily` | Local-date addition and reminder counters |
@@ -23,8 +27,11 @@ erDiagram
     accounts ||--o{ words : owns
     accounts ||--o{ plans : owns
     accounts ||--o{ usage_daily : owns
-    words ||--o{ word_meanings : has
-    words ||--o{ word_synonyms : has
+    accounts ||--o{ devices : owns
+    devices ||--o{ sessions : binds
+    words ||--o{ word_senses : has
+    word_senses ||--o{ word_lexical_relations : has
+    word_senses ||--o{ word_examples : has
     plans ||--o{ plan_events : has
 ```
 
@@ -33,15 +40,15 @@ erDiagram
 | Concept | Disposition |
 |---|---|
 | Accounts | Identity and zone only. `premium` was dropped in V18. No compatibility authorization path |
-| Sessions | Evolve or complement with device-bound sessions in Phase 9 |
-| Devices | Proposed new |
+| Sessions | IMPLEMENTED: device-bound sessions |
+| Devices | IMPLEMENTED: installation identity, credential digest, selection tokens |
 | Subscriptions | IMPLEMENTED; schema in [subscription/02-database-design.md](subscription/02-database-design.md) |
 | Subscription transactions | IMPLEMENTED, append-only |
-| Vocabulary entries | Evolve `words` toward source/target languages, recycle, learned |
-| Language pairs | Proposed: account selection and lock state, not a second dictionary |
-| Meanings | Evolve `word_meanings` toward sense-level relationships |
-| Synonyms / antonyms | Evolve; current synonyms are word-level and language-undifferentiated |
-| Example sentences | Proposed new |
+| Vocabulary entries | IMPLEMENTED: classified `words` with source/target languages and recycle metadata |
+| Language pairs | IMPLEMENTED: `account_language_pairs` selection and lock state |
+| Meanings | IMPLEMENTED: `word_senses` with stable identifiers |
+| Synonyms / antonyms | IMPLEMENTED: sense-level `word_lexical_relations` |
+| Example sentences | IMPLEMENTED: `word_examples` |
 | Shared AI dictionary | Proposed new, not user-owned |
 | Shared dictionary relationships | Proposed; may share tables with dictionary entries after review |
 | Study settings | Proposed new; distinct from current one-shot `plans` |
@@ -116,5 +123,4 @@ Current secondary index: `idx_words_owner_updated`. Future indexes should follow
 ## Constraints that must remain until explicitly changed
 
 - No FK from `plan_events.word_id` to `words.id`
-- `synonyms_specified` while the current API remains
-- Applied Flyway V1–V9 files stay immutable
+- Applied Flyway files stay immutable

@@ -60,6 +60,31 @@ public class EntitlementService {
         .orElseGet(membershipPolicy::freeSnapshot);
   }
 
+  public boolean premiumAccessAfter(UUID ownerId, Instant after) {
+    Objects.requireNonNull(ownerId, "ownerId");
+    Objects.requireNonNull(after, "after");
+    Instant now = clock.instant();
+    if (resolve(ownerId, now).limits().languagePairs().isUnlimited()) {
+      return true;
+    }
+    for (var subscription : subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(ownerId)) {
+      if (!grantsInThisEnvironment(subscription.getProvider())) {
+        continue;
+      }
+      for (PaymentCoverage coverage : paidCoverage.remainingCoverages(subscription.getId())) {
+        if (!coverage.fullyRefunded()
+            && (coverage.end() == null || coverage.end().isAfter(after))) {
+          return true;
+        }
+      }
+      if (subscription.getGracePeriodUntil() != null
+          && subscription.getGracePeriodUntil().isAfter(after)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private boolean grantsInThisEnvironment(SubscriptionProvider provider) {
     return provider != SubscriptionProvider.MOCK || mockPaymentAccess.mockSubscriptionsMayGrant();
   }

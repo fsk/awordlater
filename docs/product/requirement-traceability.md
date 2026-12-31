@@ -44,7 +44,7 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | DEV-001 | Free 1 device, Premium 3 devices | APPROVED | IMPLEMENTED | 9 | `DeviceService` + `MembershipSnapshot` | `DeviceManagementIT` |
 | DEV-002 | Same registered device login does not consume extra slot | APPROVED | IMPLEMENTED | 9 | installation + credential proof | `DeviceManagementIT` |
 | DEV-003 | Do not auto-remove devices at the limit | APPROVED | IMPLEMENTED | 9 | `DEVICE_LIMIT_REACHED` | `DeviceManagementIT` |
-| DEV-004 | User chooses a device to remove, then register new | APPROVED | IMPLEMENTED | 9 | `POST /v2/login/replace` | `DeviceManagementIT` |
+| DEV-004 | User chooses a device to remove, then register new | APPROVED | IMPLEMENTED | 9 | `POST /v1/login/replace` | `DeviceManagementIT` |
 | DEV-005 | My Devices capabilities | APPROVED | IMPLEMENTED | 9 | `/v1/me/devices` | `DeviceManagementIT` |
 | DEV-006 | Separate device identity from credentials | APPROVED | IMPLEMENTED | 9 | credential digest | `DeviceManagementIT` |
 | DEV-007 | Same logical question to notification-enabled devices | APPROVED | NOT_IMPLEMENTED | 14 | none | Delivery tests |
@@ -53,11 +53,11 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | DEV-010 | Offline device cannot immediately receive revocation | APPROVED | PARTIAL | 9/15 | server sessions revoked immediately; offline clients documented | Documented limitation |
 | VOC-001 | Single personal vocabulary | APPROVED | IMPLEMENTED | current | `words.owner_id` | Word ITs |
 | VOC-002 | No decks, folders, categories, or packages | APPROVED | IMPLEMENTED | current | schema | Architecture review |
-| VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | IMPLEMENTED | 10 | `/v2/words` | `VocabularyIT` |
+| VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | IMPLEMENTED | 10 | `/v1/words` | `VocabularyIT` |
 | VOC-004 | Free: one fixed language pair | APPROVED | IMPLEMENTED | 10 | `account_language_pairs` | `VocabularyIT` |
 | VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | PARTIAL | 10/12 | Premium writes many pairs; study algorithm is Phase 12 | `VocabularyIT` |
 | VOC-006 | Downgrade locks other pairs and preserves data | APPROVED | IMPLEMENTED | 10 | retain pair; locked rows stay stored | `VocabularyIT` |
-| VOC-007 | Required word, source, target, one meaning | APPROVED | IMPLEMENTED | 10 | `/v2/words` validation | `VocabularyIT` |
+| VOC-007 | Required word, source, target, one meaning | APPROVED | IMPLEMENTED | 10 | `/v1/words` validation | `VocabularyIT` |
 | VOC-008 | Optional synonyms, antonyms, examples | APPROVED | IMPLEMENTED | 10 | sense-level relations and examples | `VocabularyIT` |
 | VOC-009 | No notes, images, or audio uploads | APPROVED | IMPLEMENTED | current | schema | Architecture review |
 | VOC-010 | Native TTS pronunciation for both tiers | APPROVED | NOT_IMPLEMENTED | 12 | none | Mobile tests |

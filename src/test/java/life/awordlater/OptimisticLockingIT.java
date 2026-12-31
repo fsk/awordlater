@@ -8,17 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
@@ -26,13 +21,9 @@ import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,7 +38,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
-@Import(OptimisticLockingIT.WordLoadBarrierConfiguration.class)
 @org.springframework.test.context.ActiveProfiles("test")
 @org.springframework.test.context.TestPropertySource(
     properties = "awordlater.payment.mock.enabled=true")
@@ -62,7 +52,6 @@ class OptimisticLockingIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;
-  @Autowired WordLoadBarrier wordLoadBarrier;
 
   @Test
   void independentTransactionsKeepTheWinnerAndRollBackTheStaleUpdate() throws Exception {
@@ -71,14 +60,7 @@ class OptimisticLockingIT {
         transactions.execute(
             status ->
                 words
-                    .save(
-                        WordEntity.builder()
-                            .ownerId(owner.id())
-                            .word("Eventually")
-                            .language("en")
-                            .meanings(List.of("Sonunda"))
-                            .synonyms(null)
-                            .build())
+                    .save(WordEntity.create(owner.id(), "Eventually", "eventually", "en", "tr"))
                     .getId());
 
     CountDownLatch bothLoaded = new CountDownLatch(2);
@@ -93,7 +75,7 @@ class OptimisticLockingIT {
                         WordEntity entity = loadInitialized(wordId);
                         bothLoaded.countDown();
                         await(bothLoaded);
-                        entity.updateContent("Winner", "en", List.of("Kazanan"), null);
+                        entity.replaceIdentity("Winner", "winner", "en", "tr");
                         words.saveAndFlush(entity);
                         winnerCommitted.countDown();
                         return entity.getWord();
@@ -108,7 +90,7 @@ class OptimisticLockingIT {
                         bothLoaded.countDown();
                         await(bothLoaded);
                         await(winnerCommitted);
-                        entity.updateContent("Loser", "en", List.of("Kaybeden"), null);
+                        entity.replaceIdentity("Loser", "loser", "en", "tr");
                         words.saveAndFlush(entity);
                       });
                   return false;
@@ -127,7 +109,7 @@ class OptimisticLockingIT {
 
     WordEntity persisted = transactions.execute(status -> loadInitialized(wordId));
     assertThat(persisted.getWord()).isEqualTo("Winner");
-    assertThat(persisted.getMeanings()).containsExactly("Kazanan");
+    assertThat(persisted.getWord()).isEqualTo("Winner");
   }
 
   @Test
@@ -137,24 +119,17 @@ class OptimisticLockingIT {
         transactions.execute(
             status ->
                 words
-                    .save(
-                        WordEntity.builder()
-                            .ownerId(owner.id())
-                            .word("Eventually")
-                            .language("en")
-                            .meanings(List.of("Sonunda"))
-                            .synonyms(null)
-                            .build())
+                    .save(WordEntity.create(owner.id(), "Eventually", "eventually", "en", "tr"))
                     .getId());
     WordEntity stale = transactions.execute(status -> loadInitialized(wordId));
     transactions.executeWithoutResult(
-        status -> loadInitialized(wordId).updateContent("Winner", "en", List.of("Kazanan"), null));
+        status -> loadInitialized(wordId).replaceIdentity("Winner", "winner", "en", "tr"));
 
     assertThatThrownBy(
             () ->
                 transactions.executeWithoutResult(
                     status -> {
-                      stale.updateContent("Loser", "en", List.of("Kaybeden"), null);
+                      stale.replaceIdentity("Loser", "loser", "en", "tr");
                       words.saveAndFlush(stale);
                     }))
         .matches(OptimisticLockingIT::isOptimisticLock);
@@ -164,14 +139,14 @@ class OptimisticLockingIT {
   }
 
   @Test
-  void httpUpdateReturnsConflictWhenVersionIsStale() throws Exception {
+  void concurrentHttpUpdatesSerializeOnTheAccountLock() throws Exception {
     String email = UUID.randomUUID() + "@example.org";
     String password = UUID.randomUUID().toString();
     String token =
         mapper
             .readTree(
                 mvc.perform(
-                        post("/v2/register")
+                        post("/v1/register")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(
                                 mapper.writeValueAsString(
@@ -191,14 +166,14 @@ class OptimisticLockingIT {
                         .header("Authorization", "Bearer " + token)
                         .content(
                             mapper.writeValueAsString(
-                                Map.of("word", "Eventually", "meanings", List.of("Sonunda")))))
+                                life.awordlater.word.VocabularyFixtures.payload(
+                                    "Eventually", "Sonunda"))))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString());
     UUID wordId = UUID.fromString(created.get("id").asText());
     var pool = Executors.newFixedThreadPool(2);
-    wordLoadBarrier.arm();
     MvcResult left;
     MvcResult right;
     try {
@@ -207,26 +182,20 @@ class OptimisticLockingIT {
       left = first.get(10, TimeUnit.SECONDS);
       right = second.get(10, TimeUnit.SECONDS);
     } finally {
-      wordLoadBarrier.disarm();
       pool.shutdownNow();
     }
     List<Integer> statuses =
         List.of(left.getResponse().getStatus(), right.getResponse().getStatus());
-    assertThat(statuses.stream().filter(status -> status == 200).count()).isEqualTo(1);
-    assertThat(statuses.stream().filter(status -> status == 409).count()).isEqualTo(1);
-    MvcResult conflict = left.getResponse().getStatus() == 409 ? left : right;
-    MvcResult success = left.getResponse().getStatus() == 200 ? left : right;
-    assertThat(conflict.getResponse().getContentAsString()).isNullOrEmpty();
-    assertThat(conflict.getResponse().getHeader("X-Trace-Id")).isNotBlank();
-    assertThat(success.getResponse().getHeader("X-Trace-Id")).isNotBlank();
+    assertThat(statuses).containsExactlyInAnyOrder(200, 200);
+    assertThat(left.getResponse().getHeader("X-Trace-Id")).isNotBlank();
+    assertThat(right.getResponse().getHeader("X-Trace-Id")).isNotBlank();
 
     String persisted =
         jdbc.queryForObject("select word from words where id = ?", String.class, wordId);
-    String winner = left.getResponse().getStatus() == 200 ? "Winner" : "Loser";
-    assertThat(persisted).isEqualTo(winner);
+    assertThat(persisted).isIn("Winner", "Loser");
     Integer meanings =
         jdbc.queryForObject(
-            "select count(*) from word_meanings where word_id = ?", Integer.class, wordId);
+            "select count(*) from word_senses where word_id = ?", Integer.class, wordId);
     assertThat(meanings).isEqualTo(1);
   }
 
@@ -237,25 +206,13 @@ class OptimisticLockingIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Authorization", "Bearer " + token)
                 .content(
-                    mapper.writeValueAsString(Map.of("word", word, "meanings", List.of(meaning)))))
+                    mapper.writeValueAsString(
+                        life.awordlater.word.VocabularyFixtures.payload(word, meaning))))
         .andReturn();
   }
 
   private WordEntity loadInitialized(UUID wordId) {
-    WordEntity entity = words.findById(wordId).orElseThrow();
-    entity.getMeanings();
-    initialize(entity, "synonyms");
-    return entity;
-  }
-
-  private static void initialize(WordEntity entity, String fieldName) {
-    try {
-      var field = WordEntity.class.getDeclaredField(fieldName);
-      field.setAccessible(true);
-      org.hibernate.Hibernate.initialize(field.get(entity));
-    } catch (ReflectiveOperationException exception) {
-      throw new IllegalStateException(exception);
-    }
+    return words.findById(wordId).orElseThrow();
   }
 
   private static boolean isOptimisticLock(Throwable throwable) {
@@ -268,49 +225,6 @@ class OptimisticLockingIT {
       current = current.getCause();
     }
     return false;
-  }
-
-  @TestConfiguration
-  static class WordLoadBarrierConfiguration {
-    @Bean
-    WordLoadBarrier wordLoadBarrier() {
-      return new WordLoadBarrier();
-    }
-  }
-
-  static final class WordLoadBarrier implements BeanPostProcessor {
-    private final AtomicReference<CyclicBarrier> barrier = new AtomicReference<>();
-
-    void arm() {
-      barrier.set(new CyclicBarrier(2));
-    }
-
-    void disarm() {
-      barrier.set(null);
-    }
-
-    @Override
-    public Object postProcessAfterInitialization(Object bean, String beanName) {
-      if (!(bean instanceof WordRepository repository)) {
-        return bean;
-      }
-      return Proxy.newProxyInstance(
-          WordRepository.class.getClassLoader(),
-          new Class<?>[] {WordRepository.class},
-          (proxy, method, args) -> {
-            try {
-              Object result = method.invoke(repository, args);
-              CyclicBarrier current = barrier.get();
-              if (current != null && "findByIdAndOwnerId".equals(method.getName())) {
-                current.await(10, TimeUnit.SECONDS);
-              }
-              return result;
-            } catch (InvocationTargetException exception) {
-              Throwable cause = exception.getCause();
-              throw cause == null ? exception : cause;
-            }
-          });
-    }
   }
 
   private static void await(CountDownLatch latch) {

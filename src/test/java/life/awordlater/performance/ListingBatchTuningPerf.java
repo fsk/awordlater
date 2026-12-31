@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 import life.awordlater.usage.SqlStatementCapture;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyQueryService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,7 @@ class ListingBatchTuningPerf {
   private List<Map<String, Object>> measureVariant(
       ConfigurableApplicationContext context, int requested) {
     JdbcTemplate jdbc = context.getBean(JdbcTemplate.class);
-    WordService wordService = context.getBean(WordService.class);
+    VocabularyQueryService vocabularyQueries = context.getBean(VocabularyQueryService.class);
     EntityManagerFactory entityManagerFactory = context.getBean(EntityManagerFactory.class);
     DataSource dataSource = context.getBean(DataSource.class);
     SqlStatementCapture sql = wrap(dataSource);
@@ -78,13 +78,14 @@ class ListingBatchTuningPerf {
       BenchmarkAccounts.FixtureAccount account =
           new BenchmarkAccounts(jdbc).dictionary(datasetCase.spec, datasetCase.dictionarySize);
       results.add(
-          measureListing(wordService, entityManagerFactory, sql, account, requested, verified));
+          measureListing(
+              vocabularyQueries, entityManagerFactory, sql, account, requested, verified));
     }
     return results;
   }
 
   private Map<String, Object> measureListing(
-      WordService wordService,
+      VocabularyQueryService vocabularyQueries,
       EntityManagerFactory entityManagerFactory,
       SqlStatementCapture sql,
       BenchmarkAccounts.FixtureAccount account,
@@ -97,25 +98,25 @@ class ListingBatchTuningPerf {
             "listingBatch" + requested + "-" + account.dictionarySize(),
             warmup,
             samples,
-            () -> wordService.list(account.principal()));
+            () -> vocabularyQueries.list(account.principal(), 50, 0));
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.setStatisticsEnabled(true);
     sql.clear();
     statistics.clear();
-    var response = wordService.list(account.principal());
-    int meaningQueries = count(sql, "word_meanings");
+    var response = vocabularyQueries.list(account.principal(), 50, 0);
+    int meaningQueries = count(sql, "word_senses");
     result.put("requestedBatchSize", requested);
     result.put("verifiedEffectiveBatchSize", verified);
     result.put("dataset", account.dataset());
     result.put("accountType", account.accountType());
     result.put("dictionarySize", account.dictionarySize());
-    result.put("returnedWords", response.size());
+    result.put("returnedWords", response.items().size());
     result.put("meaningQueries", meaningQueries);
-    result.put("synonymQueries", count(sql, "word_synonyms"));
+    result.put("synonymQueries", count(sql, "word_lexical_relations"));
     result.put("entityLoads", statistics.getEntityLoadCount());
     result.put("collectionLoads", statistics.getCollectionLoadCount());
     result.put("sql", SqlMetrics.capture(sql));
-    assertThat(response).hasSize(account.dictionarySize());
+    assertThat(response.items()).hasSize(Math.min(50, account.dictionarySize()));
     assertThat(verified).isEqualTo(requested);
     return result;
   }

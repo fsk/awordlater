@@ -35,4 +35,8 @@ public class WordSenseEntity extends BaseEntity {
   public void replaceMeaning(String meaning) {
     this.meaning = meaning;
   }
+
+  public void changePosition(int position) {
+    this.position = position;
+  }
 }

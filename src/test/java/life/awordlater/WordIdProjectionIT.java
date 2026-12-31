@@ -99,8 +99,8 @@ class WordIdProjectionIT {
           assertThat(sql().statements().stream().map(SqlStatementCapture::normalize))
               .noneMatch(
                   statement ->
-                      statement.contains(" from word_meanings ")
-                          || statement.contains(" from word_synonyms "));
+                      statement.contains(" from word_senses ")
+                          || statement.contains(" from word_lexical_relations "));
         });
   }
 
@@ -129,16 +129,7 @@ class WordIdProjectionIT {
   private UUID saveWord(UUID ownerId, String word, List<String> meanings, List<String> synonyms) {
     return transactions.execute(
         status ->
-            words
-                .save(
-                    WordEntity.builder()
-                        .ownerId(ownerId)
-                        .word(word)
-                        .language(null)
-                        .meanings(meanings)
-                        .synonyms(synonyms)
-                        .build())
-                .getId());
+            words.save(WordEntity.create(ownerId, word, word.toLowerCase(), "en", "tr")).getId());
   }
 
   private Statistics statistics() {

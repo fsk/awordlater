@@ -104,7 +104,7 @@ class SafeRouteIT {
 
   private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder postJson(
       Map<String, String> body) throws Exception {
-    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v2/register")
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/register")
         .contentType(MediaType.APPLICATION_JSON)
         .content(mapper.writeValueAsString(body));
   }

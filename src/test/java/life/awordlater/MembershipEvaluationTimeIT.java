@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,8 +17,8 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.subscription.service.SubscriptionService;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +47,7 @@ class MembershipEvaluationTimeIT {
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
   @Autowired UsageService usage;
-  @Autowired WordService words;
+  @Autowired VocabularyService words;
   @Autowired EntitlementService entitlements;
   @Autowired SubscriptionService subscriptions;
   @Autowired AccountLockService accountLocks;
@@ -121,7 +120,7 @@ class MembershipEvaluationTimeIT {
       Future<?> writer =
           pool.submit(
               () -> {
-                words.add(account, new WordRequest("after-lock", List.of("anlam"), null, null));
+                words.add(account, VocabularyFixtures.word("after-lock", "anlam"));
               });
       clock.setInstant(Instant.parse("2026-01-16T00:00:05Z"));
       release.countDown();

@@ -117,10 +117,12 @@ class SubscriptionIntegrityMigrationIT {
               .formatted(historyId, ownerId, subscriptionId, historyId));
     }
 
+    flyway("21").migrate();
+    classifyFixtureWords();
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("23");
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
@@ -266,8 +268,24 @@ class SubscriptionIntegrityMigrationIT {
     Flyway repaired = flyway(null);
     repaired.migrate();
     repaired.validate();
-    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("23");
     assertThat(repaired.info().pending()).isEmpty();
+  }
+
+  private void classifyFixtureWords() throws Exception {
+    try (Connection connection = POSTGRES.createConnection("");
+        Statement statement = connection.createStatement()) {
+      statement.executeUpdate(
+          """
+          update words
+          set normalized_word = lower(btrim(word)),
+              source_language = coalesce(source_language, 'en'),
+              target_language = coalesce(target_language, 'tr')
+          where normalized_word is null
+             or source_language is null
+             or target_language is null
+          """);
+    }
   }
 
   private void migrateTo(String version) {

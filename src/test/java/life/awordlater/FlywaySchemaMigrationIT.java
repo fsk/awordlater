@@ -30,8 +30,6 @@ class FlywaySchemaMigrationIT {
           "accounts",
           "sessions",
           "words",
-          "word_meanings",
-          "word_synonyms",
           "plans",
           "plan_events",
           "usage_daily",
@@ -57,14 +55,6 @@ class FlywaySchemaMigrationIT {
           "pk_words",
           "fk_words_owner",
           "ck_words_word_not_blank",
-          "pk_word_meanings",
-          "fk_word_meanings_word",
-          "ck_word_meanings_position",
-          "ck_word_meanings_not_blank",
-          "pk_word_synonyms",
-          "fk_word_synonyms_word",
-          "ck_word_synonyms_position",
-          "ck_word_synonyms_not_blank",
           "pk_plans",
           "uq_plans_owner_client_plan",
           "fk_plans_owner",
@@ -157,7 +147,9 @@ class FlywaySchemaMigrationIT {
           "ck_word_examples_sentence_not_blank",
           "pk_account_language_pairs",
           "fk_account_language_pairs_owner",
-          "ck_account_language_pairs_pair");
+          "ck_account_language_pairs_pair",
+          "ck_account_language_pairs_lock",
+          "uq_words_owner_normalized_pair");
 
   private static final Set<String> REQUIRED_INDEXES =
       Set.of(
@@ -167,8 +159,6 @@ class FlywaySchemaMigrationIT {
           "uq_sessions_token_digest",
           "pk_words",
           "idx_words_owner_updated",
-          "pk_word_meanings",
-          "pk_word_synonyms",
           "pk_plans",
           "uq_plans_owner_client_plan",
           "pk_plan_events",
@@ -221,12 +211,12 @@ class FlywaySchemaMigrationIT {
   @Test
   void emptyDatabaseAppliesTwentyOneSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(21);
+    assertThat(applied).hasSize(23);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-            "17", "18", "19", "20", "21");
+            "17", "18", "19", "20", "21", "22", "23");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -250,7 +240,9 @@ class FlywaySchemaMigrationIT {
             "V18__drop_accounts_premium.sql",
             "V19__create_subscription_renewal_requests.sql",
             "V20__create_devices_and_bind_sessions.sql",
-            "V21__multilingual_vocabulary_and_recycle_bin.sql");
+            "V21__multilingual_vocabulary_and_recycle_bin.sql",
+            "V22__consolidate_vocabulary_schema.sql",
+            "V23__lock_free_language_pair_selection.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -344,7 +336,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("23");
   }
 
   @Test
@@ -360,7 +352,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(21);
+      assertThat(restartedFlyway.info().applied()).hasSize(23);
     }
   }
 

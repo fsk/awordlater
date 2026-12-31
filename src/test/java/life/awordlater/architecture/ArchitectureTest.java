@@ -236,7 +236,7 @@ class ArchitectureTest {
   static final ArchRule featureServicesDoNotQuerySubscriptionTransactionsDirectly =
       noClasses()
           .that()
-          .haveSimpleName("WordService")
+          .haveSimpleName("VocabularyService")
           .or()
           .haveSimpleName("PlanService")
           .or()

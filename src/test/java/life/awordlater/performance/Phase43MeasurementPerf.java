@@ -21,9 +21,9 @@ import life.awordlater.plan.dto.request.PlanRequest;
 import life.awordlater.plan.service.PlanService;
 import life.awordlater.usage.SqlStatementCapture;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
+import life.awordlater.word.VocabularyFixtures;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -58,7 +58,9 @@ class Phase43MeasurementPerf {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired ObjectMapper mapper;
-  @Autowired WordService wordService;
+  @Autowired VocabularyService vocabularyService;
+  @Autowired life.awordlater.word.service.VocabularyQueryService vocabularyQueries;
+  @Autowired life.awordlater.word.service.RecycleBinService recycleBin;
   @Autowired WordRepository words;
   @Autowired PlanService planService;
   @Autowired UsageService usageService;
@@ -150,23 +152,26 @@ class Phase43MeasurementPerf {
     Statistics statistics = statistics();
     Map<String, Object> result =
         RepeatedMeasurements.measure(
-            "wordListing", warmup, samples, () -> wordService.list(account.principal()));
+            "wordListing",
+            warmup,
+            samples,
+            () -> vocabularyQueries.list(account.principal(), 50, 0));
     sql().clear();
     statistics.clear();
-    var response = wordService.list(account.principal());
+    var response = vocabularyQueries.list(account.principal(), 50, 0);
     result.putAll(accountMeta(account));
     result.put("requestedOperation", "WordService.list");
     result.put("sql", SqlMetrics.capture(sql()));
     result.put("entityLoads", statistics.getEntityLoadCount());
     result.put("collectionLoads", statistics.getCollectionLoadCount());
     result.put("collectionFetches", statistics.getCollectionFetchCount());
-    result.put("returnedWords", response.size());
+    result.put("returnedWords", response.items().size());
     result.put("expectedWords", account.dictionarySize());
     result.put("serializedBytes", approximateJsonSize(response));
     result.put(
         "effectiveBatchSize",
         CollectionBatchSizeInspector.verifiedEffectiveBatchSize(entityManagerFactory));
-    assertThat(response).hasSize(account.dictionarySize());
+    assertThat(response.items()).hasSize(Math.min(50, account.dictionarySize()));
     return result;
   }
 
@@ -379,18 +384,15 @@ class Phase43MeasurementPerf {
             warmup,
             samples,
             () ->
-                wordService.add(
+                vocabularyService.add(
                     account.principal(),
-                    new WordRequest(
-                        "perf-create-" + UUID.randomUUID(), List.of("anlam"), null, "en")),
+                    VocabularyFixtures.word("perf-create-" + UUID.randomUUID(), "anlam")),
             () -> {
               state.restoreWords(account.id(), originalWords);
               state.restoreUsage(account.id(), usage);
             }));
     var created =
-        wordService.add(
-            account.principal(),
-            new WordRequest("perf-edit", List.of("anlam"), List.of("syn"), "en"));
+        vocabularyService.add(account.principal(), VocabularyFixtures.word("perf-edit", "anlam"));
     result.put(
         "updateMeanings",
         RepeatedMeasurements.measure(
@@ -398,11 +400,10 @@ class Phase43MeasurementPerf {
             warmup,
             samples,
             () ->
-                wordService.edit(
+                vocabularyService.edit(
                     account.principal(),
                     created.id(),
-                    new WordRequest(
-                        "perf-edit", List.of("yeni-" + UUID.randomUUID()), List.of("syn"), "en"))));
+                    VocabularyFixtures.update("perf-edit", "yeni-" + UUID.randomUUID()))));
     result.put(
         "updateSynonyms",
         RepeatedMeasurements.measure(
@@ -410,11 +411,10 @@ class Phase43MeasurementPerf {
             warmup,
             samples,
             () ->
-                wordService.edit(
+                vocabularyService.edit(
                     account.principal(),
                     created.id(),
-                    new WordRequest(
-                        "perf-edit", List.of("yeni"), List.of("syn-" + UUID.randomUUID()), "en"))));
+                    VocabularyFixtures.update("perf-edit", "yeni"))));
     result.put(
         "updateUnchangedCollections",
         RepeatedMeasurements.measure(
@@ -422,15 +422,13 @@ class Phase43MeasurementPerf {
             warmup,
             samples,
             () ->
-                wordService.edit(
+                vocabularyService.edit(
                     account.principal(),
                     created.id(),
-                    new WordRequest("perf-edit", List.of("yeni"), List.of("syn-final"), "en"))));
+                    VocabularyFixtures.update("perf-edit", "yeni"))));
     sql().clear();
-    wordService.edit(
-        account.principal(),
-        created.id(),
-        new WordRequest("perf-edit", List.of("yeni"), List.of("syn-final"), "en"));
+    vocabularyService.edit(
+        account.principal(), created.id(), VocabularyFixtures.update("perf-edit", "yeni"));
     result.put("unchangedCollectionsSql", SqlMetrics.capture(sql()));
     result.put(
         "delete", measurePreparedDelete(account, state, originalWords, usage, warmup, samples));
@@ -448,24 +446,23 @@ class Phase43MeasurementPerf {
       int samples) {
     for (int i = 0; i < warmup; i++) {
       var word =
-          wordService.add(
+          vocabularyService.add(
               account.principal(),
-              new WordRequest(
-                  "perf-delete-warm-" + UUID.randomUUID(), List.of("anlam"), null, "en"));
-      wordService.remove(account.principal(), word.id());
+              VocabularyFixtures.word("perf-delete-warm-" + UUID.randomUUID(), "anlam"));
+      recycleBin.recycle(account.principal(), word.id());
       state.restoreWords(account.id(), originalWords);
       state.restoreUsage(account.id(), usage);
     }
     List<RequestResult> results = new ArrayList<>();
     for (int i = 0; i < samples; i++) {
       var word =
-          wordService.add(
+          vocabularyService.add(
               account.principal(),
-              new WordRequest("perf-delete-" + UUID.randomUUID(), List.of("anlam"), null, "en"));
+              VocabularyFixtures.word("perf-delete-" + UUID.randomUUID(), "anlam"));
       results.add(
           ConcurrentWorkloadRunner.execute(
               () -> {
-                wordService.remove(account.principal(), word.id());
+                recycleBin.recycle(account.principal(), word.id());
                 return null;
               }));
       state.restoreWords(account.id(), originalWords);
@@ -669,8 +666,7 @@ class Phase43MeasurementPerf {
             java.sql.Timestamp.from(FixedClockConfiguration.NOW)));
     plans.add(
         explains.explain("planEvents", "select * from plan_events where plan_id = ?", planId));
-    plans.add(
-        explains.explain("meanings", "select * from word_meanings where word_id = ?", wordId));
+    plans.add(explains.explain("meanings", "select * from word_senses where word_id = ?", wordId));
     return plans;
   }
 

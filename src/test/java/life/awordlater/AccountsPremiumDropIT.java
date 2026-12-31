@@ -28,14 +28,14 @@ class AccountsPremiumDropIT {
     Flyway flyway = flyway(EMPTY, null);
     flyway.migrate();
     flyway.validate();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("23");
     assertThat(flyway.info().pending()).isEmpty();
     try (Connection connection = EMPTY.createConnection("");
         Statement statement = connection.createStatement()) {
       assertPremiumColumnAbsent(statement);
     }
     flyway.migrate();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("23");
   }
 
   @Test
@@ -274,10 +274,13 @@ class AccountsPremiumDropIT {
           null);
     }
 
+    Flyway toTwentyOne = flyway(UPGRADE, "21");
+    toTwentyOne.migrate();
+    classifyFixtureWords(UPGRADE);
     Flyway latest = flyway(UPGRADE, null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("23");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = UPGRADE.createConnection("");
@@ -320,6 +323,22 @@ class AccountsPremiumDropIT {
     }
     assertThat(wordId).isNotNull();
     assertThat(planId).isNotNull();
+  }
+
+  private static void classifyFixtureWords(PostgreSQLContainer<?> postgres) throws Exception {
+    try (Connection connection = postgres.createConnection("");
+        Statement statement = connection.createStatement()) {
+      statement.executeUpdate(
+          """
+          update words
+          set normalized_word = lower(btrim(word)),
+              source_language = coalesce(source_language, 'en'),
+              target_language = coalesce(target_language, 'tr')
+          where normalized_word is null
+             or source_language is null
+             or target_language is null
+          """);
+    }
   }
 
   private Flyway flyway(PostgreSQLContainer<?> postgres, String target) {

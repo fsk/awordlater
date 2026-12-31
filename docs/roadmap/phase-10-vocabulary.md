@@ -24,11 +24,11 @@ Phase 8 for Free versus Premium language-pair limits. Current word API compatibi
 
 ## Expected database impact
 
-Evolve `words`, meanings, and synonyms. Add antonyms, examples, language-pair state, recycle metadata. New Flyway files only. Keep `synonyms_specified` while the current API remains. No `plan_events.word_id` FK.
+Evolve `words`, meanings, and synonyms. Add antonyms, examples, language-pair state, recycle metadata. New Flyway files only. Phase 10.1 later removed `synonyms_specified`. No `plan_events.word_id` FK.
 
 ## Expected API impact
 
-Current `{word, meanings, synonyms, language}` must remain until a versioned or approved contract change. Duplicate responses need OD-004.
+Phase 10.1 made `/v1/words` the only public vocabulary contract. Duplicate responses use OD-004.
 
 ## Business invariants
 
@@ -59,7 +59,7 @@ Ownership remains 404 for other accounts. Recycle bin must not leak another user
 
 ## Status
 
-IMPLEMENTED for `/v2/words`, recycle, cleanup, and Free/Premium pair rules. Legacy `/v1/words` still writes unclassified rows so existing clients and tests keep a representable contract. Those writes do not select a Free pair.
+IMPLEMENTED for `/v1/words`, recycle, cleanup, and Free/Premium pair rules. Phase 10.1 removed the unclassified legacy write path.
 
 ## Outstanding decisions
 

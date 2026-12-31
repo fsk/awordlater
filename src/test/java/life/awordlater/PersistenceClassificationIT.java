@@ -93,8 +93,9 @@ class PersistenceClassificationIT {
                 jdbc.update(
                     """
                     insert into words(
-                        id, owner_id, word, language, synonyms_specified, created_at, updated_at, version)
-                    values (gen_random_uuid(), ?, 'Eventually', null, false, now(), now(), 0)
+                        id, owner_id, word, normalized_word, source_language, target_language,
+                        created_at, updated_at, version)
+                    values (gen_random_uuid(), ?, 'Eventually', 'eventually', 'en', 'tr', now(), now(), 0)
                     """,
                     UUID.randomUUID()))
         .isInstanceOf(DataIntegrityViolationException.class)
@@ -107,22 +108,23 @@ class PersistenceClassificationIT {
     jdbc.update(
         """
         insert into words(
-            id, owner_id, word, language, synonyms_specified, created_at, updated_at, version)
-        values (?, ?, 'Eventually', null, false, now(), now(), 0)
+            id, owner_id, word, normalized_word, source_language, target_language,
+            created_at, updated_at, version)
+        values (?, ?, 'Eventually', 'eventually', 'en', 'tr', now(), now(), 0)
         """,
         wordId,
         accountId);
     assertThatThrownBy(
             () ->
                 jdbc.update(
-                    "insert into word_meanings(word_id, position, meaning) values (?, 0, '   ')",
+                    "insert into word_senses(word_id, position, meaning) values (?, 0, '   ')",
                     wordId))
         .isInstanceOf(DataIntegrityViolationException.class)
         .satisfies(
             exception -> {
               PersistenceFailure failure = classifier.classify(exception);
               assertThat(failure.kind()).isEqualTo(PersistenceFailure.Kind.CHECK_VIOLATION);
-              assertThat(failure.constraintName()).isEqualTo("ck_word_meanings_not_blank");
+              assertThat(failure.constraintName()).isEqualTo("ck_word_senses_meaning_not_blank");
             });
   }
 

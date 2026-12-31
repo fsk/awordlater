@@ -17,6 +17,7 @@ import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.word.dto.request.SenseRequest;
 import life.awordlater.word.dto.request.VocabularyWordRequest;
+import life.awordlater.word.service.RecycleBinService;
 import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ class RecycleBinCleanupIT {
 
   @Autowired AccountRepository accounts;
   @Autowired VocabularyService vocabulary;
+  @Autowired RecycleBinService recycleBin;
   @Autowired MutableClockConfiguration.MutableClock clock;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
@@ -61,13 +63,13 @@ class RecycleBinCleanupIT {
     UUID wordId = addAndRecycle(owner, "abandon");
 
     clock.setInstant(NOW.plusSeconds(RETENTION_SECONDS - 1));
-    assertThat(vocabulary.purgeExpired(10)).isZero();
+    assertThat(recycleBin.purgeExpired(10)).isZero();
     assertThat(wordCount(owner.id())).isEqualTo(1);
 
     clock.setInstant(NOW.plusSeconds(RETENTION_SECONDS));
     Instant deletedAt =
         jdbc.queryForObject("select deleted_at from words where id = ?", Instant.class, wordId);
-    assertThat(vocabulary.purgeExpired(10))
+    assertThat(recycleBin.purgeExpired(10))
         .as("deletedAt=%s cutoff=%s", deletedAt, clock.instant().minusSeconds(RETENTION_SECONDS))
         .isEqualTo(1);
     assertThat(wordCount(owner.id())).isZero();
@@ -77,13 +79,13 @@ class RecycleBinCleanupIT {
   @Test
   void emptyBatchAndMultipleBatchesAreBounded() {
     AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
-    assertThat(vocabulary.purgeExpired(10)).isZero();
+    assertThat(recycleBin.purgeExpired(10)).isZero();
     addAndRecycle(owner, "one");
     addAndRecycle(owner, "two");
     addAndRecycle(owner, "three");
     clock.setInstant(NOW.plusSeconds(RETENTION_SECONDS + 5));
-    assertThat(vocabulary.purgeExpired(2)).isEqualTo(2);
-    assertThat(vocabulary.purgeExpired(2)).isEqualTo(1);
+    assertThat(recycleBin.purgeExpired(2)).isEqualTo(2);
+    assertThat(recycleBin.purgeExpired(2)).isEqualTo(1);
     assertThat(wordCount(owner.id())).isZero();
   }
 
@@ -91,9 +93,9 @@ class RecycleBinCleanupIT {
   void restoredWordIsNotDeletedByCleanup() {
     AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
     UUID wordId = addAndRecycle(owner, "abandon");
-    vocabulary.restore(owner, wordId);
+    recycleBin.restore(owner, wordId);
     clock.setInstant(NOW.plusSeconds(RETENTION_SECONDS + 5));
-    assertThat(vocabulary.purgeExpired(10)).isZero();
+    assertThat(recycleBin.purgeExpired(10)).isZero();
     assertThat(wordCount(owner.id())).isEqualTo(1);
   }
 
@@ -109,14 +111,14 @@ class RecycleBinCleanupIT {
           pool.submit(
               () -> {
                 start.await(10, TimeUnit.SECONDS);
-                return vocabulary.purgeExpired(10);
+                return recycleBin.purgeExpired(10);
               });
       Future<Boolean> restore =
           pool.submit(
               () -> {
                 start.await(10, TimeUnit.SECONDS);
                 try {
-                  vocabulary.restore(owner, wordId);
+                  recycleBin.restore(owner, wordId);
                   return true;
                 } catch (BusinessException exception) {
                   return false;
@@ -155,13 +157,13 @@ class RecycleBinCleanupIT {
           pool.submit(
               () -> {
                 start.await(10, TimeUnit.SECONDS);
-                return vocabulary.purgeExpired(10);
+                return recycleBin.purgeExpired(10);
               });
       Future<Integer> second =
           pool.submit(
               () -> {
                 start.await(10, TimeUnit.SECONDS);
-                return vocabulary.purgeExpired(10);
+                return recycleBin.purgeExpired(10);
               });
       start.countDown();
       assertThat(first.get() + second.get()).isEqualTo(2);
@@ -191,7 +193,7 @@ class RecycleBinCleanupIT {
         for each row execute function fail_word_delete()
         """);
     try {
-      assertThatThrownBy(() -> vocabulary.purgeExpired(10)).isInstanceOf(RuntimeException.class);
+      assertThatThrownBy(() -> recycleBin.purgeExpired(10)).isInstanceOf(RuntimeException.class);
       assertThat(wordCount(owner.id())).isEqualTo(1);
       Integer senses =
           jdbc.queryForObject(
@@ -216,7 +218,7 @@ class RecycleBinCleanupIT {
                         new SenseRequest(
                             "anlam", List.of(), List.of(), List.of(), List.of(), List.of()))))
             .id();
-    vocabulary.recycle(owner, wordId);
+    recycleBin.recycle(owner, wordId);
     return wordId;
   }
 

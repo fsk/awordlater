@@ -2,7 +2,6 @@ package life.awordlater;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import life.awordlater.account.repository.AccountRepository;
@@ -11,8 +10,8 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.SqlStatementCapture;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +40,8 @@ class MembershipSqlMeasurementIT {
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
   @Autowired UsageService usage;
-  @Autowired WordService words;
+  @Autowired VocabularyService words;
+  @Autowired life.awordlater.word.service.VocabularyQueryService queries;
   @Autowired EntitlementService entitlements;
   @Autowired AccountRepository accounts;
   @Autowired TransactionTemplate transactions;
@@ -74,17 +74,17 @@ class MembershipSqlMeasurementIT {
     assertThat(sql().accountWriteLockCount()).isZero();
 
     sql().clear();
-    words.list(free);
-    assertThat(membershipSelects()).isZero();
+    queries.list(free, 50, 0);
+    assertThat(membershipSelects()).isGreaterThanOrEqualTo(1);
     assertThat(sql().accountSelectCount()).isZero();
 
     sql().clear();
-    words.add(free, new WordRequest("Eventually", List.of("Sonunda"), null, null));
+    words.add(free, VocabularyFixtures.word("Eventually", "Sonunda"));
     assertThat(sql().accountWriteLockCount()).isEqualTo(1);
     assertThat(membershipSelects()).isGreaterThanOrEqualTo(1);
 
     sql().clear();
-    words.add(premium, new WordRequest("Premium", List.of("Ucretli"), null, null));
+    words.add(premium, VocabularyFixtures.word("Premium", "Ucretli"));
     assertThat(sql().accountWriteLockCount()).isEqualTo(1);
 
     sql().clear();

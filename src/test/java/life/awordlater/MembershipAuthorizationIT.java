@@ -58,7 +58,7 @@ class MembershipAuthorizationIT {
             true);
     String token =
         post(
-                "/v2/register",
+                "/v1/register",
                 life.awordlater.device.DeviceAuthFixtures.register(
                     String.valueOf(user.get("email")), String.valueOf(user.get("password"))),
                 HttpStatus.CREATED)
@@ -127,7 +127,7 @@ class MembershipAuthorizationIT {
             "UTC");
     String token =
         post(
-                "/v2/register",
+                "/v1/register",
                 life.awordlater.device.DeviceAuthFixtures.register(
                     String.valueOf(user.get("email")), String.valueOf(user.get("password"))),
                 HttpStatus.CREATED)

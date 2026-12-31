@@ -223,6 +223,10 @@ public class SubscriptionService {
           event = stored.chargedEvent();
         } else if (stored.getStatus() == RenewalRequestStatus.ACCEPTED
             && stored.getClaimedAt() != null) {
+          if (!provider.supportsIdempotentRenewalReplay()) {
+            renewalRequests.requireReconciliation(command.ownerId(), command.commandId());
+            throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+          }
           providerGuard.requireNoActiveTransaction();
           event =
               provider.renew(

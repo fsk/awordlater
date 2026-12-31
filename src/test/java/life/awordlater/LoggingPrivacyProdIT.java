@@ -58,14 +58,14 @@ class LoggingPrivacyProdIT {
   @Test
   void productionProfileHidesRejectedEmail() throws Exception {
     mvc.perform(
-            post("/v2/register")
+            post("/v1/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(
                         life.awordlater.device.DeviceAuthFixtures.register(EMAIL, PASSWORD))))
         .andExpect(status().isCreated());
     mvc.perform(
-            post("/v2/register")
+            post("/v1/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(

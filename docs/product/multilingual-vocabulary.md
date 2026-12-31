@@ -5,17 +5,16 @@
 IMPLEMENTED:
 
 - One personal word collection per account.
-- `/v2/words` stores source language, target language, ordered senses, sense-level synonyms and antonyms, and examples.
-- `/v1/words` remains for unclassified legacy rows. `synonyms: null` stays distinct from `[]` via `synonyms_specified`.
+- `/v1/words` is the only public vocabulary API. It stores source language, target language, ordered senses, sense-level synonyms and antonyms, and examples.
 - Delete recycles the entry for 30 days and does not refund the daily addition quota.
-- Classified duplicates are unique per owner, normalized word, and language pair.
-- Historical rows keep null source/target languages. Migration does not invent `en`/`tr`.
+- Duplicates are unique per owner, normalized word, and language pair, including recycled rows.
+- `V22` refuses to invent source or target languages. Unclassified pre-production rows block the migration.
 
 Working assumptions, not owner-approved product decisions:
 
 - OD-001: NFC, Unicode whitespace collapse, and source-language `Locale` lowercasing. Accents are preserved. Turkish `I`/`İ` use the Turkish locale.
-- OD-004: `/v2/words` duplicate conflicts return `{code, wordId, deleted}`. Legacy `/v1` errors stay empty.
-- OD-019: a Free pair is selected on the first successful `/v2/words` insert.
+- OD-004: `/v1/words` duplicate conflicts return `{code, wordId, deleted}`.
+- OD-019: a Free pair is selected on the first successful `/v1/words` insert and then stays locked until a later Premium lifecycle.
 
 ## Collection model
 
@@ -93,7 +92,7 @@ Do not use indiscriminate accent removal or universal lowercase conversion witho
 
 Database constraints remain the final protection against concurrent duplicate creation.
 
-Working assumption for OD-004: `/v2/words` returns HTTP 409 with `WORD_ALREADY_EXISTS` or `WORD_IN_RECYCLE_BIN`. Legacy `/v1` bodies stay empty.
+Working assumption for OD-004: `/v1/words` returns HTTP 409 with `WORD_ALREADY_EXISTS` or `WORD_IN_RECYCLE_BIN`.
 
 ## Recycle bin
 
@@ -113,6 +112,6 @@ Restoring:
 
 When adding a word that already exists in the recycle bin: offer restoration; do not create another duplicate.
 
-Permanent deletion: users may explicitly permanently delete recycled entries. Entries become eligible for automatic permanent deletion when `deleted_at <= now - 30 days`. Cleanup uses bounded `FOR UPDATE SKIP LOCKED` batches and the injected `Clock`. Tests disable the scheduler with `awordlater.recycle.enabled=false`.
+Permanent deletion: users may explicitly permanently delete recycled entries they may access. Locked recycled entries stay preserved. Entries become eligible for automatic permanent deletion when `deleted_at <= now - 30 days`. Cleanup uses bounded `FOR UPDATE SKIP LOCKED` batches and the injected `Clock`. Tests disable the scheduler with `awordlater.recycle.enabled=false`.
 
 Restore of a locked Free pair is rejected with `LANGUAGE_PAIR_REJECTED`. Recycled locked vocabulary stays stored.

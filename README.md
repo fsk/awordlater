@@ -7,7 +7,7 @@ test -f .env || echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up --build
 ```
 
-Boş bir veritabanında Flyway `V1`–`V21` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir. Kayıt ve giriş `POST /v2/register` ile `POST /v2/login` üzerinden cihaz bağlar.
+Boş bir veritabanında Flyway `V1`–`V23` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir. Desteklenen uygulama API'si yalnızca `/v1` altındadır. Kayıt ve giriş cihaz bilgisi ister.
 
 Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. Test iki yeni hesap ve örnek kelimeler bırakır. Sadece test ortamında kullanın. Harici PostgreSQL ile çalışırken DB_URL, DB_USER ve DB_PASSWORD vererek `./mvnw spring-boot:run` kullanabilirsiniz. Otomatik doğrulama için `./mvnw clean verify` Testcontainers ile PostgreSQL 17 ayağa kaldırır. Birleşik JaCoCo raporu `target/site/jacoco-merged/` altındadır. CI ve kalite kapıları `docs/quality/` içindedir. Ayrıntılar `docs/architecture.md` içindedir.
 
@@ -15,26 +15,25 @@ Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. 
 
 ## HTTP sözleşmesi
 
-Kök adres http://127.0.0.1:8080. JSON kullanılır. Kayıt ve giriş dışında Authorization başlığında Bearer ve bir boşluk ardından token verin. Token 30 gün geçerli. Cihaz kimlik bilgisi Keychain veya Android Keystore korumalı depoda saklanır. `POST /v1/register` ve `POST /v1/login` cihazsız oturum üretmez; 400 döner.
+Kök adres http://127.0.0.1:8080. JSON kullanılır. Kayıt ve giriş dışında Authorization başlığında Bearer ve bir boşluk ardından token verin. Token 30 gün geçerli. Cihaz kimlik bilgisi Keychain veya Android Keystore korumalı depoda saklanır. Cihazsız kayıt veya giriş desteklenmez.
 
 | Metot ve yol | Gövde veya sonuç |
 |---|---|
-| POST /v2/register | email, password, zone, installationId, displayName, platform. token, deviceId ve deviceCredential döner |
-| POST /v2/login | email, password, installationId, deviceCredential, displayName, platform |
-| POST /v2/login/replace | selectionToken ve deviceId. Limit dolunca mevcut cihazı değiştirir |
+| POST /v1/register | email, password, zone, installationId, displayName, platform. token, deviceId ve deviceCredential döner |
+| POST /v1/login | email, password, installationId, deviceCredential, displayName, platform |
+| POST /v1/login/replace | selectionToken ve deviceId. Limit dolunca mevcut cihazı değiştirir |
 | GET /v1/me/devices | Cihaz listesi. Sır, özet veya başka hesabın cihazı dönmez |
-| POST /v2/words | word, sourceLanguage, targetLanguage, meanings |
-| POST /logout | Mevcut oturumu kapatır |
-| GET /me | Hesabın yerel tarihi, saat dilimi, premium durumu ve günlük kullanım |
-| POST /words | {"word":"Eventually","meanings":["sonunda","nihayetinde"],"synonyms":["ultimately"],"language":"İngilizce"} |
-| GET /words | id ve content içeren liste. Mobil çalışma destesi bu listeyi kullanır |
-| PUT /words/{id} | POST ile aynı gövde, tam güncelleme |
-| DELETE /words/{id} | Silme günlük hakkı iade etmez |
-| PUT /plans/{uuid} | {"start":"2030-01-01T08:00:00Z","minutes":600,"count":10} |
+| POST /v1/words | word, sourceLanguage, targetLanguage, meanings |
+| POST /v1/logout | Mevcut oturumu kapatır |
+| GET /v1/me | Hesabın yerel tarihi, saat dilimi, premium durumu ve günlük kullanım |
+| GET /v1/words | Sayfalanmış kelime listesi |
+| PUT /v1/words/{id} | Güncelleme. Var olan anlam id'leri korunabilir |
+| DELETE /v1/words/{id} | Geri dönüşüm kutusuna taşır. Kota iade edilmez |
+| PUT /v1/plans/{uuid} | {"start":"2030-01-01T08:00:00Z","minutes":600,"count":10} |
 
 Örnek tarihi önümüzdeki 24 saat içinde bir zamanla değiştirin. Her plan için istemci yeni UUID üretir. Ağ hatasında aynı UUID ve gövdeyle tekrar deneyin. Yanıt at ve wordId çiftlerinden oluşur. Mobil istemci sözlükten eşleştirir ve yerel bildirimi kurar. Plan tek seferliktir. Günlük 10 ekleme ve 10 bildirim hakkı hesap saat dilimine göre işlem görür. Plan oluşturulunca hak ayrılır, teslimat beklenmez. Premium günlük kotayı kaldırır. İstek başına süre en çok 1440 dakika, adet dakika sayısını aşamaz. Aralık zaman dilimlerine bölünür ve her birinden rastgele bir an seçilir. Ayrıntılı sözleşme `docs/api-contract.md` içindedir.
 
-400 geçersiz veri, 401 oturum yok, 404 kayıt bulunamadı, 409 çakışma veya boş sözlük, 429 günlük limit.
+400 geçersiz veri, 401 oturum yok, 404 kayıt bulunamadı, 409 çakışma veya boş sözlük, 429 günlük limit. `/v2` yolları yoktur.
 
 ## Mobil
 

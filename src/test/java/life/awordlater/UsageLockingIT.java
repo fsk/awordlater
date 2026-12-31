@@ -11,9 +11,9 @@ import life.awordlater.plan.service.PlanService;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.SqlStatementCapture;
-import life.awordlater.word.dto.request.WordRequest;
+import life.awordlater.word.VocabularyFixtures;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +37,7 @@ class UsageLockingIT {
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
-  @Autowired WordService wordService;
+  @Autowired VocabularyService vocabularyService;
   @Autowired PlanService planService;
   @Autowired AccountRepository accounts;
   @Autowired WordRepository words;
@@ -55,7 +55,7 @@ class UsageLockingIT {
     AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
     sql().clear();
 
-    wordService.add(account, new WordRequest("Eventually", List.of("Sonunda"), null, null));
+    vocabularyService.add(account, VocabularyFixtures.word("Eventually", "Sonunda"));
 
     assertAccountLocking(1, 1);
   }
@@ -120,8 +120,10 @@ class UsageLockingIT {
             .filter(
                 statement -> statement.startsWith("select ") && statement.contains(" from words "))
             .toList();
-    assertThat(wordSelects).hasSize(1);
-    String selectClause = wordSelects.getFirst().split(" from ")[0];
+    List<String> idProjections =
+        wordSelects.stream().filter(statement -> statement.startsWith("select we1_0.id ")).toList();
+    assertThat(idProjections).hasSize(1);
+    String selectClause = idProjections.getFirst().split(" from ")[0];
     assertThat(selectClause).contains(".id");
     assertThat(selectClause).doesNotContain("created_at");
     assertThat(selectClause).doesNotContain("synonyms_specified");
@@ -129,8 +131,8 @@ class UsageLockingIT {
     assertThat(sql().statements().stream().map(SqlStatementCapture::normalize))
         .noneMatch(
             statement ->
-                statement.contains(" from word_meanings ")
-                    || statement.contains(" from word_synonyms "));
+                statement.contains(" from word_senses ")
+                    || statement.contains(" from word_lexical_relations "));
   }
 
   private int usageDayCount(UUID ownerId) {

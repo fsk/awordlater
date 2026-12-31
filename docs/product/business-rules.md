@@ -50,9 +50,9 @@ See [multilingual-vocabulary.md](multilingual-vocabulary.md).
 
 IMPLEMENTED:
 
-- `/v2/words` requires a canonical source and target language pair.
+- `/v1/words` requires a canonical source and target language pair.
 - Free classified additions stay on the stored pair. OD-019 remains a working assumption.
-- Duplicate classified inserts return HTTP 409 with `{code, wordId, deleted}` on `/v2/words`.
+- Duplicate classified inserts return HTTP 409 with `{code, wordId, deleted}` on `/v1/words`.
 - Delete recycles for 30 days and does not refund the daily addition quota.
 
 ## Devices
@@ -71,9 +71,9 @@ See the corresponding product documents.
 
 ## API compatibility
 
-IMPLEMENTED contract: [../api-contract.md](../api-contract.md). Legacy `/v1` error bodies remain empty. Versioned `/v2` duplicate and device-limit responses may include a documented JSON body. `GET /v1/me` currently returns `premium`. Future entitlement work must preserve that field where required for compatibility (MEM-007).
+IMPLEMENTED contract: [../api-contract.md](../api-contract.md). Most error bodies remain empty. Duplicate and device-limit responses may include a documented JSON body. `GET /v1/me` currently returns `premium`. Future entitlement work must preserve that field where required for compatibility (MEM-007).
 
-Changing public paths, JSON names, status codes, or empty error bodies requires an explicit contract change. `POST /v1/register` and `POST /v1/login` fail closed.
+Changing public paths, JSON names, status codes, or empty error bodies requires an explicit contract change. Phase 10.1 consolidated supported application APIs under `/v1`.
 
 ## Current versus target quota names
 

@@ -21,4 +21,5 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-009](ADR-009-payment-period-coverage.md) | Payment-period subscription coverage | APPROVED |
 | [ADR-010](ADR-010-stable-renewal-operation-identity.md) | Stable renewal operation identity | PROPOSED |
 | [ADR-011](ADR-011-device-installation-identity.md) | Device installation identity and limits | PROPOSED |
-| [ADR-012](ADR-012-multilingual-vocabulary-api.md) | Versioned multilingual vocabulary API | PROPOSED |
+| [ADR-012](ADR-012-multilingual-vocabulary-api.md) | Versioned multilingual vocabulary API | SUPERSEDED by ADR-013 |
+| [ADR-013](ADR-013-initial-public-api-consolidation.md) | Initial public API consolidation under /v1 | APPROVED |

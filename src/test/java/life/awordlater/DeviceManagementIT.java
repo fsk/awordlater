@@ -59,7 +59,7 @@ class DeviceManagementIT {
     assertThat(sessionCount(free.ownerId)).isEqualTo(2);
 
     exchange(
-        "/v2/login",
+        "/v1/login",
         HttpMethod.POST,
         DeviceAuthFixtures.login(free.email, free.password, free.installationId, "b".repeat(64)),
         null,
@@ -165,7 +165,7 @@ class DeviceManagementIT {
             HttpStatus.CONFLICT);
     JsonNode replaced =
         post(
-            "/v2/login/replace",
+            "/v1/login/replace",
             Map.of(
                 "selectionToken",
                 blocked.get("selectionToken").asText(),
@@ -175,7 +175,7 @@ class DeviceManagementIT {
     exchange("/v1/me", HttpMethod.GET, null, second.get("token").asText(), HttpStatus.UNAUTHORIZED);
     exchange("/v1/me", HttpMethod.GET, null, replaced.get("token").asText(), HttpStatus.OK);
     post(
-        "/v2/login/replace",
+        "/v1/login/replace",
         Map.of(
             "selectionToken",
             blocked.get("selectionToken").asText(),
@@ -218,12 +218,12 @@ class DeviceManagementIT {
             HttpStatus.CONFLICT);
     String selection = blocked.get("selectionToken").asText();
     exchange("/v1/me", HttpMethod.GET, null, selection, HttpStatus.UNAUTHORIZED);
-    exchange("/v2/words", HttpMethod.GET, null, selection, HttpStatus.UNAUTHORIZED);
+    exchange("/v1/words", HttpMethod.GET, null, selection, HttpStatus.UNAUTHORIZED);
     jdbc.update(
         "update device_selection_tokens set expires_at = now() - interval '1 minute' where owner_id = ?",
         account.ownerId);
     post(
-        "/v2/login/replace",
+        "/v1/login/replace",
         Map.of("selectionToken", selection, "deviceId", account.deviceId),
         HttpStatus.UNAUTHORIZED);
   }
@@ -281,7 +281,7 @@ class DeviceManagementIT {
     String installationId = UUID.randomUUID().toString();
     JsonNode body =
         post(
-            "/v2/register",
+            "/v1/register",
             DeviceAuthFixtures.register(email, password, "UTC", installationId),
             HttpStatus.CREATED);
     UUID ownerId =
@@ -304,7 +304,7 @@ class DeviceManagementIT {
       String email, String password, String installationId, String credential, HttpStatus status)
       throws Exception {
     return post(
-        "/v2/login", DeviceAuthFixtures.login(email, password, installationId, credential), status);
+        "/v1/login", DeviceAuthFixtures.login(email, password, installationId, credential), status);
   }
 
   private int deviceCount(UUID ownerId) {

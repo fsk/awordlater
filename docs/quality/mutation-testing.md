@@ -17,8 +17,14 @@ Mutated production classes:
 - `PlanEntity`
 - `UsageService`
 - `AccountService`
-- `CredentialsRequest`
 - `WordEntity`
+- `RecycleRetentionPolicy`
+- `DeviceActivationPolicy`
+- `LanguageTagPolicy`
+- `WordNormalizationPolicy`
+- `DeviceEntity`
+- `AccountLanguagePairEntity`
+- `RenewalCommand`
 - `PersistenceExceptionClassifier`
 - `PersistenceErrorTranslator`
 - `SafeDiagnostics`

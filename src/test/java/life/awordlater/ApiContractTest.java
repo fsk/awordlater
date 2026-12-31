@@ -55,20 +55,20 @@ class ApiContractTest {
     String installationId = UUID.randomUUID().toString();
     var registered =
         post(
-            "/v2/register",
+            "/v1/register",
             life.awordlater.device.DeviceAuthFixtures.register(
                 user.get("email"), user.get("password"), user.get("zone"), installationId),
             null,
             HttpStatus.CREATED);
     String token = registered.get("token").asText();
     post(
-        "/v2/register",
+        "/v1/register",
         life.awordlater.device.DeviceAuthFixtures.register(
             user.get("email"), user.get("password"), user.get("zone"), installationId),
         null,
         HttpStatus.CONFLICT);
     post(
-        "/v2/login",
+        "/v1/login",
         life.awordlater.device.DeviceAuthFixtures.login(
             user.get("email"),
             user.get("password"),
@@ -78,7 +78,7 @@ class ApiContractTest {
         HttpStatus.OK);
     String other =
         post(
-                "/v2/register",
+                "/v1/register",
                 life.awordlater.device.DeviceAuthFixtures.register(
                     "x" + user.get("email"), user.get("password")),
                 null,
@@ -89,21 +89,26 @@ class ApiContractTest {
     exchange("/v1/words", HttpMethod.GET, null, null, HttpStatus.UNAUTHORIZED);
 
     Map<String, Object> word =
-        Map.of(
-            "word", "Eventually",
-            "meanings", List.of("Sonunda", "Nihayetinde"),
-            "synonyms", List.of("Ultimately"));
+        life.awordlater.word.VocabularyFixtures.payload("Eventually", "Sonunda");
     exchange(
         "/v1/words",
         HttpMethod.POST,
-        Map.of("word", "Eventually", "meanings", List.of()),
+        Map.of(
+            "word",
+            "Eventually",
+            "sourceLanguage",
+            "en",
+            "targetLanguage",
+            "tr",
+            "meanings",
+            List.of()),
         token,
         HttpStatus.BAD_REQUEST);
     JsonNode entry = post("/v1/words", word, token, HttpStatus.CREATED);
     String wordPath = "/v1/words/" + entry.get("id").asText();
     exchange(wordPath, HttpMethod.PUT, word, other, HttpStatus.NOT_FOUND);
     exchange(wordPath, HttpMethod.DELETE, null, other, HttpStatus.NOT_FOUND);
-    assertThat(get("/v1/words", other).isEmpty()).isTrue();
+    assertThat(get("/v1/words", other).get("items").isEmpty()).isTrue();
     exchange(wordPath, HttpMethod.PUT, word, token, HttpStatus.OK);
     exchange(wordPath, HttpMethod.DELETE, null, token, HttpStatus.NO_CONTENT);
 
@@ -119,11 +124,8 @@ class ApiContractTest {
                         exchange(
                                 "/v1/words",
                                 HttpMethod.POST,
-                                Map.of(
-                                    "word",
-                                    String.valueOf(wordIndex),
-                                    "meanings",
-                                    List.of("anlam")),
+                                life.awordlater.word.VocabularyFixtures.payload(
+                                    String.valueOf(wordIndex), "anlam"),
                                 token,
                                 null)
                             .getStatusCode()
@@ -135,7 +137,7 @@ class ApiContractTest {
     }
     assertThat(statuses.stream().filter(status -> status == 201).count()).isEqualTo(9);
     assertThat(statuses.stream().filter(status -> status == 429).count()).isEqualTo(5);
-    assertThat(get("/v1/words", token)).hasSize(9);
+    assertThat(get("/v1/words", token).get("items")).hasSize(9);
     assertThat(get("/v1/me", token).get("used").get("additions").asInt()).isEqualTo(10);
 
     Instant start = Instant.now().plus(2, ChronoUnit.MINUTES);

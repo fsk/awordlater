@@ -50,7 +50,7 @@ class SubscriptionLifecycleMigrationIT {
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("21");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("23");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = POSTGRES.createConnection("");

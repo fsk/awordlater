@@ -9,11 +9,11 @@ This document describes the current implementation. Target product architecture 
 ```
 life.awordlater
 ├── account/{controller,service,repository,entity,mapper,dto}
-├── word/{controller,service,repository,entity,mapper,dto}
+├── word/{controller,service,repository,entity,mapper,dto,policy}
 ├── plan/{controller,service,repository,entity,mapper,dto}
 ├── usage/{controller,service,repository,entity,mapper,dto}
 ├── subscription/{entity,repository,model,service,provider,config}
-├── device/{controller,service,repository,entity,mapper,dto,security,model}
+├── device/{controller,service,repository,entity,mapper,dto,security,model,policy}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -30,8 +30,14 @@ erDiagram
     accounts ||--o{ subscriptions : owns
     accounts ||--o{ subscription_transactions : owns
     subscriptions ||--o{ subscription_transactions : records
-    words ||--o{ word_meanings : has
-    words ||--o{ word_synonyms : has
+    accounts ||--o{ devices : owns
+    devices ||--o{ sessions : binds
+    accounts ||--o{ device_selection_tokens : issues
+    accounts ||--o| account_language_pairs : selects
+    words ||--o{ word_senses : has
+    word_senses ||--o{ word_lexical_relations : has
+    word_senses ||--o{ word_examples : has
+    subscriptions ||--o{ subscription_renewal_requests : renews
     plans ||--o{ plan_events : has
     accounts {
         uuid id PK
@@ -52,19 +58,17 @@ erDiagram
         uuid id PK
         uuid owner_id FK
         varchar word
-        varchar language
-        boolean synonyms_specified
+        varchar normalized_word
+        varchar source_language
+        varchar target_language
+        timestamptz deleted_at
         bigint version
     }
-    word_meanings {
-        uuid word_id PK
-        int position PK
+    word_senses {
+        uuid id PK
+        uuid word_id FK
+        int position
         varchar meaning
-    }
-    word_synonyms {
-        uuid word_id PK
-        int position PK
-        varchar synonym
     }
     plans {
         uuid id PK
@@ -127,19 +131,37 @@ erDiagram
 
 ## API compatibility
 
-Legacy `/v1` JSON is unchanged:
+Supported application APIs use `/v1` only. The initial production contract is the device-aware authentication API and the multilingual sense-aware vocabulary API.
 
-- Word responses remain `{id, content:{word, meanings, synonyms, language}}`
+- `POST /v1/register` and `POST /v1/login` bind sessions to devices
+- `/v1/me/devices` lists and manages registered devices
+- `/v1/words` stores multilingual senses; duplicate conflicts return `{code, wordId, deleted}`
 - Plan PUT still returns `[{at, wordId}, ...]`
 - `GET /v1/me` still returns `{premium, day, zone, used:{additions, reminders}}`
-- Legacy error responses keep empty bodies and the original status codes
+- Most error responses keep empty bodies and the original status codes
+- `/v2` is not exposed
 
-Versioned additions:
+## Transaction boundaries
 
-- `POST /v2/register` and `POST /v2/login` bind sessions to devices
-- `/v1/me/devices` lists and manages registered devices
-- `/v2/words` stores multilingual senses; duplicate conflicts return `{code, wordId, deleted}`
-- `POST /v1/register` and `POST /v1/login` fail closed
+| Operation | Transaction owner | Account lock | Additional locks | Membership | External calls | Rollback | Idempotency |
+|---|---|---|---|---|---|---|---|
+| Registration | `DeviceService.register` | After account insert | None | Resolve after lock | None | Account, device, and session roll back together | Duplicate email returns 409 |
+| Device login | `DeviceService.login` | Before membership and capacity | Device row | After lock | None | Session is not issued on failure | Active device reuses its slot |
+| Device reactivation | `DeviceService.login` | Before capacity | Device row | After lock | None | Inactive install stays inactive if capacity is full | Capacity rechecked under the lock |
+| Device replacement | `DeviceService.replace` | After token owner lookup | Selection token, selected device | After lock and token revalidation | None | Selected-device revoke rolls back with the transaction | Consumed token cannot be replayed |
+| Device removal | `DeviceService.remove` | Yes | Device row | After lock | None | Revoke and session invalidation stay atomic | Removing an already revoked device is 404 |
+| Device retention | `DeviceService.retain` | Yes | Device rows | After lock | None | Excess devices stay restricted | Repeating the same retain is safe |
+| Subscription renewal | `SubscriptionService.renew` | Claim and persist only | Renewal request row | Not a membership write | Provider call outside the DB transaction | Confirmed charge is preserved; local failure requires reconciliation | Stable command and payment-attempt IDs |
+| Renewal recovery | `SubscriptionService.recoverRenewal` | Same as renewal | Renewal request row | Not a membership write | Replay only if the provider contract allows it | Unknown outcome stays recoverable | Waiting timeout does not authorize a second charge |
+| Vocabulary insertion | `VocabularyService.add` | Yes | Duplicate identity row | After lock | None | Word, senses, quota, and Free pair stay atomic | Duplicate returns 409 without charging quota |
+| Vocabulary edit | `VocabularyService.edit` | Yes | Word row | After lock | None | Failed edit leaves previous content | Optimistic lock on `words.version` |
+| Free pair selection | `LanguagePairService.selectFreePairIfNeeded` | Held by the insert transaction | Language-pair row | After lock | None | Failed insert does not select a pair | First successful classified insert selects the pair |
+| Language retention | `LanguagePairService.retainPair` | Yes | Language-pair row | After lock | None | Rejected retain leaves the stored pair | Identical retain is idempotent |
+| Word recycle | `RecycleBinService.recycle` | Yes | Word row | After lock | None | Active row is not removed on failure | Recycle of a locked word is 404 |
+| Restore | `RecycleBinService.restore` | Yes | Word row | After lock | None | Expired or locked restore is rejected | Restore does not change the Free pair |
+| Permanent delete | `RecycleBinService.permanentlyDelete` | Yes | Word row | After lock | None | Locked recycled words stay preserved; plan events remain | Recycled identity is released |
+| Scheduled expiration | `RecycleBinService.purgeExpired` | Per expired row | `SKIP LOCKED` word rows | None | None | Unexpired rows are not deleted | Cleanup is independent of restore eligibility |
+| Plan creation | `PlanService.createOrReplay` | Yes | Plan row | After lock | None | Quota and events roll back together | Same client plan ID replays |
 
 ## Exception handling
 
@@ -155,9 +177,9 @@ Account write locking lives in `AccountLockRepository.lockIfPresent`. `AccountLo
 
 The only secondary words index is `idx_words_owner_updated ON words(owner_id, updated_at DESC)`. There is no standalone `words(owner_id)` index.
 
-`UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. After the lock, one evaluation instant resolves membership, local usage date, and charge timestamps. Plan creation reads eligible dictionary identifiers through `VocabularyService.eligiblePlanWordIds` and does not load full word collections for scheduling.
+`UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. After the lock, one evaluation instant resolves membership, local usage date, and charge timestamps. Plan creation reads eligible dictionary identifiers through `VocabularyQueryService.eligiblePlanWordIds` and does not load full word collections for scheduling.
 
-Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection and requires a bound `device_id`. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `hibernate.default_batch_fetch_size=128`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
+Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection and requires a bound `device_id`. Word listing loads accessible `WordEntity` rows and fetches senses, lexical relations, and examples with `hibernate.default_batch_fetch_size=128`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
 
 Native quota upserts still bypass Hibernate. `currentUsage()` reads counters through a constructor projection so a previously loaded `UsageDailyEntity` cannot return stale counts. `clearAutomatically` stays false, so unrelated managed entities remain managed.
 
@@ -188,8 +210,10 @@ Fresh databases apply:
 19. `V19__create_subscription_renewal_requests.sql`
 20. `V20__create_devices_and_bind_sessions.sql`
 21. `V21__multilingual_vocabulary_and_recycle_bin.sql`
+22. `V22__consolidate_vocabulary_schema.sql`
+23. `V23__lock_free_language_pair_selection.sql`
 
-These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`.
+These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`. `V22` drops legacy vocabulary tables only after every remaining word is classified.
 
 Do not edit applied Flyway files. Later schema changes go in new versioned migrations.
 

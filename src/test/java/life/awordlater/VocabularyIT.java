@@ -45,7 +45,7 @@ class VocabularyIT {
   @Test
   void createsStructuredWordSelectsFreePairAndRejectsOtherPairs() throws Exception {
     Account owner = register();
-    JsonNode created = post("/v2/words", abandon("en", "tr"), owner.token, HttpStatus.CREATED);
+    JsonNode created = post("/v1/words", abandon("en", "tr"), owner.token, HttpStatus.CREATED);
     assertThat(created.get("word").asText()).isEqualTo("abandon");
     assertThat(created.get("sourceLanguage").asText()).isEqualTo("en");
     assertThat(created.get("meanings")).hasSize(2);
@@ -54,13 +54,13 @@ class VocabularyIT {
     assertThat(created.get("meanings").get(0).get("examples").get(0).get("translation").asText())
         .isEqualTo("Binayı terk ettiler.");
 
-    JsonNode pair = get("/v2/me/language-pair", owner.token, HttpStatus.OK);
+    JsonNode pair = get("/v1/me/language-pair", owner.token, HttpStatus.OK);
     assertThat(pair.get("sourceLanguage").asText()).isEqualTo("en");
     assertThat(pair.get("targetLanguage").asText()).isEqualTo("tr");
     assertThat(pair.get("selectionRequired").asBoolean()).isFalse();
 
-    post("/v2/words", simple("Haus", "de", "tr"), owner.token, HttpStatus.CONFLICT);
-    JsonNode listed = get("/v2/words", owner.token, HttpStatus.OK);
+    post("/v1/words", simple("Haus", "de", "tr"), owner.token, HttpStatus.CONFLICT);
+    JsonNode listed = get("/v1/words", owner.token, HttpStatus.OK);
     assertThat(listed.get("items")).hasSize(1);
   }
 
@@ -68,9 +68,9 @@ class VocabularyIT {
   void duplicateNormalizedWordReturnsConflictWithoutChargingQuota() throws Exception {
     Account owner = register();
     JsonNode created =
-        post("/v2/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
+        post("/v1/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
     JsonNode duplicate =
-        post("/v2/words", simple("Abandon", "en", "tr"), owner.token, HttpStatus.CONFLICT);
+        post("/v1/words", simple("Abandon", "en", "tr"), owner.token, HttpStatus.CONFLICT);
     assertThat(duplicate.get("code").asText()).isEqualTo("WORD_ALREADY_EXISTS");
     assertThat(duplicate.get("wordId").asText()).isEqualTo(created.get("id").asText());
     assertThat(duplicate.get("deleted").asBoolean()).isFalse();
@@ -86,21 +86,21 @@ class VocabularyIT {
   void recycleRestoreAndPermanentDeletionPreserveQuotaAndIdentity() throws Exception {
     Account owner = register();
     JsonNode created =
-        post("/v2/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
+        post("/v1/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
     String wordId = created.get("id").asText();
-    exchange("/v2/words/" + wordId, HttpMethod.DELETE, null, owner.token, HttpStatus.NO_CONTENT);
-    assertThat(get("/v2/words", owner.token, HttpStatus.OK).get("items")).isEmpty();
-    JsonNode recycled = get("/v2/words/recycle-bin", owner.token, HttpStatus.OK);
+    exchange("/v1/words/" + wordId, HttpMethod.DELETE, null, owner.token, HttpStatus.NO_CONTENT);
+    assertThat(get("/v1/words", owner.token, HttpStatus.OK).get("items")).isEmpty();
+    JsonNode recycled = get("/v1/words/recycle-bin", owner.token, HttpStatus.OK);
     assertThat(recycled.get("items")).hasSize(1);
     assertThat(recycled.get("items").get(0).get("id").asText()).isEqualTo(wordId);
 
     JsonNode duplicate =
-        post("/v2/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CONFLICT);
+        post("/v1/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CONFLICT);
     assertThat(duplicate.get("code").asText()).isEqualTo("WORD_IN_RECYCLE_BIN");
     assertThat(duplicate.get("deleted").asBoolean()).isTrue();
 
     JsonNode restored =
-        post("/v2/words/" + wordId + "/restore", Map.of(), owner.token, HttpStatus.OK);
+        post("/v1/words/" + wordId + "/restore", Map.of(), owner.token, HttpStatus.OK);
     assertThat(restored.get("id").asText()).isEqualTo(wordId);
     Integer additions =
         jdbc.queryForObject(
@@ -109,9 +109,9 @@ class VocabularyIT {
             owner.ownerId);
     assertThat(additions).isEqualTo(1);
 
-    exchange("/v2/words/" + wordId, HttpMethod.DELETE, null, owner.token, HttpStatus.NO_CONTENT);
+    exchange("/v1/words/" + wordId, HttpMethod.DELETE, null, owner.token, HttpStatus.NO_CONTENT);
     exchange(
-        "/v2/words/" + wordId + "/permanent",
+        "/v1/words/" + wordId + "/permanent",
         HttpMethod.DELETE,
         null,
         owner.token,
@@ -120,7 +120,7 @@ class VocabularyIT {
         jdbc.queryForObject(
             "select count(*) from words where owner_id = ?", Integer.class, owner.ownerId);
     assertThat(remaining).isZero();
-    JsonNode pair = get("/v2/me/language-pair", owner.token, HttpStatus.OK);
+    JsonNode pair = get("/v1/me/language-pair", owner.token, HttpStatus.OK);
     assertThat(pair.get("sourceLanguage").asText()).isEqualTo("en");
   }
 
@@ -128,9 +128,9 @@ class VocabularyIT {
   void premiumMayUseMultiplePairsAndDowngradeRequiresSelection() throws Exception {
     Account owner = register();
     MembershipFixtures.grantMonthlyPremium(jdbc, owner.ownerId);
-    post("/v2/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
-    post("/v2/words", simple("Haus", "de", "fr"), owner.token, HttpStatus.CREATED);
-    assertThat(get("/v2/words", owner.token, HttpStatus.OK).get("items")).hasSize(2);
+    post("/v1/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
+    post("/v1/words", simple("Haus", "de", "fr"), owner.token, HttpStatus.CREATED);
+    assertThat(get("/v1/words", owner.token, HttpStatus.OK).get("items")).hasSize(2);
 
     jdbc.update(
         """
@@ -139,15 +139,18 @@ class VocabularyIT {
         where owner_id = ?
         """,
         owner.ownerId);
-    JsonNode pair = get("/v2/me/language-pair", owner.token, HttpStatus.OK);
+    jdbc.update(
+        "update subscription_transactions set coverage_end_at = now() - interval '1 day' where owner_id = ?",
+        owner.ownerId);
+    JsonNode pair = get("/v1/me/language-pair", owner.token, HttpStatus.OK);
     assertThat(pair.get("selectionRequired").asBoolean()).isTrue();
-    post("/v2/words", simple("later", "en", "tr"), owner.token, HttpStatus.CONFLICT);
+    post("/v1/words", simple("later", "en", "tr"), owner.token, HttpStatus.CONFLICT);
     post(
-        "/v2/me/language-pair",
+        "/v1/me/language-pair",
         Map.of("sourceLanguage", "en", "targetLanguage", "tr"),
         owner.token,
         HttpStatus.NO_CONTENT);
-    JsonNode listed = get("/v2/words", owner.token, HttpStatus.OK);
+    JsonNode listed = get("/v1/words", owner.token, HttpStatus.OK);
     assertThat(listed.get("items")).hasSize(1);
     assertThat(listed.get("items").get(0).get("word").asText()).isEqualTo("abandon");
     Integer stored =
@@ -161,13 +164,13 @@ class VocabularyIT {
     Account owner = register();
     Account other = register();
     JsonNode created =
-        post("/v2/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
-    String path = "/v2/words/" + created.get("id").asText();
+        post("/v1/words", simple("abandon", "en", "tr"), owner.token, HttpStatus.CREATED);
+    String path = "/v1/words/" + created.get("id").asText();
     exchange(path, HttpMethod.GET, null, other.token, HttpStatus.NOT_FOUND);
     exchange(path, HttpMethod.DELETE, null, other.token, HttpStatus.NOT_FOUND);
-    post("/v2/words", simple("abandon", "not a tag", "tr"), owner.token, HttpStatus.BAD_REQUEST);
+    post("/v1/words", simple("abandon", "not a tag", "tr"), owner.token, HttpStatus.BAD_REQUEST);
     post(
-        "/v2/words",
+        "/v1/words",
         Map.of(
             "word", "abandon",
             "sourceLanguage", "en",
@@ -182,7 +185,7 @@ class VocabularyIT {
     String password = UUID.randomUUID().toString();
     JsonNode body =
         post(
-            "/v2/register", DeviceAuthFixtures.register(email, password), null, HttpStatus.CREATED);
+            "/v1/register", DeviceAuthFixtures.register(email, password), null, HttpStatus.CREATED);
     UUID ownerId =
         jdbc.queryForObject("select id from accounts where email = ?", UUID.class, email);
     return new Account(ownerId, body.get("token").asText());

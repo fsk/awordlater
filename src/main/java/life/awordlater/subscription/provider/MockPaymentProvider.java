@@ -37,6 +37,7 @@ public class MockPaymentProvider implements PaymentProvider {
   private final AtomicInteger renewInvocations = new AtomicInteger();
   private volatile Runnable beforeRenew = () -> {};
   private volatile Runnable afterRenew = () -> {};
+  private volatile boolean idempotentRenewalReplay = true;
 
   public MockPaymentProvider(Clock clock) {
     this.clock = clock;
@@ -45,6 +46,15 @@ public class MockPaymentProvider implements PaymentProvider {
   @Override
   public SubscriptionProvider provider() {
     return SubscriptionProvider.MOCK;
+  }
+
+  @Override
+  public boolean supportsIdempotentRenewalReplay() {
+    return idempotentRenewalReplay;
+  }
+
+  public void setIdempotentRenewalReplay(boolean idempotentRenewalReplay) {
+    this.idempotentRenewalReplay = idempotentRenewalReplay;
   }
 
   @Override
@@ -159,6 +169,7 @@ public class MockPaymentProvider implements PaymentProvider {
 
   public void clearRenewalHooks() {
     setRenewalHooks(null, null);
+    idempotentRenewalReplay = true;
   }
 
   public int renewInvocations() {

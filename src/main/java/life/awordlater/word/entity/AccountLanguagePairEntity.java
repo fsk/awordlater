@@ -29,6 +29,12 @@ public class AccountLanguagePairEntity {
   @Column(name = "selection_required", nullable = false)
   private boolean selectionRequired;
 
+  @Column(name = "selection_locked", nullable = false)
+  private boolean selectionLocked;
+
+  @Column(name = "locked_at")
+  private Instant lockedAt;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
@@ -44,6 +50,17 @@ public class AccountLanguagePairEntity {
     entity.selectionRequired = false;
     entity.createdAt = now;
     entity.updatedAt = now;
+    entity.lock(now);
+    return entity;
+  }
+
+  public static AccountLanguagePairEntity pending(UUID ownerId, Instant now) {
+    AccountLanguagePairEntity entity = new AccountLanguagePairEntity();
+    entity.ownerId = ownerId;
+    entity.selectionRequired = true;
+    entity.selectionLocked = false;
+    entity.createdAt = now;
+    entity.updatedAt = now;
     return entity;
   }
 
@@ -52,6 +69,7 @@ public class AccountLanguagePairEntity {
     this.targetLanguage = targetLanguage;
     this.selectionRequired = false;
     this.updatedAt = now;
+    lock(now);
   }
 
   public void requireSelection(Instant now) {
@@ -59,12 +77,19 @@ public class AccountLanguagePairEntity {
     this.updatedAt = now;
   }
 
-  public void clearRestriction(Instant now) {
+  public void unlockForPremium(Instant now) {
     this.selectionRequired = false;
+    this.selectionLocked = false;
+    this.lockedAt = null;
     this.updatedAt = now;
   }
 
   public boolean matches(String sourceLanguage, String targetLanguage) {
     return sourceLanguage.equals(this.sourceLanguage) && targetLanguage.equals(this.targetLanguage);
+  }
+
+  private void lock(Instant now) {
+    this.selectionLocked = true;
+    this.lockedAt = now;
   }
 }

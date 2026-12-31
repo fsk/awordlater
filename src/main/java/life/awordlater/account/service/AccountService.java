@@ -5,8 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.UUID;
-import life.awordlater.account.dto.request.CredentialsRequest;
-import life.awordlater.account.dto.response.TokenResponse;
 import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.mapper.AccountMapper;
 import life.awordlater.account.repository.AccountRepository;
@@ -40,18 +38,6 @@ public class AccountService {
   @PostConstruct
   void initDummyHash() {
     dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
-  }
-
-  @Transactional
-  public TokenResponse register(CredentialsRequest input) {
-    Objects.requireNonNull(input, "input");
-    throw new BusinessException(ErrorCode.VALIDATION_ERROR);
-  }
-
-  @Transactional
-  public TokenResponse login(CredentialsRequest input) {
-    Objects.requireNonNull(input, "input");
-    throw new BusinessException(ErrorCode.VALIDATION_ERROR);
   }
 
   @Transactional

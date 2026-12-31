@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
-import life.awordlater.account.dto.request.CredentialsRequest;
 import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.mapper.AccountMapper;
 import life.awordlater.account.repository.AccountRepository;
@@ -56,21 +55,6 @@ class AccountServiceTest {
             new PersistenceExceptionClassifier());
     when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
     service.initDummyHash();
-  }
-
-  @Test
-  void legacyRegisterAndLoginFailClosed() {
-    CredentialsRequest request =
-        new CredentialsRequest("user@example.org", "password1", "Europe/Istanbul");
-    assertThatThrownBy(() -> service.register(request))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.VALIDATION_ERROR);
-    assertThatThrownBy(() -> service.login(request))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).errorCode())
-        .isEqualTo(ErrorCode.VALIDATION_ERROR);
-    verify(accounts, never()).saveAndFlush(any());
   }
 
   @Test

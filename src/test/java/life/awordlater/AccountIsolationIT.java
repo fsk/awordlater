@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -53,13 +52,7 @@ class AccountIsolationIT {
                         .header("Authorization", "Bearer " + tokenA)
                         .content(
                             mapper.writeValueAsString(
-                                Map.of(
-                                    "word",
-                                    "Alpha",
-                                    "meanings",
-                                    List.of("Bir"),
-                                    "synonyms",
-                                    List.of("A")))))
+                                life.awordlater.word.VocabularyFixtures.payload("Alpha", "Bir"))))
                 .andExpect(status().isCreated())
                 .andReturn());
     JsonNode wordB =
@@ -70,7 +63,7 @@ class AccountIsolationIT {
                         .header("Authorization", "Bearer " + tokenB)
                         .content(
                             mapper.writeValueAsString(
-                                Map.of("word", "Beta", "meanings", List.of("Iki")))))
+                                life.awordlater.word.VocabularyFixtures.payload("Beta", "Iki"))))
                 .andExpect(status().isCreated())
                 .andReturn());
 
@@ -78,15 +71,14 @@ class AccountIsolationIT {
         read(mvc.perform(get("/v1/words").header("Authorization", "Bearer " + tokenA)).andReturn());
     JsonNode listB =
         read(mvc.perform(get("/v1/words").header("Authorization", "Bearer " + tokenB)).andReturn());
-    assertThat(listA).hasSize(1);
-    assertThat(listB).hasSize(1);
-    assertThat(listA.get(0).get("id").asText()).isEqualTo(wordA.get("id").asText());
-    assertThat(listB.get(0).get("content").get("synonyms").isNull()).isTrue();
-    assertThat(wordA.get("content").fieldNames())
+    assertThat(listA.get("items")).hasSize(1);
+    assertThat(listB.get("items")).hasSize(1);
+    assertThat(listA.get("items").get(0).get("id").asText()).isEqualTo(wordA.get("id").asText());
+    assertThat(wordA.fieldNames())
         .toIterable()
-        .containsExactlyInAnyOrder("word", "meanings", "synonyms", "language");
+        .containsExactlyInAnyOrder(
+            "id", "word", "sourceLanguage", "targetLanguage", "meanings", "deletedAt");
     assertThat(wordA.has("ownerId")).isFalse();
-    assertThat(wordA.get("content").has("password")).isFalse();
 
     mvc.perform(
             put("/v1/words/" + wordB.get("id").asText())
@@ -94,7 +86,7 @@ class AccountIsolationIT {
                 .header("Authorization", "Bearer " + tokenA)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("word", "Hacked", "meanings", List.of("Hayir")))))
+                        life.awordlater.word.VocabularyFixtures.payload("Hacked", "Hayir"))))
         .andExpect(status().isNotFound());
     mvc.perform(
             delete("/v1/words/" + wordB.get("id").asText())
@@ -106,7 +98,7 @@ class AccountIsolationIT {
                 .header("Authorization", "Bearer " + tokenB)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("word", "Hacked", "meanings", List.of("Hayir")))))
+                        life.awordlater.word.VocabularyFixtures.payload("Hacked", "Hayir"))))
         .andExpect(status().isNotFound());
 
     JsonNode meA =
@@ -174,7 +166,7 @@ class AccountIsolationIT {
   private String register(String email, String password) throws Exception {
     MvcResult result =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(

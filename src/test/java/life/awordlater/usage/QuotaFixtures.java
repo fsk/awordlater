@@ -2,7 +2,6 @@ package life.awordlater.usage;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.UUID;
 import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.repository.AccountRepository;
@@ -50,15 +49,7 @@ public final class QuotaFixtures {
   public static void createWord(
       TransactionTemplate transactions, WordRepository words, UUID ownerId) {
     transactions.executeWithoutResult(
-        status ->
-            words.save(
-                WordEntity.builder()
-                    .ownerId(ownerId)
-                    .word("Eventually")
-                    .language(null)
-                    .meanings(List.of("Sonunda"))
-                    .synonyms(null)
-                    .build()));
+        status -> words.save(WordEntity.create(ownerId, "Eventually", "eventually", "en", "tr")));
   }
 
   public static void seedUsage(

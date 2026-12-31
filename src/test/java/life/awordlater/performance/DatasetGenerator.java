@@ -34,8 +34,8 @@ final class DatasetGenerator {
     result.put("accounts", count("accounts"));
     result.put("sessions", count("sessions"));
     result.put("words", count("words"));
-    result.put("wordMeanings", count("word_meanings"));
-    result.put("wordSynonyms", count("word_synonyms"));
+    result.put("wordMeanings", count("word_senses"));
+    result.put("wordSynonyms", count("word_lexical_relations"));
     result.put("plans", count("plans"));
     result.put("planEvents", count("plan_events"));
     result.put("usageDaily", count("usage_daily"));
@@ -46,7 +46,7 @@ final class DatasetGenerator {
     jdbc.execute(
         """
         truncate table subscription_transactions, subscriptions, plan_events, plans,
-          word_synonyms, word_meanings, words, usage_daily, sessions, accounts
+          word_examples, word_lexical_relations, word_senses, words, usage_daily, sessions, accounts
           restart identity cascade
         """);
   }
@@ -216,18 +216,15 @@ final class DatasetGenerator {
     jdbc.update(
         """
         insert into words(
-            id, owner_id, word, language, synonyms_specified, created_at, updated_at, version)
+            id, owner_id, word, normalized_word, source_language, target_language,
+            created_at, updated_at, version)
         select
             ('30000000-0000-4000-8000-' || lpad(to_hex(n), 12, '0'))::uuid,
             ('10000000-0000-4000-8000-' || lpad(to_hex(account_no), 12, '0'))::uuid,
             'word-' || n,
-            case n % 4
-              when 0 then 'en'
-              when 1 then 'tr'
-              when 2 then 'de'
-              else null
-            end,
-            n % 3 <> 0,
+            'word-' || n,
+            'en',
+            'tr',
             timestamptz '2026-06-01 00:00:00+00' + (n || ' seconds')::interval,
             timestamptz '2026-06-01 00:00:00+00' + (n || ' seconds')::interval,
             0
@@ -239,23 +236,22 @@ final class DatasetGenerator {
             cross join generate_series(1, ?) w
         ) generated
         """,
-        spec.wordsPerOrdinaryAccount, spec.ordinaryAccounts, spec.wordsPerOrdinaryAccount);
+        spec.wordsPerOrdinaryAccount,
+        spec.ordinaryAccounts,
+        spec.wordsPerOrdinaryAccount);
     if (spec.hasExtraPremiumDictionary()) {
       jdbc.update(
           """
           insert into words(
-              id, owner_id, word, language, synonyms_specified, created_at, updated_at, version)
+              id, owner_id, word, normalized_word, source_language, target_language,
+              created_at, updated_at, version)
           select
               ('30000000-0000-4000-8000-' || lpad(to_hex(10000000 + w), 12, '0'))::uuid,
               '10000000-0000-4000-8000-00000000ffff'::uuid,
               'heavy-' || w,
-              case w % 4
-                when 0 then 'en'
-                when 1 then 'tr'
-                when 2 then 'fr'
-                else null
-              end,
-              w % 3 <> 0,
+              'heavy-' || w,
+              'en',
+              'tr',
               timestamptz '2026-07-01 00:00:00+00' + (w || ' seconds')::interval,
               timestamptz '2026-07-01 00:00:00+00' + (w || ' seconds')::interval,
               0
@@ -268,13 +264,13 @@ final class DatasetGenerator {
   private void insertMeanings() {
     jdbc.update(
         """
-        insert into word_meanings(word_id, position, meaning)
+        insert into word_senses(word_id, position, meaning)
         select id, 0, 'meaning-a-' || word
         from words
         """);
     jdbc.update(
         """
-        insert into word_meanings(word_id, position, meaning)
+        insert into word_senses(word_id, position, meaning)
         select id, 1, 'meaning-b-' || word
         from words
         where (('x' || substr(replace(id::text, '-', ''), 1, 8))::bit(32)::int % 2) = 0
@@ -284,17 +280,17 @@ final class DatasetGenerator {
   private void insertSynonyms() {
     jdbc.update(
         """
-        insert into word_synonyms(word_id, position, synonym)
-        select id, 0, 'syn-a-' || word
-        from words
-        where synonyms_specified
+        insert into word_lexical_relations(sense_id, relation_type, language_side, text, position)
+        select id, 'SYNONYM', 'SOURCE', 'syn-a-' || meaning, 0
+        from word_senses
+        where position = 0
         """);
     jdbc.update(
         """
-        insert into word_synonyms(word_id, position, synonym)
-        select id, 1, 'syn-b-' || word
-        from words
-        where synonyms_specified
+        insert into word_lexical_relations(sense_id, relation_type, language_side, text, position)
+        select id, 'SYNONYM', 'SOURCE', 'syn-b-' || meaning, 1
+        from word_senses
+        where position = 0
           and (('x' || substr(replace(id::text, '-', ''), 1, 8))::bit(32)::int % 2) = 0
         """);
   }

@@ -16,15 +16,7 @@ class VocabularyMapperTest {
 
   @Test
   void mapsStructuredMeaningsWithoutInventingCollections() {
-    WordEntity entity =
-        WordEntity.builder()
-            .ownerId(UUID.randomUUID())
-            .word("abandon")
-            .language(null)
-            .meanings(List.of("terk etmek"))
-            .synonyms(null)
-            .build();
-    entity.classify("abandon", "abandon", "en", "tr");
+    WordEntity entity = WordEntity.create(UUID.randomUUID(), "abandon", "abandon", "en", "tr");
     SenseResponse sense =
         new SenseResponse(
             UUID.randomUUID(),

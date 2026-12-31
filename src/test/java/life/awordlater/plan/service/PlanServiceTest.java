@@ -33,7 +33,7 @@ import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.model.UsageLimit;
 import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.service.VocabularyService;
+import life.awordlater.word.service.VocabularyQueryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,7 +51,7 @@ class PlanServiceTest {
 
   @Mock AccountLockService accountLocks;
   @Mock PlanRepository plans;
-  @Mock VocabularyService vocabulary;
+  @Mock VocabularyQueryService vocabulary;
   @Mock EntitlementService entitlements;
   @Mock UsageService usage;
   @Mock PlanMapper planMapper;

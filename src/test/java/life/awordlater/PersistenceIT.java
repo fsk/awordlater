@@ -62,21 +62,14 @@ class PersistenceIT {
         transactions.execute(
             status ->
                 words
-                    .save(
-                        WordEntity.builder()
-                            .ownerId(ownerId)
-                            .word("Eventually")
-                            .language(null)
-                            .meanings(List.of("Sonunda", "Nihayetinde"))
-                            .synonyms(null)
-                            .build())
+                    .save(WordEntity.create(ownerId, "Eventually", "eventually", "en", "tr"))
                     .getId());
 
     transactions.executeWithoutResult(
         status -> {
           WordEntity loaded = words.findById(wordId).orElseThrow();
-          assertThat(loaded.getMeanings()).containsExactly("Sonunda", "Nihayetinde");
-          assertThat(loaded.getSynonyms()).isNull();
+          assertThat(loaded.getWord()).isEqualTo("Eventually");
+          assertThat(loaded.getNormalizedWord()).isEqualTo("eventually");
         });
   }
 

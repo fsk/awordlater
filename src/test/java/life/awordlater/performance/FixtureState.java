@@ -69,8 +69,13 @@ final class FixtureState {
             ownerId);
     for (UUID wordId : current) {
       if (!keep.contains(wordId)) {
-        jdbc.update("delete from word_meanings where word_id = ?", wordId);
-        jdbc.update("delete from word_synonyms where word_id = ?", wordId);
+        jdbc.update(
+            "delete from word_examples where sense_id in (select id from word_senses where word_id = ?)",
+            wordId);
+        jdbc.update(
+            "delete from word_lexical_relations where sense_id in (select id from word_senses where word_id = ?)",
+            wordId);
+        jdbc.update("delete from word_senses where word_id = ?", wordId);
         jdbc.update("delete from words where id = ?", wordId);
       }
     }
@@ -122,11 +127,11 @@ final class FixtureState {
   }
 
   int meaningCount() {
-    return count("word_meanings");
+    return count("word_senses");
   }
 
   int synonymCount() {
-    return count("word_synonyms");
+    return count("word_lexical_relations");
   }
 
   int planCount() {

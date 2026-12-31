@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.plan.dto.request.PlanRequest;
@@ -18,9 +17,10 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.subscription.service.SubscriptionService;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.dto.request.VocabularyWordRequest;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,7 +48,7 @@ class MembershipIntegrationIT {
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
   @Autowired UsageService usage;
-  @Autowired WordService words;
+  @Autowired VocabularyService words;
   @Autowired WordRepository wordRows;
   @Autowired PlanService plans;
   @Autowired EntitlementService entitlements;
@@ -143,7 +143,7 @@ class MembershipIntegrationIT {
     return QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
   }
 
-  private static WordRequest word(String value) {
-    return new WordRequest(value, List.of("meaning"), null, null);
+  private static VocabularyWordRequest word(String value) {
+    return VocabularyFixtures.word(value);
   }
 }

@@ -12,7 +12,6 @@ import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zaxxer.hikari.HikariDataSource;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -82,7 +81,7 @@ class LoggingPrivacyIT {
   void unexpectedAndPersistenceFailuresDoNotLeakSensitiveMarkers() throws Exception {
     MvcResult registered =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
@@ -112,18 +111,13 @@ class LoggingPrivacyIT {
                 .header("Authorization", "Bearer " + token)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of(
-                            "word",
-                            WORD_MARKER,
-                            "meanings",
-                            List.of(MEANING_MARKER),
-                            "synonyms",
-                            List.of(SYNONYM_MARKER)))))
+                        life.awordlater.word.VocabularyFixtures.payload(
+                            WORD_MARKER, MEANING_MARKER))))
         .andExpect(status().isCreated());
 
     MvcResult duplicate =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
@@ -146,7 +140,7 @@ class LoggingPrivacyIT {
         mvc.perform(get("/v1/probe/tx").header("Authorization", "Bearer " + token)).andReturn();
     MvcResult validation =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
@@ -232,7 +226,7 @@ class LoggingPrivacyIT {
     String email = "privacy-auth-" + UUID.randomUUID() + "@example.org";
     MvcResult registered =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
@@ -352,12 +346,12 @@ class LoggingPrivacyIT {
       jdbc.update(
           """
           insert into words(
-              id, owner_id, word, language, synonyms_specified, created_at, updated_at, version)
-          values (?, ?, '   ', ?, false, now(), now(), 0)
+              id, owner_id, word, normalized_word, source_language, target_language,
+              created_at, updated_at, version)
+          values (?, ?, '   ', 'blank', 'en', 'tr', now(), now(), 0)
           """,
           UUID.randomUUID(),
-          ownerId,
-          REJECTED_MARKER);
+          ownerId);
     }
 
     @GetMapping("/v1/probe/tx")

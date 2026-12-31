@@ -23,6 +23,10 @@ public interface PaymentProvider {
       Instant periodEnd,
       String paymentAttemptId);
 
+  default boolean supportsIdempotentRenewalReplay() {
+    return false;
+  }
+
   VerifiedPaymentEvent failRenewal(
       String providerSubscriptionId,
       SubscriptionPlan plan,

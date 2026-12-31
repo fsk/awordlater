@@ -24,9 +24,10 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.dto.request.VocabularyWordRequest;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -54,7 +55,7 @@ class UsageConcurrencyIT {
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
   @Autowired UsageService usageService;
-  @Autowired WordService wordService;
+  @Autowired VocabularyService vocabularyService;
   @Autowired PlanService planService;
   @Autowired AccountRepository accounts;
   @Autowired WordRepository words;
@@ -70,7 +71,7 @@ class UsageConcurrencyIT {
             14,
             index ->
                 () -> {
-                  wordService.add(account, wordRequest(index));
+                  vocabularyService.add(account, wordRequest(index));
                   return null;
                 });
 
@@ -111,7 +112,7 @@ class UsageConcurrencyIT {
             12,
             index ->
                 () -> {
-                  wordService.add(account, wordRequest(index));
+                  vocabularyService.add(account, wordRequest(index));
                   return null;
                 });
     Outcome<Void> reminders =
@@ -144,7 +145,7 @@ class UsageConcurrencyIT {
             12,
             index ->
                 () -> {
-                  wordService.add(account, wordRequest(index));
+                  vocabularyService.add(account, wordRequest(index));
                   return null;
                 });
 
@@ -217,7 +218,7 @@ class UsageConcurrencyIT {
             index ->
                 () -> {
                   AccountPrincipal account = index % 2 == 0 ? first : second;
-                  wordService.add(account, wordRequest(index));
+                  vocabularyService.add(account, wordRequest(index));
                   return null;
                 });
 
@@ -242,7 +243,7 @@ class UsageConcurrencyIT {
             index ->
                 () -> {
                   if (index % 2 == 0) {
-                    wordService.add(account, wordRequest(index));
+                    vocabularyService.add(account, wordRequest(index));
                   } else {
                     planService.createOrReplay(account, UUID.randomUUID(), plan);
                   }
@@ -377,8 +378,8 @@ class UsageConcurrencyIT {
     return QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
   }
 
-  private static WordRequest wordRequest(int index) {
-    return new WordRequest("word-" + index, List.of("anlam"), null, null);
+  private static VocabularyWordRequest wordRequest(int index) {
+    return VocabularyFixtures.word("word-" + index, "anlam");
   }
 
   private int usageRowCount(UUID ownerId) {

@@ -10,7 +10,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Daily word additions | 10 | Unlimited | IMPLEMENTED: `UsageService` charges from `MembershipSnapshot` limits. Free is 10/day. Premium is unlimited and still records usage. |
 | Daily vocabulary questions | 10 | Unlimited | IMPLEMENTED as 10 reminder charges/day, not questions |
 | Personal vocabulary | Single | Single | IMPLEMENTED |
-| Language pairs | 1 | Unlimited | IMPLEMENTED on `/v2/words`. Legacy `/v1/words` still accepts unclassified free-text `language`. |
+| Language pairs | 1 | Unlimited | IMPLEMENTED on `/v1/words`. |
 | Active devices | 1 | 3 | IMPLEMENTED. Sessions bind to registered devices. |
 | Daily challenge default target | 10 | 10 | Not implemented |
 | Configurable challenge target | No | Yes | Not implemented |

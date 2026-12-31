@@ -1,6 +1,7 @@
 package life.awordlater.word.repository;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,13 +14,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface WordRepository extends JpaRepository<WordEntity, UUID> {
 
-  List<WordEntity> findByOwnerIdOrderByUpdatedAtDesc(UUID ownerId);
-
-  List<WordEntity> findByOwnerIdAndDeletedAtIsNullOrderByUpdatedAtDesc(UUID ownerId);
-
-  List<WordEntity> findByOwnerIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(
-      UUID ownerId, Pageable pageable);
-
   @Query(
       """
       select w
@@ -28,7 +22,6 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
         and w.deletedAt is null
         and (
           :premium = true
-          or w.normalizedWord is null
           or (
             :sourceLanguage is not null
             and w.sourceLanguage = :sourceLanguage
@@ -46,25 +39,28 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
 
   @Query(
       """
-      select w.id
+      select w
       from WordEntity w
       where w.ownerId = :ownerId
-        and w.deletedAt is null
+        and w.deletedAt is not null
+        and w.deletedAt > :cutoff
         and (
           :premium = true
-          or w.normalizedWord is null
           or (
             :sourceLanguage is not null
             and w.sourceLanguage = :sourceLanguage
             and w.targetLanguage = :targetLanguage
           )
         )
+      order by w.deletedAt desc
       """)
-  List<UUID> findAccessibleIds(
+  List<WordEntity> findAccessibleRecycled(
       @Param("ownerId") UUID ownerId,
       @Param("premium") boolean premium,
       @Param("sourceLanguage") String sourceLanguage,
-      @Param("targetLanguage") String targetLanguage);
+      @Param("targetLanguage") String targetLanguage,
+      @Param("cutoff") Instant cutoff,
+      Pageable pageable);
 
   @Query(
       """
@@ -74,7 +70,6 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
         and w.deletedAt is null
         and (
           :premium = true
-          or w.normalizedWord is null
           or (
             :selectionRequired = false
             and (
@@ -89,8 +84,6 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
                   select 1
                   from WordEntity other
                   where other.ownerId = :ownerId
-                    and other.sourceLanguage is not null
-                    and other.targetLanguage is not null
                     and (
                       other.sourceLanguage <> w.sourceLanguage
                       or other.targetLanguage <> w.targetLanguage
@@ -111,6 +104,21 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
   Optional<WordEntity> findByOwnerIdAndNormalizedWordAndSourceLanguageAndTargetLanguage(
       UUID ownerId, String normalizedWord, String sourceLanguage, String targetLanguage);
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      select w from WordEntity w
+      where w.ownerId = :ownerId
+        and w.normalizedWord = :normalizedWord
+        and w.sourceLanguage = :sourceLanguage
+        and w.targetLanguage = :targetLanguage
+      """)
+  Optional<WordEntity> findLockedByIdentity(
+      @Param("ownerId") UUID ownerId,
+      @Param("normalizedWord") String normalizedWord,
+      @Param("sourceLanguage") String sourceLanguage,
+      @Param("targetLanguage") String targetLanguage);
+
   @Query(
       """
       select w.id
@@ -125,8 +133,6 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
       select distinct concat(w.sourceLanguage, '->', w.targetLanguage)
       from WordEntity w
       where w.ownerId = :ownerId
-        and w.sourceLanguage is not null
-        and w.targetLanguage is not null
       """)
   List<String> findClassifiedPairs(@Param("ownerId") UUID ownerId);
 
@@ -136,8 +142,6 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
   @Query("select w from WordEntity w where w.id = :id and w.ownerId = :ownerId")
   Optional<WordEntity> findLockedByIdAndOwnerId(
       @Param("id") UUID id, @Param("ownerId") UUID ownerId);
-
-  long deleteByIdAndOwnerId(UUID id, UUID ownerId);
 
   @Query(
       value =

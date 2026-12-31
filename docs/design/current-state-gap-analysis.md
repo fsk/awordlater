@@ -12,12 +12,12 @@ The backend is a working vocabulary API with quotas and client-created reminder 
 |---|---|---|---|
 | Membership | Subscriptions + EntitlementService; `accounts.premium` dropped | Subscriptions + EntitlementService; clean drop of the boolean | IMPLEMENTED in Phase 8.5 |
 | Payments | Mock provider in local/test | Mock provider, later stores | Mock lifecycle IMPLEMENTED; real stores remain later |
-| Devices | Unbounded sessions | Free 1 / Premium 3 | Phase 9 |
-| Vocabulary | Optional `language` string | Source/target BCP 47 pairs | Phase 10 |
-| Synonyms | Word-level, one list | Sense-level, source and target | Phase 10 |
-| Antonyms / examples | Absent | Optional content | Phase 10 |
-| Duplicates | Allowed | Prohibited per pair | Phase 10 |
-| Delete | Hard delete | 30-day recycle bin | Phase 10 |
+| Devices | Device-bound sessions, Free 1 / Premium 3 | Free 1 / Premium 3 | IMPLEMENTED in Phase 9; inactive reactivation hardened in 10.1 |
+| Vocabulary | Source/target BCP 47 pairs on `/v1/words` | Source/target BCP 47 pairs | IMPLEMENTED in Phase 10; `/v1` consolidation in 10.1 |
+| Synonyms | Sense-level, source and target | Sense-level, source and target | IMPLEMENTED |
+| Antonyms / examples | Optional content | Optional content | IMPLEMENTED |
+| Duplicates | Prohibited per pair | Prohibited per pair | IMPLEMENTED |
+| Delete | 30-day recycle bin | 30-day recycle bin | IMPLEMENTED |
 | AI | Absent | Premium completion + shared dictionary | Phase 11 |
 | Flashcards | Native sample list UI | Backend learning history | Phase 12 |
 | Selection | Plan shuffle of current IDs | Non-repeating cycles; Premium SRS | Phase 12 |
@@ -43,15 +43,16 @@ Current Premium bypasses both implemented caps. Target Premium still has no comm
 
 ## API gap
 
-Preserve current public contract until an approved change:
+The owner-approved OPTION C consolidation is IMPLEMENTED. Supported application APIs use `/v1`:
 
-- `POST /v1/register`, `/login`, `/logout`
+- `POST /v1/register`, `/login`, `/login/replace`, `/logout`
 - `GET /v1/me` with `premium`
-- Word CRUD with `{word, meanings, synonyms, language}`
+- Device-bound sessions and `/v1/me/devices`
+- Multilingual `/v1/words` with senses, recycle bin, and language-pair selection
 - `PUT /v1/plans/{id}`
-- Empty error bodies
+- Empty error bodies, except documented device-limit and vocabulary-duplicate conflicts
 
-Target features need new endpoints. Duplicate detection that returns an existing entry ID conflicts with empty error bodies and needs OD-004.
+`/v2` is not exposed. Target features still need new endpoints. Duplicate detection returns `{code, wordId, deleted}` as the working assumption in OD-004.
 
 ## Plan model gap
 
@@ -61,16 +62,13 @@ Current plans are client-initiated, one-shot, and charged at creation. Target st
 
 Already documented in Phase 7 review: no TLS in local Compose, no login rate limit, no email verification, expired session cleanup absent. Those remain production limitations and are outside Phase 7.1 product scope.
 
-## Contradictions to resolve before coding
+## Remaining contradictions
 
-1. Current `language` is optional free text; target requires source and target languages.
-2. Current delete is permanent; target is recycle-then-purge.
-3. Current words are not unique; target uniqueness needs normalization (OD-001).
-4. Current `GET /v1/me.premium` must survive entitlement migration (MEM-007). The boolean column itself is not preserved as an authorization source (MEM-006, MEM-009). Existing test Premium flags are not backfilled.
-5. Current reminder charge happens at plan creation; target charges new scheduled questions and must not multiply by device count.
-6. Current sessions are not device-limited.
-7. Current error bodies are empty; some target flows need richer client payloads.
-8. `AGENTS.md` currently requires preserving quotas and plan replay; later phases must update that rule only when the approved contract changes.
+1. Current reminder charge happens at plan creation; target charges new scheduled questions and must not multiply by device count.
+2. Current error bodies are empty; some target flows need richer client payloads.
+3. OD-001, OD-004, OD-006, and OD-019 remain working assumptions rather than owner-approved product decisions.
+
+Resolved in implementation: source/target languages, recycle-then-purge, classified uniqueness, `GET /v1/me.premium` after dropping `accounts.premium`, and device-limited sessions.
 
 ## Premium transition
 

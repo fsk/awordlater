@@ -58,7 +58,7 @@ Do not trust hardware IDs. Separate device identity from credentials. Revoke ser
 
 ## Status
 
-IMPLEMENTED. V20 binds sessions to devices. `/v2/register` and `/v2/login` issue device-bound sessions. `/v1/register` and `/v1/login` fail closed.
+IMPLEMENTED. V20 binds sessions to devices. Phase 10.1 moved device-aware registration and login to `/v1`.
 
 ## Outstanding decisions
 

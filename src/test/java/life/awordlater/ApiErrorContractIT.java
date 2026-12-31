@@ -59,7 +59,7 @@ class ApiErrorContractIT {
 
     assertEmpty(
         postJson(
-            "/v2/register",
+            "/v1/register",
             life.awordlater.device.DeviceAuthFixtures.register(email, password),
             null),
         409);
@@ -114,7 +114,7 @@ class ApiErrorContractIT {
         mvc.perform(
                 get("/v1/words/" + UUID.randomUUID()).header("Authorization", "Bearer " + token))
             .andReturn(),
-        405);
+        404);
 
     String other = register("x" + email, password);
     JsonNode word =
@@ -125,11 +125,8 @@ class ApiErrorContractIT {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .content(
                             mapper.writeValueAsString(
-                                Map.of(
-                                    "word",
-                                    "Eventually",
-                                    "meanings",
-                                    java.util.List.of("Sonunda")))))
+                                life.awordlater.word.VocabularyFixtures.payload(
+                                    "Eventually", "Sonunda"))))
                 .andExpect(status().isCreated())
                 .andReturn());
     assertEmpty(
@@ -139,8 +136,8 @@ class ApiErrorContractIT {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + other)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of(
-                                "word", "Eventually", "meanings", java.util.List.of("Sonunda")))))
+                            life.awordlater.word.VocabularyFixtures.payload(
+                                "Eventually", "Sonunda"))))
             .andReturn(),
         404);
     assertEmpty(
@@ -150,7 +147,15 @@ class ApiErrorContractIT {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("word", "x", "meanings", java.util.List.of()))))
+                            Map.of(
+                                "word",
+                                "x",
+                                "sourceLanguage",
+                                "en",
+                                "targetLanguage",
+                                "tr",
+                                "meanings",
+                                java.util.List.of()))))
             .andReturn(),
         400);
     assertEmpty(
@@ -160,8 +165,8 @@ class ApiErrorContractIT {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of(
-                                "word", "Eventually", "meanings", java.util.List.of("Sonunda")))))
+                            life.awordlater.word.VocabularyFixtures.payload(
+                                "Eventually", "Sonunda"))))
             .andReturn(),
         400);
 
@@ -217,7 +222,7 @@ class ApiErrorContractIT {
                   .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                   .content(
                       mapper.writeValueAsString(
-                          Map.of("word", "w" + i, "meanings", java.util.List.of("anlam")))))
+                          life.awordlater.word.VocabularyFixtures.payload("w" + i, "anlam"))))
           .andExpect(status().isCreated());
     }
     assertEmpty(
@@ -227,7 +232,7 @@ class ApiErrorContractIT {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("word", "limit", "meanings", java.util.List.of("anlam")))))
+                            life.awordlater.word.VocabularyFixtures.payload("limit", "anlam"))))
             .andReturn(),
         429);
 
@@ -301,7 +306,7 @@ class ApiErrorContractIT {
   private String register(String email, String password) throws Exception {
     MvcResult result =
         mvc.perform(
-                post("/v2/register")
+                post("/v1/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(

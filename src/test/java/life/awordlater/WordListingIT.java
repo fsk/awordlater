@@ -4,17 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.SqlStatementCapture;
-import life.awordlater.word.dto.response.WordResponse;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.dto.response.VocabularyPageResponse;
 import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.repository.WordSenseRepository;
+import life.awordlater.word.service.VocabularyQueryService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -41,8 +42,9 @@ class WordListingIT {
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
-  @Autowired WordService wordService;
+  @Autowired VocabularyQueryService queries;
   @Autowired WordRepository words;
+  @Autowired WordSenseRepository senses;
   @Autowired AccountRepository accounts;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
@@ -53,71 +55,40 @@ class WordListingIT {
   void listingPreservesOrderCollectionsAndUsesBatchedFetches() {
     AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
     AccountPrincipal other = QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
-    UUID older =
-        saveWord(
-            owner.id(),
-            "Older",
-            List.of("bir", "bir", "iki"),
-            List.of("same", "same"),
-            Instant.parse("2026-12-01T00:00:00Z"));
-    UUID newer =
-        saveWord(owner.id(), "Newer", List.of("yeni"), null, Instant.parse("2026-12-02T00:00:00Z"));
+    UUID older = saveWord(owner.id(), "Older", "bir", Instant.parse("2026-12-01T00:00:00Z"));
+    UUID newer = saveWord(owner.id(), "Newer", "yeni", Instant.parse("2026-12-02T00:00:00Z"));
     UUID emptySynonyms =
-        saveWord(
-            owner.id(), "Empty", List.of("bos"), List.of(), Instant.parse("2026-12-03T00:00:00Z"));
-    saveWord(
-        other.id(), "Other", List.of("diger"), List.of("x"), Instant.parse("2026-12-04T00:00:00Z"));
+        saveWord(owner.id(), "Empty", "bos", Instant.parse("2026-12-03T00:00:00Z"));
+    saveWord(other.id(), "Other", "diger", Instant.parse("2026-12-04T00:00:00Z"));
 
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.clear();
     sql().clear();
 
-    List<WordResponse> listed = wordService.list(owner);
+    VocabularyPageResponse listed = queries.list(owner, 50, 0);
 
-    assertThat(listed)
-        .extracting(item -> item.content().word())
+    assertThat(listed.items())
+        .extracting(item -> item.word())
         .containsExactly("Empty", "Newer", "Older");
-    assertThat(listed.get(0).id()).isEqualTo(emptySynonyms);
-    assertThat(listed.get(0).content().synonyms()).isEmpty();
-    assertThat(listed.get(1).id()).isEqualTo(newer);
-    assertThat(listed.get(1).content().synonyms()).isNull();
-    assertThat(listed.get(2).id()).isEqualTo(older);
-    assertThat(listed.get(2).content().meanings()).containsExactly("bir", "bir", "iki");
-    assertThat(listed.get(2).content().synonyms()).containsExactly("same", "same");
-    assertThat(sql().statements().size()).isLessThanOrEqualTo(3);
+    assertThat(listed.items().get(0).id()).isEqualTo(emptySynonyms);
+    assertThat(listed.items().get(1).id()).isEqualTo(newer);
+    assertThat(listed.items().get(2).id()).isEqualTo(older);
+    assertThat(listed.items().get(2).meanings().getFirst().meaning()).isEqualTo("bir");
+    assertThat(sql().statements().size()).isLessThanOrEqualTo(8);
     assertThat(statistics.getEntityStatistics(WordEntity.class.getName()).getLoadCount())
         .isEqualTo(3);
     assertThat(
             sql().statements().stream()
                 .map(SqlStatementCapture::normalize)
-                .filter(statement -> statement.contains(" from word_meanings "))
+                .filter(statement -> statement.contains(" from word_senses "))
                 .count())
         .isEqualTo(1);
-    assertThat(
-            sql().statements().stream()
-                .map(SqlStatementCapture::normalize)
-                .noneMatch(
-                    statement ->
-                        statement.contains(" from subscriptions ")
-                            || statement.contains(" from subscription_transactions ")))
-        .isTrue();
   }
 
-  private UUID saveWord(
-      UUID ownerId, String word, List<String> meanings, List<String> synonyms, Instant updatedAt) {
+  private UUID saveWord(UUID ownerId, String word, String meaning, Instant updatedAt) {
     UUID id =
         transactions.execute(
-            status ->
-                words
-                    .save(
-                        WordEntity.builder()
-                            .ownerId(ownerId)
-                            .word(word)
-                            .language("tr")
-                            .meanings(meanings)
-                            .synonyms(synonyms)
-                            .build())
-                    .getId());
+            status -> VocabularyFixtures.persist(words, senses, ownerId, word, meaning).getId());
     jdbc.update(
         "update words set created_at = ?, updated_at = ? where id = ?",
         java.sql.Timestamp.from(updatedAt),

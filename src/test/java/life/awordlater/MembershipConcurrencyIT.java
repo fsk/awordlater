@@ -25,9 +25,10 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.subscription.service.SubscriptionPurchaseRequestService;
 import life.awordlater.subscription.service.SubscriptionService;
 import life.awordlater.usage.QuotaFixtures;
-import life.awordlater.word.dto.request.WordRequest;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.dto.request.VocabularyWordRequest;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,7 +57,7 @@ class MembershipConcurrencyIT {
   @Autowired AccountRepository accounts;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
-  @Autowired WordService words;
+  @Autowired VocabularyService words;
   @Autowired WordRepository wordRows;
   @Autowired PlanService plans;
   @Autowired SubscriptionService subscriptions;
@@ -389,8 +390,8 @@ class MembershipConcurrencyIT {
     return QuotaFixtures.createAccount(transactions, accounts, "UTC", false);
   }
 
-  private static WordRequest word(String value) {
-    return new WordRequest(value, List.of("meaning"), null, null);
+  private static VocabularyWordRequest word(String value) {
+    return VocabularyFixtures.word(value);
   }
 
   private int wordCount(UUID ownerId) {

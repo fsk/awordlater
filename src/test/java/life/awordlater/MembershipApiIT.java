@@ -171,7 +171,7 @@ class MembershipApiIT {
             "UTC");
     String token =
         post(
-                "/v2/register",
+                "/v1/register",
                 life.awordlater.device.DeviceAuthFixtures.register(
                     user.get("email"),
                     user.get("password"),

@@ -3,10 +3,10 @@
 - Root package: `life.awordlater`. Feature packages: `account`, `word`, `plan`, `usage`, `subscription`, `device`. Shared code lives in `shared`.
 - Controllers talk to services. Services own transactions. Repositories persist. MapStruct mappers only transform.
 - Do not reintroduce JSONB, `JsonNode`, `Map<String, Object>` API responses, Liquibase, or composite IDs.
-- Preserve public HTTP paths, methods, status codes, request/response JSON names, empty error bodies, quotas, and plan replay.
+- Supported public application APIs use `/v1`. Do not restore obsolete `/v2` aliases or unclassified vocabulary contracts. Preserve status codes, request/response JSON names, empty error bodies, quotas, and plan replay for the consolidated `/v1` contract.
 - Schema changes go in new Flyway files under `src/main/resources/db/migration`. Never edit applied migrations.
 - Do not add a foreign key from `plan_events.word_id` to `words.id`.
-- Keep `synonyms_specified` so API `synonyms: null` stays distinct from `[]`.
+- Vocabulary meanings, lexical relations, and examples live in the sense-aware tables. Do not restore legacy `word_meanings`, `word_synonyms`, or `synonyms_specified`.
 - Use the injected `Clock`. Do not call `Instant.now()` in business logic.
 - Verify with `./mvnw clean verify`. Do not commit unless asked.
 

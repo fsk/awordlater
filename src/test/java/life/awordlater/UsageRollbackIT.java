@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import life.awordlater.account.repository.AccountRepository;
@@ -18,9 +17,10 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.service.UsageService;
+import life.awordlater.word.VocabularyFixtures;
 import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.util.PSQLException;
@@ -48,7 +48,7 @@ class UsageRollbackIT {
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
   @Autowired UsageService usageService;
-  @Autowired WordService wordService;
+  @Autowired VocabularyService vocabularyService;
   @Autowired PlanService planService;
   @Autowired AccountRepository accounts;
   @Autowired WordRepository words;
@@ -69,11 +69,7 @@ class UsageRollbackIT {
     QuotaFixtures.seedUsage(jdbc, account.id(), today, 2, 0);
 
     assertThatThrownBy(
-            () ->
-                wordService.add(
-                    account,
-                    new life.awordlater.word.dto.request.WordRequest(
-                        "Eventually", List.of(" "), List.of("Ultimately"), null)))
+            () -> vocabularyService.add(account, VocabularyFixtures.word("Eventually", " ")))
         .satisfies(UsageRollbackIT::assertBlankMeaningConstraint);
 
     assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isEqualTo(2);
@@ -114,17 +110,10 @@ class UsageRollbackIT {
                 transactions.executeWithoutResult(
                     status -> {
                       usageService.chargeWordAddition(account);
-                      words.saveAndFlush(
-                          WordEntity.builder()
-                              .ownerId(account.id())
-                              .word(" ")
-                              .language(null)
-                              .meanings(List.of("anlam"))
-                              .synonyms(null)
-                              .build());
+                      words.saveAndFlush(WordEntity.create(account.id(), " ", " ", "en", "tr"));
                     }))
         .isInstanceOf(DataIntegrityViolationException.class)
-        .satisfies(thrown -> assertCheckConstraint(thrown, "ck_words_word_not_blank"));
+        .satisfies(thrown -> assertCheckConstraint(thrown, "ck_words_normalized_word"));
 
     assertThat(QuotaFixtures.additionCount(jdbc, account.id(), today)).isZero();
     assertThat(wordCount(account.id())).isZero();
@@ -210,11 +199,7 @@ class UsageRollbackIT {
     QuotaFixtures.seedUsage(jdbc, account.id(), today, 10, 0);
 
     assertThatThrownBy(
-            () ->
-                wordService.add(
-                    account,
-                    new life.awordlater.word.dto.request.WordRequest(
-                        "Eventually", List.of("Sonunda"), null, null)))
+            () -> vocabularyService.add(account, VocabularyFixtures.word("Eventually", "Sonunda")))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.DAILY_LIMIT_EXCEEDED);
@@ -224,7 +209,7 @@ class UsageRollbackIT {
   }
 
   private static void assertBlankMeaningConstraint(Throwable thrown) {
-    assertCheckConstraint(thrown, "ck_word_meanings_not_blank");
+    assertCheckConstraint(thrown, "ck_word_senses_meaning_not_blank");
   }
 
   private static void assertCheckConstraint(Throwable thrown, String constraint) {
@@ -307,7 +292,7 @@ class UsageRollbackIT {
         jdbc.queryForObject(
             """
             select count(*)
-            from word_meanings meanings
+            from word_senses meanings
             join words word on word.id = meanings.word_id
             where word.owner_id = ?
             """,
@@ -321,8 +306,9 @@ class UsageRollbackIT {
         jdbc.queryForObject(
             """
             select count(*)
-            from word_synonyms synonyms
-            join words word on word.id = synonyms.word_id
+            from word_lexical_relations synonyms
+            join word_senses sense on sense.id = synonyms.sense_id
+            join words word on word.id = sense.word_id
             where word.owner_id = ?
             """,
             Integer.class,

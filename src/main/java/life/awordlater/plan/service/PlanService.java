@@ -17,7 +17,7 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.service.VocabularyService;
+import life.awordlater.word.service.VocabularyQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,7 @@ public class PlanService {
 
   private final AccountLockService accountLocks;
   private final PlanRepository plans;
-  private final VocabularyService vocabulary;
+  private final VocabularyQueryService vocabulary;
   private final EntitlementService entitlements;
   private final UsageService usage;
   private final PlanMapper planMapper;

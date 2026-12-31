@@ -11,10 +11,9 @@ Approved free limits remain 10 daily word additions and 10 daily reminders. Prem
 | Logout deletes the presented session digest | `AccountService.logout` | `uq_sessions_token_digest` | `smoke.py`, `SessionAuthenticationIT` | Verified | |
 | Session expires after configured TTL | `SessionAccountLookup`, `SessionRepository.findActiveAccount` | `sessions.expires_at` | `SessionAuthenticationIT` | Verified | Expired rows are not purged automatically |
 | Raw session token is never persisted | `TokenService.digest`, `AccountService.issueToken` | `sessions.token_digest` | `SessionMapperTest`, `LoggingPrivacyIT` | Verified | |
-| Word create/list/edit/delete | `WordService` | `fk_words_owner`, `ck_words_word_not_blank` | `ApiContractTest`, `AccountIsolationIT`, `WordListingIT` | Verified | No pagination |
-| Ordered meanings and synonyms | `WordEntity.updateContent` | `pk_word_meanings`, `pk_word_synonyms` | `WordMapperTest`, `PersistenceIT` | Verified | Duplicate collection entries are stored as given |
-| `synonyms: null` stays distinct from `[]` | `WordEntity`, `synonyms_specified` | `words.synonyms_specified` | `WordMapperTest`, `ApiContractTest` | Verified | |
-| Ownership mismatch is 404 | `WordService.edit/remove` | owner filters | `AccountIsolationIT`, `smoke.py` | Verified | |
+| Word create/list/edit/delete | `VocabularyService` | `fk_words_owner`, `ck_words_word_not_blank` | `ApiContractTest`, `AccountIsolationIT`, `WordListingIT` | Verified | Listing is paginated |
+| Ordered senses, relations, and examples | `VocabularyContentService` | `word_senses`, `word_lexical_relations`, `word_examples` | `VocabularyIT`, `Phase101RemainingIT` | Verified | Sense IDs stay stable on update |
+| Ownership mismatch is 404 | `VocabularyQueryService.get` | owner filters | `AccountIsolationIT`, `smoke.py` | Verified | |
 | Plan window, duration, and count | `PlanService.isSchedulable`, `PlanRequest` | `ck_plans_minutes`, `ck_plans_reminder_count`, `ck_plans_count_lte_minutes` | `PlanScheduleRulesTest`, `BusinessRulesIT` | Verified | |
 | Reminder shuffle and repetition | `ReminderPlanner.plan` | none | `ReminderPlannerTest` | Verified | Production uses `ThreadLocalRandom`; tests inject a seeded generator |
 | Client plan id uniqueness and replay | `PlanService.createOrReplay` | `uq_plans_owner_client_plan` | `BusinessRulesIT`, `smoke.py` | Verified | |

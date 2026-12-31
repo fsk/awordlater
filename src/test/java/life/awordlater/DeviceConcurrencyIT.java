@@ -191,7 +191,7 @@ class DeviceConcurrencyIT {
     String installationId = UUID.randomUUID().toString();
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/register"),
+            url("/v1/register"),
             HttpMethod.POST,
             json(DeviceAuthFixtures.register(email, password, "UTC", installationId), null),
             String.class);
@@ -218,7 +218,7 @@ class DeviceConcurrencyIT {
   private JsonNode loginLimit(Account account) throws Exception {
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/login"),
+            url("/v1/login"),
             HttpMethod.POST,
             json(
                 DeviceAuthFixtures.login(
@@ -232,7 +232,7 @@ class DeviceConcurrencyIT {
   private int replaceStatus(String selection, String deviceId) {
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/login/replace"),
+            url("/v1/login/replace"),
             HttpMethod.POST,
             json(java.util.Map.of("selectionToken", selection, "deviceId", deviceId), null),
             String.class);
@@ -242,7 +242,7 @@ class DeviceConcurrencyIT {
   private int loginStatus(Account account, String installationId, String credential) {
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/login"),
+            url("/v1/login"),
             HttpMethod.POST,
             json(
                 DeviceAuthFixtures.login(
@@ -256,7 +256,7 @@ class DeviceConcurrencyIT {
       throws Exception {
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/login"),
+            url("/v1/login"),
             HttpMethod.POST,
             json(
                 DeviceAuthFixtures.login(

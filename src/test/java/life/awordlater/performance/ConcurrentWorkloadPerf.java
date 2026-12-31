@@ -18,8 +18,8 @@ import life.awordlater.FixedClockConfiguration;
 import life.awordlater.plan.dto.request.PlanRequest;
 import life.awordlater.plan.service.PlanService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,7 +43,7 @@ class ConcurrentWorkloadPerf {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired ObjectMapper mapper;
-  @Autowired WordService wordService;
+  @Autowired VocabularyService vocabularyService;
   @Autowired PlanService planService;
   @Autowired UsageService usageService;
   @Autowired DataSource dataSource;
@@ -286,10 +286,9 @@ class ConcurrentWorkloadPerf {
   }
 
   private Void createWord(BenchmarkAccounts.FixtureAccount account, int task) {
-    wordService.add(
+    vocabularyService.add(
         account.principal(),
-        new WordRequest(
-            "concurrent-" + task + "-" + UUID.randomUUID(), List.of("anlam"), null, null));
+        VocabularyFixtures.word("concurrent-" + task + "-" + UUID.randomUUID(), "anlam"));
     return null;
   }
 

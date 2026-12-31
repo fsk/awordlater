@@ -12,12 +12,12 @@ import org.springframework.stereotype.Component;
     matchIfMissing = true)
 public class RecycleBinCleanupScheduler {
 
-  private final VocabularyService vocabulary;
+  private final RecycleBinService recycleBin;
   private final int batchSize;
 
   public RecycleBinCleanupScheduler(
-      VocabularyService vocabulary, @Value("${awordlater.recycle.batch-size:100}") int batchSize) {
-    this.vocabulary = vocabulary;
+      RecycleBinService recycleBin, @Value("${awordlater.recycle.batch-size:100}") int batchSize) {
+    this.recycleBin = recycleBin;
     this.batchSize = batchSize;
   }
 
@@ -25,7 +25,7 @@ public class RecycleBinCleanupScheduler {
   public void purgeExpired() {
     int processed;
     do {
-      processed = vocabulary.purgeExpired(batchSize);
+      processed = recycleBin.purgeExpired(batchSize);
     } while (processed == batchSize);
   }
 }

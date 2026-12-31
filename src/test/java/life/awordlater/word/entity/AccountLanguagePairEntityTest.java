@@ -13,6 +13,8 @@ class AccountLanguagePairEntityTest {
     Instant now = Instant.parse("2026-01-15T12:00:00Z");
     AccountLanguagePairEntity pair =
         AccountLanguagePairEntity.selected(UUID.randomUUID(), "en", "tr", now);
+    assertThat(pair.isSelectionLocked()).isTrue();
+    assertThat(pair.getLockedAt()).isEqualTo(now);
     pair.requireSelection(now.plusSeconds(1));
     assertThat(pair.isSelectionRequired()).isTrue();
 
@@ -21,5 +23,16 @@ class AccountLanguagePairEntityTest {
     assertThat(pair.isSelectionRequired()).isFalse();
     assertThat(pair.matches("de", "fr")).isTrue();
     assertThat(pair.matches("en", "tr")).isFalse();
+    assertThat(pair.isSelectionLocked()).isTrue();
+    assertThat(pair.getLockedAt()).isEqualTo(now.plusSeconds(2));
+  }
+
+  @Test
+  void pendingSelectionIsUnlockedUntilRetained() {
+    Instant now = Instant.parse("2026-01-15T12:00:00Z");
+    AccountLanguagePairEntity pair = AccountLanguagePairEntity.pending(UUID.randomUUID(), now);
+    assertThat(pair.isSelectionRequired()).isTrue();
+    assertThat(pair.isSelectionLocked()).isFalse();
+    assertThat(pair.getSourceLanguage()).isNull();
   }
 }

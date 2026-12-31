@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.subscription.model.SubscriptionPlan;
@@ -12,8 +11,9 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.subscription.service.SubscriptionService;
 import life.awordlater.usage.QuotaFixtures;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.dto.request.WordRequest;
-import life.awordlater.word.service.WordService;
+import life.awordlater.word.VocabularyFixtures;
+import life.awordlater.word.dto.request.VocabularyWordRequest;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -43,7 +43,7 @@ class MembershipTimezoneIT {
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
   @Autowired UsageService usage;
-  @Autowired WordService words;
+  @Autowired VocabularyService words;
   @Autowired EntitlementService entitlements;
   @Autowired SubscriptionService subscriptions;
   @Autowired MutableClockConfiguration.MutableClock clock;
@@ -134,7 +134,7 @@ class MembershipTimezoneIT {
     assertThat(usage.currentUsage(istanbul).day()).isEqualTo(LocalDate.parse("2027-01-01"));
   }
 
-  private static WordRequest word(String value) {
-    return new WordRequest(value, List.of("meaning"), null, null);
+  private static VocabularyWordRequest word(String value) {
+    return VocabularyFixtures.word(value);
   }
 }

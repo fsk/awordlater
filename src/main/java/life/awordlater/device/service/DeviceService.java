@@ -22,6 +22,7 @@ import life.awordlater.device.entity.DeviceEntity;
 import life.awordlater.device.entity.DeviceSelectionTokenEntity;
 import life.awordlater.device.mapper.DeviceMapper;
 import life.awordlater.device.model.DevicePlatform;
+import life.awordlater.device.policy.DeviceActivationPolicy;
 import life.awordlater.device.repository.DeviceRepository;
 import life.awordlater.device.repository.DeviceSelectionTokenRepository;
 import life.awordlater.shared.configuration.properties.SessionProperties;
@@ -80,6 +81,15 @@ public class DeviceService {
             .orElse(null);
     if (existing != null) {
       requireCredential(existing, request.deviceCredential());
+      boolean occupies = occupiesSlot(existing.getId(), now);
+      if (DeviceActivationPolicy.mayReuseActiveSlot(true, occupies)) {
+        existing.touch(now);
+        devices.save(existing);
+        return DeviceLoginResult.issued(issueSession(account.getId(), existing, null, now));
+      }
+      if (!deviceAccess.hasCapacity(account.getId(), membership.limits().activeDevices(), now)) {
+        return DeviceLoginResult.limited(limitReached(account.getId(), request, now));
+      }
       existing.touch(now);
       devices.save(existing);
       return DeviceLoginResult.issued(issueSession(account.getId(), existing, null, now));
@@ -98,9 +108,9 @@ public class DeviceService {
 
   @Transactional
   public DeviceLoginResponse replace(DeviceReplaceRequest request) {
-    Instant now = clock.instant();
     UUID ownerId = requireSelectionOwner(request.selectionToken());
     accountLocks.lockRequired(ownerId);
+    Instant now = clock.instant();
     DeviceSelectionTokenEntity pending = requireUsableSelection(request.selectionToken(), now);
     DeviceEntity selected =
         devices
@@ -115,6 +125,16 @@ public class DeviceService {
     MembershipSnapshot membership = entitlements.resolve(pending.getOwnerId(), now);
     if (!deviceAccess.hasCapacity(pending.getOwnerId(), membership.limits().activeDevices(), now)) {
       throw new BusinessException(ErrorCode.DEVICE_LIMIT_REACHED);
+    }
+    DeviceEntity existing =
+        devices
+            .findByOwnerIdAndInstallationIdAndRevokedAtIsNull(
+                pending.getOwnerId(), pending.getInstallationId())
+            .orElse(null);
+    if (existing != null) {
+      existing.touch(now);
+      devices.save(existing);
+      return issueSession(pending.getOwnerId(), existing, null, now);
     }
     return bindNewDevice(
         pending.getOwnerId(),

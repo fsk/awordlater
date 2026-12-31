@@ -11,12 +11,12 @@ IMPLEMENTED:
 - Sessions bind to `devices.id`. Unbound sessions cannot authenticate.
 - Free accounts may have one active device. Premium accounts may have three.
 - An active slot is a non-revoked device with at least one unexpired session.
-- Repeated login from the same installation, with credential proof, reuses the slot.
+- Repeated login from the same installation with an active session reuses the slot. An installation without an active session must pass the current capacity check.
 - Hitting the limit returns `409 DEVICE_LIMIT_REACHED` with a short-lived selection token and a minimal device list. Existing devices are not auto-removed.
-- `POST /v2/login/replace` consumes the selection token, revokes the chosen device, and registers the pending installation.
+- `POST /v1/login/replace` consumes the selection token, revokes the chosen device, and registers or reactivates the pending installation.
 - `GET/PATCH/DELETE /v1/me/devices` lists, renames, toggles notifications, and revokes a device.
 - Premium downgrade with more active devices than the Free limit blocks ordinary application access until `POST /v1/me/devices/retain`.
-- `POST /v1/register` and `POST /v1/login` fail closed with HTTP 400.
+- `POST /v1/register` and `POST /v1/login` require device information and issue device-bound sessions.
 
 Working assumption for OD-006: extra devices remain stored, ordinary vocabulary and plan operations return `DEVICE_SELECTION_REQUIRED`, and the user chooses the retained device. Authentication, `/v1/me`, device listing, retain, language-pair selection, recycle-bin listing, logout, and membership recovery remain available.
 

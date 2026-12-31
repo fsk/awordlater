@@ -253,9 +253,11 @@ public class SubscriptionRenewalRequestEntity extends VersionedEntity {
     if (status == RenewalRequestStatus.COMPLETED) {
       throw new IllegalStateException("completed renewal request cannot require reconciliation");
     }
-    if (status != RenewalRequestStatus.CHARGED
+    if (status != RenewalRequestStatus.ACCEPTED
+        && status != RenewalRequestStatus.CHARGED
         && status != RenewalRequestStatus.RECONCILIATION_REQUIRED) {
-      throw new IllegalStateException("only a charged renewal request can require reconciliation");
+      throw new IllegalStateException(
+          "only an unresolved renewal request can require reconciliation");
     }
     this.status = RenewalRequestStatus.RECONCILIATION_REQUIRED;
   }

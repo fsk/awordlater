@@ -131,6 +131,41 @@ class EntitlementServiceTest {
   }
 
   @Test
+  void premiumAccessAfterDetectsCurrentPremiumAndLaterCoverage() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
+    when(paidCoverage.coveringPeriod(monthly.getId(), NOW)).thenReturn(coveringMonthly());
+    assertThat(service.premiumAccessAfter(OWNER, START)).isTrue();
+
+    when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.empty());
+    when(subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(OWNER)).thenReturn(List.of(monthly));
+    when(paidCoverage.remainingCoverages(monthly.getId()))
+        .thenReturn(
+            List.of(
+                new PaymentCoverage(
+                    UUID.randomUUID(), START, MONTH_END, SubscriptionPlan.MONTHLY, false)));
+    assertThat(service.premiumAccessAfter(OWNER, START)).isTrue();
+    assertThat(service.premiumAccessAfter(OWNER, MONTH_END)).isFalse();
+  }
+
+  @Test
+  void premiumAccessAfterIgnoresRefundedCoverageAndHonorsGrace() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-g", START, MONTH_END);
+    monthly.enterGracePeriod(Instant.parse("2026-02-04T12:00:00Z"));
+    when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.empty());
+    when(subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(OWNER)).thenReturn(List.of(monthly));
+    when(paidCoverage.remainingCoverages(monthly.getId()))
+        .thenReturn(
+            List.of(
+                new PaymentCoverage(
+                    UUID.randomUUID(), START, MONTH_END, SubscriptionPlan.MONTHLY, true)));
+    assertThat(service.premiumAccessAfter(OWNER, MONTH_END)).isTrue();
+    assertThat(service.premiumAccessAfter(OWNER, Instant.parse("2026-02-04T12:00:00Z"))).isFalse();
+  }
+
+  @Test
   void failsClosedForMockGrantsOutsidePermittedEnvironments() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);

@@ -122,13 +122,13 @@ class VocabularyConcurrencyIT {
   void concurrentInsertAndRestoreKeepOneActiveIdentity() throws Exception {
     Account owner = register();
     String wordId = createId(owner.token, "abandon", "en", "tr");
-    assertThat(deleteStatus("/v2/words/" + wordId, owner.token)).isEqualTo(204);
+    assertThat(deleteStatus("/v1/words/" + wordId, owner.token)).isEqualTo(204);
     List<Integer> statuses =
         race(
             2,
             new ThrowingIntSupplier[] {
               () -> createStatus(owner.token, "abandon", "en", "tr"),
-              () -> postStatus("/v2/words/" + wordId + "/restore", Map.of(), owner.token)
+              () -> postStatus("/v1/words/" + wordId + "/restore", Map.of(), owner.token)
             });
     assertThat(statuses).allMatch(status -> status == 200 || status == 409);
     Integer active =
@@ -145,13 +145,13 @@ class VocabularyConcurrencyIT {
   void concurrentRestoreAndPermanentDeletionLeaveOneOutcome() throws Exception {
     Account owner = register();
     String wordId = createId(owner.token, "abandon", "en", "tr");
-    assertThat(deleteStatus("/v2/words/" + wordId, owner.token)).isEqualTo(204);
+    assertThat(deleteStatus("/v1/words/" + wordId, owner.token)).isEqualTo(204);
     List<Integer> statuses =
         race(
             2,
             new ThrowingIntSupplier[] {
-              () -> postStatus("/v2/words/" + wordId + "/restore", Map.of(), owner.token),
-              () -> deleteStatus("/v2/words/" + wordId + "/permanent", owner.token)
+              () -> postStatus("/v1/words/" + wordId + "/restore", Map.of(), owner.token),
+              () -> deleteStatus("/v1/words/" + wordId + "/permanent", owner.token)
             });
     assertThat(statuses).allMatch(status -> status == 200 || status == 204 || status == 404);
     Integer remaining = wordCount(owner.ownerId);
@@ -190,8 +190,8 @@ class VocabularyConcurrencyIT {
         race(
             2,
             new ThrowingIntSupplier[] {
-              () -> putStatus("/v2/words/" + first, simple("shared", "en", "tr"), owner.token),
-              () -> putStatus("/v2/words/" + second, simple("Shared", "en", "tr"), owner.token)
+              () -> putStatus("/v1/words/" + first, simple("shared", "en", "tr"), owner.token),
+              () -> putStatus("/v1/words/" + second, simple("Shared", "en", "tr"), owner.token)
             });
     assertThat(statuses.stream().filter(status -> status == 200).count()).isEqualTo(1);
     assertThat(statuses.stream().filter(status -> status == 409).count()).isEqualTo(1);
@@ -274,7 +274,7 @@ class VocabularyConcurrencyIT {
                       "/v1/plans/" + planId,
                       Map.of("start", start.toString(), "minutes", 10, "count", 1),
                       owner.token),
-              () -> deleteStatus("/v2/words/" + wordId, owner.token)
+              () -> deleteStatus("/v1/words/" + wordId, owner.token)
             });
     assertThat(statuses.get(0)).isIn(200, 409);
     assertThat(statuses.get(1)).isEqualTo(204);
@@ -316,12 +316,12 @@ class VocabularyConcurrencyIT {
             new ThrowingIntSupplier[] {
               () ->
                   postStatus(
-                      "/v2/me/language-pair",
+                      "/v1/me/language-pair",
                       Map.of("sourceLanguage", "en", "targetLanguage", "tr"),
                       owner.token),
               () ->
                   postStatus(
-                      "/v2/me/language-pair",
+                      "/v1/me/language-pair",
                       Map.of("sourceLanguage", "de", "targetLanguage", "fr"),
                       owner.token)
             });
@@ -407,14 +407,14 @@ class VocabularyConcurrencyIT {
   }
 
   private int createStatus(String token, String word, String source, String target) {
-    return postStatus("/v2/words", simple(word, source, target), token);
+    return postStatus("/v1/words", simple(word, source, target), token);
   }
 
   private String createId(String token, String word, String source, String target)
       throws Exception {
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/words"),
+            url("/v1/words"),
             HttpMethod.POST,
             json(simple(word, source, target), token),
             String.class);
@@ -457,7 +457,7 @@ class VocabularyConcurrencyIT {
     String password = UUID.randomUUID().toString();
     ResponseEntity<String> response =
         rest.exchange(
-            url("/v2/register"),
+            url("/v1/register"),
             HttpMethod.POST,
             json(DeviceAuthFixtures.register(email, password), null),
             String.class);

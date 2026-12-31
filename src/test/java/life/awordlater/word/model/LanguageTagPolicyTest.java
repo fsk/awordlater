@@ -26,6 +26,7 @@ class LanguageTagPolicyTest {
     assertInvalid("not a tag");
     assertInvalid("und");
     assertInvalid("x-private");
+    assertInvalid("x");
     assertThat(LanguageTagPolicy.canonicalize("en-x-private")).isEqualTo("en-x-private");
     assertInvalid("en-" + "a".repeat(40));
     assertInvalid("a".repeat(36));

@@ -59,7 +59,7 @@ class BusinessRulesIT {
     mvc.perform(post("/v1/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest());
     mvc.perform(
-            post("/v2/login")
+            post("/v1/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(
@@ -74,7 +74,7 @@ class BusinessRulesIT {
         mapper
             .readTree(
                 mvc.perform(
-                        post("/v2/register")
+                        post("/v1/register")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(
                                 mapper.writeValueAsString(
@@ -93,7 +93,7 @@ class BusinessRulesIT {
                 .header("Authorization", "Bearer " + token)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("word", "x".repeat(151), "meanings", List.of("anlam")))))
+                        life.awordlater.word.VocabularyFixtures.payload("x".repeat(151), "anlam"))))
         .andExpect(status().isBadRequest());
     mvc.perform(
             post("/v1/words")
@@ -101,7 +101,8 @@ class BusinessRulesIT {
                 .header("Authorization", "Bearer " + token)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("word", "Eventually", "meanings", List.of("m".repeat(301))))))
+                        life.awordlater.word.VocabularyFixtures.payload(
+                            "Eventually", "m".repeat(301)))))
         .andExpect(status().isBadRequest());
     mvc.perform(
             post("/v1/words")
@@ -112,10 +113,17 @@ class BusinessRulesIT {
                         Map.of(
                             "word",
                             "Eventually",
+                            "sourceLanguage",
+                            "en",
+                            "targetLanguage",
+                            "tr",
                             "meanings",
-                            List.of("anlam"),
-                            "synonyms",
-                            List.of("s".repeat(151))))))
+                            List.of(
+                                Map.of(
+                                    "meaning",
+                                    "anlam",
+                                    "sourceSynonyms",
+                                    List.of("s".repeat(151))))))))
         .andExpect(status().isBadRequest());
     List<String> tooMany = new ArrayList<>();
     for (int index = 0; index < 41; index++) {
@@ -126,7 +134,16 @@ class BusinessRulesIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Authorization", "Bearer " + token)
                 .content(
-                    mapper.writeValueAsString(Map.of("word", "Eventually", "meanings", tooMany))))
+                    mapper.writeValueAsString(
+                        Map.of(
+                            "word",
+                            "Eventually",
+                            "sourceLanguage",
+                            "en",
+                            "targetLanguage",
+                            "tr",
+                            "meanings",
+                            tooMany.stream().map(meaning -> Map.of("meaning", meaning)).toList()))))
         .andExpect(status().isBadRequest());
     mvc.perform(
             post("/v1/words")
@@ -134,7 +151,7 @@ class BusinessRulesIT {
                 .header("Authorization", "Bearer " + token)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("word", "Eventually", "meanings", List.of("anlam")))))
+                        life.awordlater.word.VocabularyFixtures.payload("Eventually", "anlam"))))
         .andExpect(status().isCreated());
 
     Instant start = Instant.now().plus(2, ChronoUnit.MINUTES);
