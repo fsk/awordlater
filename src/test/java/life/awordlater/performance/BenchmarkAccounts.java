@@ -83,6 +83,23 @@ final class BenchmarkAccounts {
     return account;
   }
 
+  boolean hasPaidCoverage(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*)
+            from subscriptions s
+            join subscription_transactions payment on payment.subscription_id = s.id
+            where s.owner_id = ?
+              and s.status in ('ACTIVE', 'GRACE_PERIOD')
+              and payment.status = 'APPLIED'
+              and payment.event_type in ('PURCHASE_SUCCEEDED', 'RENEWAL_SUCCEEDED', 'LIFETIME_ACTIVATED')
+            """,
+            Integer.class,
+            ownerId);
+    return count != null && count > 0;
+  }
+
   int dictionarySize(UUID ownerId) {
     Integer count =
         jdbc.queryForObject(
@@ -92,8 +109,8 @@ final class BenchmarkAccounts {
 
   private FixtureAccount load(DatasetSpec spec, UUID ownerId, int expectedWords, String role) {
     Map<String, Object> row =
-        jdbc.queryForMap("select time_zone, premium from accounts where id = ?", ownerId);
-    boolean premium = Boolean.TRUE.equals(row.get("premium"));
+        jdbc.queryForMap("select time_zone from accounts where id = ?", ownerId);
+    boolean premium = hasPaidCoverage(ownerId);
     ZoneId zone = ZoneId.of(String.valueOf(row.get("time_zone")));
     int actualWords = dictionarySize(ownerId);
     if (actualWords != expectedWords) {
@@ -107,13 +124,7 @@ final class BenchmarkAccounts {
               + actualWords);
     }
     return new FixtureAccount(
-        spec.id,
-        role,
-        ownerId,
-        zone,
-        premium,
-        actualWords,
-        new AccountPrincipal(ownerId, zone, premium));
+        spec.id, role, ownerId, zone, premium, actualWords, new AccountPrincipal(ownerId, zone));
   }
 
   record FixtureAccount(

@@ -364,8 +364,8 @@ class LoggingPrivacyIT {
       jdbc.update(
           """
           insert into accounts(
-              id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-          values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+              id, email, password_hash, time_zone, created_at, updated_at, version)
+          values (?, ?, 'hash', 'UTC', now(), now(), 0)
           """,
           UUID.randomUUID(),
           "tx-" + EMAIL_MARKER);

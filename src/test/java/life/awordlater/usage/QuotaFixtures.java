@@ -18,6 +18,15 @@ public final class QuotaFixtures {
 
   public static AccountPrincipal createAccount(
       TransactionTemplate transactions, AccountRepository accounts, String zone, boolean premium) {
+    return createAccount(transactions, accounts, null, zone, premium);
+  }
+
+  public static AccountPrincipal createAccount(
+      TransactionTemplate transactions,
+      AccountRepository accounts,
+      JdbcTemplate jdbc,
+      String zone,
+      boolean premium) {
     UUID id =
         transactions.execute(
             status ->
@@ -27,10 +36,15 @@ public final class QuotaFixtures {
                             .email(UUID.randomUUID() + "@example.org")
                             .passwordHash("hash")
                             .timeZone(zone)
-                            .premium(premium)
                             .build())
                     .getId());
-    return new AccountPrincipal(id, ZoneId.of(zone), premium);
+    if (premium) {
+      if (jdbc == null) {
+        throw new IllegalArgumentException("premium fixtures require JDBC coverage inserts");
+      }
+      MembershipFixtures.grantMonthlyPremium(jdbc, id);
+    }
+    return new AccountPrincipal(id, ZoneId.of(zone));
   }
 
   public static void createWord(

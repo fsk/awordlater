@@ -23,7 +23,7 @@ Approved free limits remain 10 daily word additions and 10 daily reminders. Prem
 | Free daily addition limit 10 | `UsageService.chargeWordAddition` | `ck_usage_daily_addition_count` plus upsert predicate | `UsageQuotaIT`, `UsageConcurrencyIT`, `smoke.py` | Verified | |
 | Free daily reminder limit 10 | `UsageService.chargeReminders` | `ck_usage_daily_reminder_count` plus upsert predicate | `UsageQuotaIT`, `UsageConcurrencyIT` | Verified | |
 | Addition and reminder quotas are independent | native upsert in `UsageDailyRepository.charge` | `uq_usage_daily_owner_date` | `UsageQuotaIT` | Verified | |
-| Premium bypasses the free cap and still records usage | `UsageDailyRepository.charge` | same upsert | `UsageQuotaIT.premiumChargesMayExceedFreeLimit` | Verified | Premium is an account flag only |
+| Premium bypasses the free cap and still records usage | `UsageService` resolves `EntitlementService`, then `UsageDailyRepository.charge` | same upsert | `UsageQuotaIT.premiumChargesMayExceedFreeLimit` | Verified | Premium comes from paid coverage |
 | User-local calendar dates | `UsageService.currentUsageDate`, `ReminderPlanner` | `usage_daily.usage_date` | `UsageDateTest`, `ReminderPlannerTest` | Verified | |
 | Atomic upsert and complete rollback | `UsageService`, service transactions | upsert + FK cascades | `UsageRollbackIT`, `RegistrationRollbackIT` | Verified | |
 | Multi-day reminder allocation | `ReminderPlanner.remindersByDay`, `UsageService.chargeReminders` | one row per owner/date | `UsageConcurrencyIT`, `ReminderPlannerTest` | Verified | |

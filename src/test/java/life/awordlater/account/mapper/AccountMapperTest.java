@@ -11,14 +11,12 @@ class AccountMapperTest {
   private final AccountMapper mapper = Mappers.getMapper(AccountMapper.class);
 
   @Test
-  void mapsNormalizedEmailEncodedPasswordTimeZoneAndPremiumDefault() {
-    AccountEntity entity =
-        mapper.toEntity("demo@example.org", "encoded-hash", "Europe/Istanbul", false);
+  void mapsNormalizedEmailEncodedPasswordAndTimeZone() {
+    AccountEntity entity = mapper.toEntity("demo@example.org", "encoded-hash", "Europe/Istanbul");
 
     assertThat(entity.getEmail()).isEqualTo("demo@example.org");
     assertThat(entity.getPasswordHash()).isEqualTo("encoded-hash");
     assertThat(entity.getTimeZone()).isEqualTo("Europe/Istanbul");
-    assertThat(entity.isPremium()).isFalse();
     assertThat(entity.getId()).isNull();
     assertThat(entity.getCreatedAt()).isNull();
     assertThat(entity.getUpdatedAt()).isNull();
@@ -28,7 +26,7 @@ class AccountMapperTest {
   @Test
   void storesOnlyTheProvidedPasswordHash() {
     String rawPassword = "sample-pass-123";
-    AccountEntity entity = mapper.toEntity("demo@example.org", "bcrypt-digest", "UTC", false);
+    AccountEntity entity = mapper.toEntity("demo@example.org", "bcrypt-digest", "UTC");
 
     assertThat(entity.getPasswordHash()).isEqualTo("bcrypt-digest");
     assertThat(entity.getPasswordHash()).isNotEqualTo(rawPassword);

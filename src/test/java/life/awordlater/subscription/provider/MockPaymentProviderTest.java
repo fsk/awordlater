@@ -86,8 +86,16 @@ class MockPaymentProviderTest {
 
     Instant start = Instant.parse("2026-02-15T12:00:00Z");
     Instant end = Instant.parse("2026-03-15T12:00:00Z");
-    assertThat(provider.renew("sub-1", SubscriptionPlan.MONTHLY, start, end))
-        .isEqualTo(provider.renew("sub-1", SubscriptionPlan.MONTHLY, start, end));
+    assertThat(provider.renew("sub-1", SubscriptionPlan.MONTHLY, start, end, "attempt-0"))
+        .isEqualTo(provider.renew("sub-1", SubscriptionPlan.MONTHLY, start, end, "attempt-0"));
+    assertThat(
+            provider
+                .renew("sub-1", SubscriptionPlan.MONTHLY, start, end, "attempt-0")
+                .providerTransactionId())
+        .isNotEqualTo(
+            provider
+                .renew("sub-1", SubscriptionPlan.MONTHLY, start, end, "attempt-1")
+                .providerTransactionId());
     assertThat(provider.revoke("sub-1", NOW)).isEqualTo(provider.revoke("sub-1", NOW));
     assertThat(
             provider.refundPartial("sub-1", "txn-1", "refund-a", "1.0000", NOW).providerEventId())

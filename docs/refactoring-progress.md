@@ -55,7 +55,10 @@ The project has never been deployed. Development continues on a clean schema.
 | 8.4 Subscription lifecycle | COMPLETED | V14 lifecycle integrity, SubscriptionService, MockPaymentProvider, and R-25–R-31. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
 | 8.4.1 Subscription lifecycle hardening | COMPLETED | V15 financial integrity and R-32–R-41. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
 | 8.4.2 Subscription financial consistency | COMPLETED | V16 payment coverage, paid plan transitions, purchase attempt fencing, and R42–R49. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
-| 8.4.3 Subscription coverage model | COMPLETED | V17 payment-period coverage, disconnected periods, grace isolation, expired and superseded refunds, and R50–R59. Public API still uses `accounts.premium`. Phase 8.5 is not started. |
+| 8.4.3 Subscription coverage model | COMPLETED | V17 payment-period coverage, disconnected periods, grace isolation, expired and superseded refunds, and R50–R59. Public API still used `accounts.premium` at that phase. |
+| 8.4.4 Final subscription corrections | COMPLETED | R60–R65: refunded-period repurchase identity, effective plan validation, stronger concurrency assertions, two-context restart recovery, mutation scope, and removal of `grantsPremiumAt`. |
+| 8.5 Membership integration | COMPLETED | `EntitlementService` owns `/v1/me` and quotas. V18 drops `accounts.premium`. Authentication principal no longer carries Premium. |
+| 8.6 Concurrency and regression verification | COMPLETED | Membership transition, quota concurrency, authorization, mock isolation, SQL measurement, and invariant suites. Phase 8.7 is not started. |
 
 ## Phase 3.1 review findings
 

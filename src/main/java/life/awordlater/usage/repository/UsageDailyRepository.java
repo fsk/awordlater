@@ -42,13 +42,8 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
             where :additionCount >= 0
               and :reminderCount >= 0
               and (:additionCount > 0 or :reminderCount > 0)
-              and (
-                :premium
-                or (
-                  :additionCount <= :dailyLimit
-                  and :reminderCount <= :dailyLimit
-                )
-              )
+              and (:unlimitedAdditions or :additionCount <= :additionLimit)
+              and (:unlimitedReminders or :reminderCount <= :reminderLimit)
             on conflict (owner_id, usage_date) do update set
                 addition_count = usage_daily.addition_count + excluded.addition_count,
                 reminder_count = usage_daily.reminder_count + excluded.reminder_count,
@@ -56,11 +51,12 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
             where excluded.addition_count >= 0
               and excluded.reminder_count >= 0
               and (
-                :premium
-                or (
-                  usage_daily.addition_count + excluded.addition_count <= :dailyLimit
-                  and usage_daily.reminder_count + excluded.reminder_count <= :dailyLimit
-                )
+                :unlimitedAdditions
+                or usage_daily.addition_count + excluded.addition_count <= :additionLimit
+              )
+              and (
+                :unlimitedReminders
+                or usage_daily.reminder_count + excluded.reminder_count <= :reminderLimit
               )
             """,
       nativeQuery = true)
@@ -69,7 +65,9 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
       @Param("usageDate") LocalDate usageDate,
       @Param("additionCount") int additionCount,
       @Param("reminderCount") int reminderCount,
-      @Param("premium") boolean premium,
-      @Param("dailyLimit") int dailyLimit,
+      @Param("unlimitedAdditions") boolean unlimitedAdditions,
+      @Param("additionLimit") int additionLimit,
+      @Param("unlimitedReminders") boolean unlimitedReminders,
+      @Param("reminderLimit") int reminderLimit,
       @Param("now") Instant now);
 }

@@ -21,7 +21,7 @@ Device limits, multilingual schema, AI, learning, challenge, notifications, offl
 
 ## Dependencies
 
-Phase 7.1 documentation and Phase 7.2 review fixes. Current `accounts.premium` and `GET /v1/me`. Design: [../design/subscription/README.md](../design/subscription/README.md).
+Phase 7.1 documentation and Phase 7.2 review fixes. Current membership uses subscriptions, `EntitlementService`, and `GET /v1/me.premium`. Design: [../design/subscription/README.md](../design/subscription/README.md).
 
 ## Subphases
 
@@ -34,9 +34,10 @@ Every implementation subphase must remain independently buildable and testable. 
 | 8.3 | EntitlementService and centralized membership resolution | IMPLEMENTED. Feature and limit resolution tests exist. `/v1/me.premium` remains derived from `accounts.premium` until Phase 8.5 |
 | 8.4 | Subscription lifecycle and MockPaymentProvider | IMPLEMENTED. Lifecycle, grace, refund, restoration, and mock isolation tests exist. Public API remains unchanged until Phase 8.5 |
 | 8.4.2 | Subscription financial consistency and concurrency hardening | IMPLEMENTED. Period-aware refunds, paid plan transitions, purchase attempt fencing, and financial event equivalence. Public API remains unchanged until Phase 8.5 |
-| 8.5 | API integration, remaining service migration, drop `accounts.premium` | Public contract preserved; Java, SQL, fixtures, and column drop land together |
-| 8.6 | Concurrency, idempotency, security, and regression verification | Additional suites on the completed Phase 8 behavior |
-| 8.7 | Final architecture review, quality verification, documentation | `./mvnw clean verify` and documentation consistency |
+| 8.4.4 | Final subscription corrections R60–R65 | IMPLEMENTED. Repurchase identity, effective plan validation, restart recovery, and entitlement-method cleanup |
+| 8.5 | API integration, remaining service migration, drop `accounts.premium` | IMPLEMENTED. Public contract preserved; V18 drops the column; `EntitlementService` owns `/v1/me` and quotas |
+| 8.6 | Concurrency, idempotency, security, and regression verification | IMPLEMENTED. Additional suites on the completed Phase 8 behavior. Phase 8.7 is not started |
+| 8.7 | Final architecture review, quality verification, documentation | Not started. `./mvnw clean verify` and documentation consistency |
 
 ### Column-drop sequencing
 
@@ -49,11 +50,11 @@ APPROVED recommendation:
 
 The clean transition removes legacy compatibility mechanisms. It must not create an intentionally broken intermediate commit.
 
-Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. Phase 8.4 added `V14__subscription_lifecycle_integrity.sql`. Phase 8.4.1 added `V15__strengthen_subscription_financial_integrity.sql`. Phase 8.4.2 added `V16__associate_payment_coverage_and_purchase_attempts.sql`. Phase 8.4.3 added `V17__derive_coverage_from_payment_periods.sql`. The future `accounts.premium` drop is V18. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
+Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. Phase 8.4 added `V14__subscription_lifecycle_integrity.sql`. Phase 8.4.1 added `V15__strengthen_subscription_financial_integrity.sql`. Phase 8.4.2 added `V16__associate_payment_coverage_and_purchase_attempts.sql`. Phase 8.4.3 added `V17__derive_coverage_from_payment_periods.sql`. Phase 8.5 added `V18__drop_accounts_premium.sql`. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
 
 ## Expected database impact
 
-New `subscriptions` and `subscription_transactions` tables via new Flyway files. Do not edit V1–V9. Do not backfill Premium. Do not drop `accounts.premium` until Phase 8.5.
+New `subscriptions` and `subscription_transactions` tables via new Flyway files. Do not edit V1–V17. Do not backfill Premium. Phase 8.5 dropped `accounts.premium` in V18.
 
 ## Expected API impact
 

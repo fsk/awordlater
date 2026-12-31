@@ -158,14 +158,14 @@ class FlywaySchemaMigrationIT {
   @Autowired Flyway flyway;
 
   @Test
-  void emptyDatabaseAppliesSeventeenSuccessfulMigrations() {
+  void emptyDatabaseAppliesEighteenSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(17);
+    assertThat(applied).hasSize(18);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-            "17");
+            "17", "18");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -185,7 +185,8 @@ class FlywaySchemaMigrationIT {
             "V14__subscription_lifecycle_integrity.sql",
             "V15__strengthen_subscription_financial_integrity.sql",
             "V16__associate_payment_coverage_and_purchase_attempts.sql",
-            "V17__derive_coverage_from_payment_periods.sql");
+            "V17__derive_coverage_from_payment_periods.sql",
+            "V18__drop_accounts_premium.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -208,7 +209,7 @@ class FlywaySchemaMigrationIT {
                   from information_schema.columns
                   where table_schema = 'public' and table_name = 'accounts'
                   """))
-          .contains("premium");
+          .doesNotContain("premium");
       try (ResultSet subscriptions = statement.executeQuery("select count(*) from subscriptions")) {
         assertThat(subscriptions.next()).isTrue();
         assertThat(subscriptions.getInt(1)).isZero();
@@ -279,7 +280,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("17");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
   }
 
   @Test
@@ -295,7 +296,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(17);
+      assertThat(restartedFlyway.info().applied()).hasSize(18);
     }
   }
 

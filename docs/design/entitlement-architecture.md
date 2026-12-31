@@ -1,6 +1,6 @@
 # Entitlement architecture
 
-Status: APPROVED conceptual direction. Phase 8.1 service design is PROPOSED in [subscription/04-entitlement-resolution.md](subscription/04-entitlement-resolution.md). Names remain conceptual until implementation.
+Status: IMPLEMENTED for current membership resolution and public `/v1/me` derivation. Later features such as devices, AI, and offline learning remain unimplemented. Design notes: [subscription/04-entitlement-resolution.md](subscription/04-entitlement-resolution.md).
 
 ## Decision
 
@@ -73,7 +73,7 @@ APPROVED clean transition (MEM-006, MEM-009):
 4. Derive the public `GET /v1/me.premium` field from effective entitlement.
 5. Drop the column only after Java mappings, queries, projections, fixtures, and API derivation have moved, in the same compatible implementation step.
 
-Existing test accounts may lose Premium. Unrelated account and vocabulary data remain. Historical Phase 7.1 backfill text is SUPERSEDED.
+IMPLEMENTED in Phase 8.5: V18 drops `accounts.premium`. Existing test accounts without valid paid coverage resolve as Free. Unrelated account and vocabulary data remain. Historical Phase 7.1 backfill text is SUPERSEDED.
 
 ## Money and audit
 

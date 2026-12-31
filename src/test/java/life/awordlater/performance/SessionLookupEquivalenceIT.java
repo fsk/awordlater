@@ -45,7 +45,7 @@ class SessionLookupEquivalenceIT {
     assertThat(AopUtils.isAopProxy(previous) || AopUtils.isCglibProxy(previous)).isTrue();
 
     AccountPrincipal account =
-        QuotaFixtures.createAccount(transactions, accounts, "Europe/Istanbul", true);
+        QuotaFixtures.createAccount(transactions, accounts, "Europe/Istanbul", false);
     String valid = "a".repeat(64);
     String expired = "b".repeat(64);
     insertSession(account.id(), valid, FixedClockConfiguration.NOW.plusSeconds(60));

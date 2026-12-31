@@ -1,6 +1,6 @@
 # Conceptual data model
 
-This is a conceptual model for implementation review. It is not executable DDL. Physical columns remain OPEN.
+This is a conceptual model for implementation review. It is not executable DDL. Phase 8 subscription tables are implemented; later-phase physical columns remain OPEN.
 
 ## Existing tables
 
@@ -8,7 +8,7 @@ IMPLEMENTED:
 
 | Table | Role |
 |---|---|
-| `accounts` | Identity, password hash, IANA zone, `premium` boolean |
+| `accounts` | Identity, password hash, IANA zone |
 | `sessions` | Token digest sessions, no device identity |
 | `words` | Personal entries with optional free-text `language` |
 | `word_meanings` | Ordered meanings |
@@ -32,11 +32,11 @@ erDiagram
 
 | Concept | Disposition |
 |---|---|
-| Accounts | Evolve: keep identity and zone; drop `premium` after entitlement migration. No compatibility authorization path |
+| Accounts | Identity and zone only. `premium` was dropped in V18. No compatibility authorization path |
 | Sessions | Evolve or complement with device-bound sessions in Phase 9 |
 | Devices | Proposed new |
-| Subscriptions | Proposed new; Phase 8.1 schema in [subscription/02-database-design.md](subscription/02-database-design.md) |
-| Subscription transactions | Proposed new, append-only |
+| Subscriptions | IMPLEMENTED; schema in [subscription/02-database-design.md](subscription/02-database-design.md) |
+| Subscription transactions | IMPLEMENTED, append-only |
 | Vocabulary entries | Evolve `words` toward source/target languages, recycle, learned |
 | Language pairs | Proposed: account selection and lock state, not a second dictionary |
 | Meanings | Evolve `word_meanings` toward sense-level relationships |

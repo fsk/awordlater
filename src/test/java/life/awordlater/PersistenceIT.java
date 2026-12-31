@@ -55,7 +55,6 @@ class PersistenceIT {
                             .email(UUID.randomUUID() + "@example.org")
                             .passwordHash("hash")
                             .timeZone("UTC")
-                            .premium(false)
                             .build())
                     .getId());
 
@@ -92,7 +91,6 @@ class PersistenceIT {
                             .email(UUID.randomUUID() + "@example.org")
                             .passwordHash("hash")
                             .timeZone("UTC")
-                            .premium(false)
                             .build())
                     .getId());
     UUID missingWord = UUID.randomUUID();
@@ -132,7 +130,6 @@ class PersistenceIT {
                             .email(UUID.randomUUID() + "@example.org")
                             .passwordHash("hash")
                             .timeZone("UTC")
-                            .premium(false)
                             .build())
                     .getId());
     UUID clientPlanId = UUID.randomUUID();
@@ -173,7 +170,6 @@ class PersistenceIT {
                             .email(UUID.randomUUID() + "@example.org")
                             .passwordHash("hash")
                             .timeZone("UTC")
-                            .premium(false)
                             .build())
                     .getId());
     LocalDate day = LocalDate.parse("2026-12-27");
@@ -187,7 +183,8 @@ class PersistenceIT {
                       (Callable<Integer>)
                           () ->
                               transactions.execute(
-                                  status -> usage.charge(ownerId, day, 1, 0, false, 10, now)))
+                                  status ->
+                                      usage.charge(ownerId, day, 1, 0, false, 10, false, 10, now)))
               .toList();
       int successes = 0;
       for (Future<Integer> future : pool.invokeAll(tasks)) {

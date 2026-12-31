@@ -36,7 +36,6 @@ public final class SubscriptionPersistenceSupport {
                         .email(UUID.randomUUID() + "@example.org")
                         .passwordHash("hash")
                         .timeZone("UTC")
-                        .premium(false)
                         .build())
                 .getId());
   }
@@ -116,8 +115,8 @@ public final class SubscriptionPersistenceSupport {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-        values (?, ?, 'hash', 'UTC', false, ?, ?, 0)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
+        values (?, ?, 'hash', 'UTC', ?, ?, 0)
         """,
         accountId,
         accountId + "@example.org",

@@ -48,6 +48,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureMockMvc
 @Testcontainers
 @Import(OptimisticLockingIT.WordLoadBarrierConfiguration.class)
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class OptimisticLockingIT {
 
   @Container @ServiceConnection
@@ -63,7 +66,7 @@ class OptimisticLockingIT {
 
   @Test
   void independentTransactionsKeepTheWinnerAndRollBackTheStaleUpdate() throws Exception {
-    AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, "UTC", true);
+    AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, jdbc, "UTC", true);
     UUID wordId =
         transactions.execute(
             status ->
@@ -129,7 +132,7 @@ class OptimisticLockingIT {
 
   @Test
   void staleDetachedUpdateFailsOptimisticLock() {
-    AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, "UTC", true);
+    AccountPrincipal owner = QuotaFixtures.createAccount(transactions, accounts, jdbc, "UTC", true);
     UUID wordId =
         transactions.execute(
             status ->

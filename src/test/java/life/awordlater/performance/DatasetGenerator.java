@@ -19,6 +19,7 @@ final class DatasetGenerator {
     if (spec.hasExtraPremiumDictionary()) {
       insertExtraPremiumAccount();
     }
+    insertPremiumCoverage(spec);
     insertSessions(spec);
     insertWords(spec);
     insertMeanings();
@@ -54,7 +55,7 @@ final class DatasetGenerator {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
         select
             ('10000000-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
             'user' || g || '@example.org',
@@ -65,7 +66,6 @@ final class DatasetGenerator {
               when 2 then 'America/New_York'
               else 'Asia/Tokyo'
             end,
-            g % 5 = 0,
             timestamptz '2026-01-01 00:00:00+00' + (g || ' hours')::interval,
             timestamptz '2026-01-01 00:00:00+00' + (g || ' hours')::interval,
             0
@@ -78,16 +78,95 @@ final class DatasetGenerator {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
         values (
             '10000000-0000-4000-8000-00000000ffff'::uuid,
             'heavy-premium@example.org',
             'benchmark-hash',
             'UTC',
-            true,
             timestamptz '2025-12-01 00:00:00+00',
             timestamptz '2025-12-01 00:00:00+00',
             0)
+        """);
+  }
+
+  private void insertPremiumCoverage(DatasetSpec spec) {
+    jdbc.update(
+        """
+        insert into subscriptions(
+            id, owner_id, plan, status, provider, provider_subscription_id,
+            started_at, expires_at, auto_renew_enabled, billing_anchor_at,
+            current_period_start, created_at, updated_at, version)
+        select
+            ('20000000-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+            ('10000000-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+            'MONTHLY',
+            'ACTIVE',
+            'MOCK',
+            'ps-bench-' || g,
+            timestamptz '2020-01-01 00:00:00+00',
+            timestamptz '2030-01-01 00:00:00+00',
+            true,
+            timestamptz '2020-01-01 00:00:00+00',
+            timestamptz '2020-01-01 00:00:00+00',
+            timestamptz '2020-01-01 00:00:00+00',
+            timestamptz '2020-01-01 00:00:00+00',
+            0
+        from generate_series(1, ?) g
+        where g % 5 = 0
+        """,
+        spec.ordinaryAccounts);
+    if (spec.hasExtraPremiumDictionary()) {
+      jdbc.update(
+          """
+          insert into subscriptions(
+              id, owner_id, plan, status, provider, provider_subscription_id,
+              started_at, expires_at, auto_renew_enabled, billing_anchor_at,
+              current_period_start, created_at, updated_at, version)
+          values (
+              '20000000-0000-4000-8000-00000000ffff'::uuid,
+              '10000000-0000-4000-8000-00000000ffff'::uuid,
+              'MONTHLY',
+              'ACTIVE',
+              'MOCK',
+              'ps-bench-heavy',
+              timestamptz '2020-01-01 00:00:00+00',
+              timestamptz '2030-01-01 00:00:00+00',
+              true,
+              timestamptz '2020-01-01 00:00:00+00',
+              timestamptz '2020-01-01 00:00:00+00',
+              timestamptz '2020-01-01 00:00:00+00',
+              timestamptz '2020-01-01 00:00:00+00',
+              0)
+          """);
+    }
+    jdbc.update(
+        """
+        insert into subscription_transactions(
+            id, owner_id, subscription_id, provider, provider_event_id, provider_transaction_id,
+            event_fingerprint, event_origin, event_type, status, amount, currency,
+            occurred_at, recorded_at, coverage_start_at, coverage_end_at, purchased_plan,
+            provider_subscription_id)
+        select
+            gen_random_uuid(),
+            s.owner_id,
+            s.id,
+            'MOCK',
+            'pe-' || s.provider_subscription_id,
+            'pt-' || s.provider_subscription_id,
+            repeat('a', 64),
+            'PROVIDER',
+            'PURCHASE_SUCCEEDED',
+            'APPLIED',
+            9.9900,
+            'USD',
+            s.started_at,
+            s.started_at,
+            s.started_at,
+            s.expires_at,
+            'MONTHLY',
+            s.provider_subscription_id
+        from subscriptions s
         """);
   }
 

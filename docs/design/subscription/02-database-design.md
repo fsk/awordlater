@@ -1,8 +1,8 @@
 # Database design
 
-Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, Phase 8.4 lifecycle integrity, and Phase 8.4.1 financial integrity. `accounts.premium` removal remains Phase 8.5.
+Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, Phase 8.4 lifecycle integrity, Phase 8.4.1 financial integrity, and Phase 8.5 removal of `accounts.premium`.
 
-Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. Phase 8.4.1 added V15. Phase 8.4.2 added V16. Phase 8.4.3 added V17. V1–V16 remain unchanged.
+Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. Phase 8.4.1 added V15. Phase 8.4.2 added V16. Phase 8.4.3 added V17. Phase 8.5 added V18. V1–V17 remain unchanged.
 
 Subscriptions, immutable transaction history, and purchase-request identity are persisted. No catalog, membership, or entitlement table is required.
 
@@ -203,6 +203,6 @@ Operational tables still cascade from `accounts`. Subscription ownership and his
 | V15 | `V15__strengthen_subscription_financial_integrity.sql` | 8.4.1 | Current billing period, purchase reservation recovery, applied charge and refund uniqueness |
 | V16 | `V16__associate_payment_coverage_and_purchase_attempts.sql` | 8.4.2 | Payment coverage, confirmed pending plans, purchase attempt fencing, unpaid coverage gaps |
 | V17 | `V17__derive_coverage_from_payment_periods.sql` | 8.4.3 | Require reconstructable payment coverage, drop obsolete gap columns, add paid-coverage lookup index |
-| V18 | `V18__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
+| V18 | `V18__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. No Premium backfill. |
 
-No `IF NOT EXISTS`. V16 backfills only coverage that can be joined from a completed purchase request, or from a subscription that has no later renewal. Renewal periods that cannot be reconstructed stay null. Attempt identifiers are generated for existing purchase requests. Hibernate `ddl-auto: validate` succeeds with `AccountEntity.premium` still mapped.
+No `IF NOT EXISTS`. V16 backfills only coverage that can be joined from a completed purchase request, or from a subscription that has no later renewal. Renewal periods that cannot be reconstructed stay null. Attempt identifiers are generated for existing purchase requests. Hibernate `ddl-auto: validate` succeeds without an `AccountEntity.premium` mapping.

@@ -298,8 +298,14 @@ class SubscriptionLifecycleIT {
   }
 
   private void assertLegacyPremiumUnchanged(UUID ownerId) {
-    Boolean premium =
-        jdbc.queryForObject("select premium from accounts where id = ?", Boolean.class, ownerId);
-    assertThat(premium).isFalse();
+    Integer premiumColumns =
+        jdbc.queryForObject(
+            """
+            select count(*) from information_schema.columns
+            where table_name = 'accounts' and column_name = 'premium'
+            """,
+            Integer.class);
+    assertThat(premiumColumns).isZero();
+    assertThat(ownerId).isNotNull();
   }
 }

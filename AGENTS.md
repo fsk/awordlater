@@ -17,4 +17,4 @@
 - Preserve existing engineering conventions. Do not silently change product behavior or implement unrelated future phases.
 - Update documentation when approved behavior changes. Preserve applied Flyway migrations.
 - After implementation, run the appropriate verification and report deviations and unresolved decisions.
-- Current Premium authorization still uses `accounts.premium`. Target Phase 8 rules: subscriptions are the paid-rights source of truth; `EntitlementService` is the single decision point; do not backfill test Premium flags; preserve `GET /v1/me.premium`; membership changes never reset daily usage counters. Read `docs/product/membership-and-subscriptions.md` and `docs/design/subscription/README.md` before Phase 8 implementation.
+- Current Premium authorization uses subscriptions and `EntitlementService`. `accounts.premium` is removed. Do not backfill test Premium flags. Preserve `GET /v1/me.premium`. Membership changes never reset daily usage counters. Read `docs/product/membership-and-subscriptions.md` and `docs/design/subscription/README.md` before membership or subscription changes.

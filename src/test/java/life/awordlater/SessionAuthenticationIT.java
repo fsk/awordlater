@@ -52,7 +52,7 @@ class SessionAuthenticationIT {
   @Test
   void validSessionReturnsPrincipalWithOneJoinQuery() {
     AccountPrincipal account =
-        QuotaFixtures.createAccount(transactions, accounts, "Europe/Istanbul", true);
+        QuotaFixtures.createAccount(transactions, accounts, "Europe/Istanbul", false);
     String digest = "a".repeat(64);
     insertSession(account.id(), digest, FixedClockConfiguration.NOW.plusSeconds(60));
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
@@ -61,7 +61,7 @@ class SessionAuthenticationIT {
 
     var found = lookup.findActiveByTokenDigest(digest, FixedClockConfiguration.NOW);
 
-    assertThat(found).contains(new AccountPrincipal(account.id(), account.zone(), true));
+    assertThat(found).contains(new AccountPrincipal(account.id(), account.zone()));
     assertThat(sql().statements()).hasSize(1);
     assertThat(statistics.getEntityStatistics(AccountEntity.class.getName()).getLoadCount())
         .isZero();

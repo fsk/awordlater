@@ -167,15 +167,6 @@ public class SubscriptionEntity extends VersionedEntity {
     return status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.GRACE_PERIOD;
   }
 
-  public boolean grantsPremiumAt(Instant at) {
-    Objects.requireNonNull(at, "at");
-    return switch (status) {
-      case ACTIVE -> isWithinPaidPeriod(at);
-      case GRACE_PERIOD -> isWithinPaidPeriod(at) || isWithinGrace(at);
-      case PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED -> false;
-    };
-  }
-
   public boolean grantsGraceAt(Instant at) {
     Objects.requireNonNull(at, "at");
     return isWithinGrace(at);
@@ -349,6 +340,18 @@ public class SubscriptionEntity extends VersionedEntity {
     this.pendingPlanConfirmed = pendingPlanConfirmed;
   }
 
+  public void applyConfirmedPlanIfDue(Instant at) {
+    Objects.requireNonNull(at, "at");
+    if (!pendingPlanConfirmed
+        || pendingPlan == null
+        || pendingPlanEffectiveAt == null
+        || at.isBefore(pendingPlanEffectiveAt)) {
+      return;
+    }
+    this.plan = pendingPlan;
+    clearPendingPlan();
+  }
+
   public SubscriptionPlan effectivePlanAt(Instant at) {
     Objects.requireNonNull(at, "at");
     if (pendingPlan != null
@@ -421,17 +424,19 @@ public class SubscriptionEntity extends VersionedEntity {
     clearPendingPlan();
   }
 
-  public void schedulePlanChange(SubscriptionPlan pendingPlan, Instant effectiveAt) {
+  public void schedulePlanChange(
+      SubscriptionPlan pendingPlan, Instant effectiveAt, Instant evaluatedAt) {
     Objects.requireNonNull(pendingPlan, "pendingPlan");
     Objects.requireNonNull(effectiveAt, "effectiveAt");
+    Objects.requireNonNull(evaluatedAt, "evaluatedAt");
     if (isLifetime() || pendingPlan == SubscriptionPlan.LIFETIME) {
       throw new IllegalStateException("lifetime cannot be a scheduled recurring transition");
     }
     if (status != SubscriptionStatus.ACTIVE && status != SubscriptionStatus.GRACE_PERIOD) {
       throw new IllegalStateException("plan changes can be scheduled only while occupying");
     }
-    if (pendingPlan == plan) {
-      throw new IllegalArgumentException("pending plan cannot equal the current plan");
+    if (pendingPlan == effectivePlanAt(evaluatedAt)) {
+      throw new IllegalArgumentException("pending plan cannot equal the effective plan");
     }
     if (expiresAt == null || !effectiveAt.equals(expiresAt)) {
       throw new IllegalArgumentException("pending plan must apply at the current billing boundary");
@@ -457,10 +462,6 @@ public class SubscriptionEntity extends VersionedEntity {
     this.refundedAt = refundedAt;
     this.autoRenewEnabled = false;
     clearPendingPlan();
-  }
-
-  private boolean isWithinPaidPeriod(Instant at) {
-    return !at.isBefore(startedAt) && (expiresAt == null || at.isBefore(expiresAt));
   }
 
   private boolean isWithinGrace(Instant at) {

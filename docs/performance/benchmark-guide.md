@@ -61,7 +61,7 @@ All databases are disposable Testcontainers PostgreSQL 17 instances. Do not poin
 
 Ordinary account `n` uses UUID `10000000-0000-4000-8000-` plus 12 hex digits. The extra premium dictionary uses `10000000-0000-4000-8000-00000000ffff`.
 
-`BenchmarkAccounts` loads timezone, premium flag, and dictionary size from the database. Benchmarks fail if the selected dictionary size differs from the fixture.
+`BenchmarkAccounts` loads timezone, paid-coverage presence, and dictionary size from the database. Benchmarks fail if the selected dictionary size differs from the fixture.
 
 ## Methodology
 

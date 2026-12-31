@@ -6,14 +6,14 @@ Authoritative product rules for tiers, paid products, lifecycle, grace, refunds,
 
 IMPLEMENTED:
 
-- `accounts.premium` is a boolean, default `false`.
-- `GET /v1/me` returns `premium`.
+- `accounts.premium` is physically removed. New accounts are Free because they have no eligible paid coverage.
+- `GET /v1/me` returns `premium` derived from `EntitlementService`.
 - Premium bypasses the free daily addition and reminder caps and still records usage.
-- Subscription persistence, entitlement resolution, and mock lifecycle orchestration exist. Public HTTP authorization still uses `accounts.premium` until Phase 8.5.
+- Subscription persistence, entitlement resolution, mock lifecycle orchestration, and public membership integration exist. Authentication identifies the account only.
 - A full Lifetime refund restores the directly replaced recurring subscription when remaining unended paid coverage still exists, with automatic renewal disabled. Refunded or expired previous periods are not restored.
 - Purchase eligibility is checked before a mock provider charge. Early renewal extends paid access without moving the entitlement start into the future. Cumulative partial refunds that equal the original payment apply the same entitlement consequences as a full refund of that payment. Applied payment periods are the paid-coverage source of truth. A subscription may keep an arbitrary number of disconnected paid periods. A fully refunded period does not grant Premium. Future paid coverage does not grant access before its start. Renewal does not restore a previously refunded period. A historical refund does not clear an unrelated 72-hour grace deadline. Refunds of expired or superseded subscriptions update financial history without reactivating those rows. Disabling automatic renewal keeps a confirmed paid future plan change and clears only an unpaid scheduled change. These mock-provider rules are not finalized commercial or legal policy.
 
-Do not remove or modify `accounts.premium` in documentation-only work. Replacement belongs to Phase 8.
+`accounts.premium` is removed. Public membership remains `GET /v1/me.premium`, derived from `EntitlementService`.
 
 ## Target membership
 
@@ -67,7 +67,7 @@ APPROVED (Phase 7.2, 2026-12-30). AwordLater has not been released. There are no
 - Do not implement historical Premium backfill.
 - Do not introduce dual-write or dual-read compatibility for `accounts.premium`.
 - Do not introduce feature flags solely for legacy migration.
-- Remove `accounts.premium` through a future Flyway migration after Java mappings, queries, projections, fixtures, and API derivation have been migrated in the same compatible implementation step.
+- `accounts.premium` was removed in Flyway V18 after Java mappings, queries, projections, fixtures, and API derivation moved in the same compatible implementation step.
 - Existing test accounts may lose their Premium designation.
 - Preserve unrelated account and vocabulary data.
 - Update test fixtures during the implementation phase.

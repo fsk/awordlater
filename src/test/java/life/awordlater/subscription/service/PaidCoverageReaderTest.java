@@ -90,6 +90,23 @@ class PaidCoverageReaderTest {
   }
 
   @Test
+  void fullyRefundedPaymentCountIgnoresPartialRefundsAndOtherPeriods() {
+    when(transactions.findAppliedPaymentCoverages(eq(SUBSCRIPTION), any()))
+        .thenReturn(
+            List.of(
+                payment(JANUARY, JAN, FEB, new BigDecimal("9.9900")),
+                payment(FEBRUARY, FEB, MAR, new BigDecimal("9.9900"))));
+    when(transactions.sumAppliedRefundsByOriginalIds(any()))
+        .thenReturn(
+            List.of(
+                new RefundTotalProjection(JANUARY, new BigDecimal("1.0000")),
+                new RefundTotalProjection(FEBRUARY, new BigDecimal("9.9900"))));
+
+    assertThat(reader.fullyRefundedPaymentCount(SUBSCRIPTION, FEB, MAR)).isEqualTo(1);
+    assertThat(reader.fullyRefundedPaymentCount(SUBSCRIPTION, JAN, FEB)).isZero();
+  }
+
+  @Test
   void coveringPeriodReturnsTheRepositoryMatch() {
     CoveringPeriodProjection covering =
         new CoveringPeriodProjection() {

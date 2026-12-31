@@ -80,11 +80,10 @@ class AccountServiceTest {
             .email("user@example.org")
             .passwordHash("encoded")
             .timeZone("Europe/Istanbul")
-            .premium(false)
             .build();
     when(accounts.existsByEmail("user@example.org")).thenReturn(false);
     when(passwordEncoder.encode("password1")).thenReturn("encoded");
-    when(accountMapper.toEntity("user@example.org", "encoded", "Europe/Istanbul", false))
+    when(accountMapper.toEntity("user@example.org", "encoded", "Europe/Istanbul"))
         .thenReturn(entity);
     when(accounts.saveAndFlush(entity)).thenReturn(entity);
     when(tokens.issue()).thenReturn("a".repeat(64));
@@ -115,11 +114,10 @@ class AccountServiceTest {
             .email("user@example.org")
             .passwordHash("encoded")
             .timeZone("UTC")
-            .premium(false)
             .build();
     when(accounts.existsByEmail("user@example.org")).thenReturn(false);
     when(passwordEncoder.encode(password)).thenReturn("encoded");
-    when(accountMapper.toEntity("user@example.org", "encoded", "UTC", false)).thenReturn(entity);
+    when(accountMapper.toEntity("user@example.org", "encoded", "UTC")).thenReturn(entity);
     when(accounts.saveAndFlush(entity)).thenReturn(entity);
     when(tokens.issue()).thenReturn("b".repeat(64));
     when(tokens.digest("b".repeat(64))).thenReturn("digest");
@@ -179,7 +177,6 @@ class AccountServiceTest {
             .email("user@example.org")
             .passwordHash("encoded")
             .timeZone("UTC")
-            .premium(false)
             .build();
     when(accounts.findByEmail("user@example.org")).thenReturn(Optional.of(entity));
     assertUnauthorized(new CredentialsRequest("user@example.org", "password1", "UTC"));
@@ -192,7 +189,6 @@ class AccountServiceTest {
             .email("user@example.org")
             .passwordHash("encoded")
             .timeZone("UTC")
-            .premium(false)
             .build();
     when(accounts.findByEmail("user@example.org")).thenReturn(Optional.of(entity));
     when(passwordEncoder.matches("password1", "encoded")).thenReturn(true);
@@ -225,11 +221,10 @@ class AccountServiceTest {
             .email("user@example.org")
             .passwordHash("encoded")
             .timeZone("UTC")
-            .premium(false)
             .build();
     when(accounts.existsByEmail("user@example.org")).thenReturn(false);
     when(passwordEncoder.encode("password1")).thenReturn("encoded");
-    when(accountMapper.toEntity("user@example.org", "encoded", "UTC", false)).thenReturn(entity);
+    when(accountMapper.toEntity("user@example.org", "encoded", "UTC")).thenReturn(entity);
   }
 
   private static PSQLException postgres(String sqlState, String constraint) {

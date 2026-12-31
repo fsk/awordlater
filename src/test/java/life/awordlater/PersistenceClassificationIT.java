@@ -37,8 +37,8 @@ class PersistenceClassificationIT {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-        values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
+        values (?, ?, 'hash', 'UTC', now(), now(), 0)
         """,
         accountId,
         email);
@@ -48,8 +48,8 @@ class PersistenceClassificationIT {
                 jdbc.update(
                     """
                     insert into accounts(
-                        id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-                    values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+                        id, email, password_hash, time_zone, created_at, updated_at, version)
+                    values (?, ?, 'hash', 'UTC', now(), now(), 0)
                     """,
                     UUID.randomUUID(),
                     email))
@@ -133,8 +133,8 @@ class PersistenceClassificationIT {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-        values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
+        values (?, ?, 'hash', 'UTC', now(), now(), 0)
         """,
         accountId,
         email);
@@ -144,8 +144,8 @@ class PersistenceClassificationIT {
             connection.prepareStatement(
                 """
                 insert into accounts(
-                    id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-                values (?, ?, 'hash', 'UTC', false, now(), now(), 0)
+                    id, email, password_hash, time_zone, created_at, updated_at, version)
+                values (?, ?, 'hash', 'UTC', now(), now(), 0)
                 """)) {
       statement.setObject(1, UUID.randomUUID());
       statement.setString(2, UUID.randomUUID() + "@example.org");

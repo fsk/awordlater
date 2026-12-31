@@ -2,7 +2,7 @@
 
 AWordLater is a single Spring Boot 3.5 / Java 21 API.
 
-This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Subscription persistence, entitlement resolution, and mock subscription lifecycle orchestration are implemented; public API integration remains Phase 8.5. Design notes are in [design/subscription/README.md](design/subscription/README.md). The `accounts.premium` column remains implemented until Phase 8.5.
+This document describes the current implementation. Target product architecture is in [design/target-architecture.md](design/target-architecture.md). Product specifications are in [product/README.md](product/README.md). Subscription persistence, entitlement resolution, mock subscription lifecycle orchestration, and public membership integration are implemented. Design notes are in [design/subscription/README.md](design/subscription/README.md). `accounts.premium` is removed. `EntitlementService` is the membership decision point. `GET /v1/me.premium` remains the public JSON field.
 
 ## Packages
 
@@ -37,7 +37,6 @@ erDiagram
         varchar email UK
         text password_hash
         text time_zone
-        boolean premium
         timestamptz created_at
         timestamptz updated_at
         bigint version
@@ -177,8 +176,9 @@ Fresh databases apply:
 15. `V15__strengthen_subscription_financial_integrity.sql`
 16. `V16__associate_payment_coverage_and_purchase_attempts.sql`
 17. `V17__derive_coverage_from_payment_periods.sql`
+18. `V18__drop_accounts_premium.sql`
 
-These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` remains until Phase 8.5.
+These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`.
 
 Do not edit applied Flyway files. Later schema changes go in new versioned migrations.
 

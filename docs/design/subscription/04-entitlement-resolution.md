@@ -1,6 +1,6 @@
 # Entitlement resolution
 
-Status: IMPLEMENTED for Phase 8.3 resolution. APPROVED direction: centralized resolution, subscriptions as source of truth. Current public HTTP authorization still uses `accounts.premium` until Phase 8.5.
+Status: IMPLEMENTED. Centralized resolution uses subscriptions as the source of truth. Public `GET /v1/me.premium` and quota charging read `EntitlementService`.
 
 ## API
 
@@ -12,7 +12,7 @@ public MembershipSnapshot resolve(UUID ownerId);
 
 Consumers call `resolve` once, then use `isPremium()`, `hasFeature(...)`, and `limits()`. Do not query subscriptions once per feature.
 
-`GET /v1/me` continues to use the legacy boolean until Phase 8.5. After integration it will use `resolve(ownerId).isPremium()`.
+`GET /v1/me` uses `resolve(ownerId).isPremium()`. Quota charging resolves membership after the account write lock.
 
 ## Snapshot
 
@@ -105,18 +105,18 @@ public record MembershipLimits(
 
 Represent unavailable AI as `limited(0)` plus `hasFeature(AI_WORD_COMPLETION) == false`. Do not use a magic large number.
 
-IMPLEMENTED: `awordlater.membership` owns product limits for `EntitlementService`. Current `awordlater.usage.daily-limit: 10` remains the live Free charging cap until Phase 8.5. Both default to 10. Do not copy `10`, `3`, and `50` into WordService, PlanService, and UsageService.
+IMPLEMENTED: `awordlater.membership` owns product limits for `EntitlementService` and `UsageService`. `awordlater.usage.daily-limit` is removed. Do not copy `10`, `3`, and `50` into WordService, PlanService, and UsageService.
 
 ## Session lookup
 
-Current optimized lookup is one `sessions`/`accounts` join returning id, zone, and premium:
+Current optimized lookup is one `sessions`/`accounts` join returning id and zone:
 
 - `SessionRepository.findActiveAccount`
 - `ActiveAccountProjection`
 - `SessionAccountLookup`
 - `AccountPrincipal`
 
-PROPOSED: drop `premium` from the principal. Keep the one-query identity lookup. Resolve entitlements in the service that needs them.
+IMPLEMENTED: `AccountPrincipal` carries identity and zone only. The one-query identity lookup remains. Entitlements are resolved in the service that needs them.
 
 Do not join subscriptions into every authenticated request if the endpoint does not need membership. `GET /v1/words` list does not need Premium today. `POST /v1/words` does, through usage charging.
 
@@ -139,4 +139,4 @@ Hardcoding commercial limits in multiple services is forbidden after Phase 8.3.
 
 Unknown owner IDs with no occupying grant resolve FREE. `EntitlementService` is not authentication.
 
-A resolved snapshot is valid for one business operation. Later operations must resolve again. Do not cache membership in Redis, the session, or `AccountPrincipal`. Future quota integration must resolve after the account write lock and reuse that snapshot inside the same transaction.
+A resolved snapshot is valid for one business operation. Later operations must resolve again. Do not cache membership in Redis, the session, or `AccountPrincipal`. Quota charging resolves after the account write lock and reuses that snapshot inside the same transaction.

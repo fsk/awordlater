@@ -120,14 +120,22 @@ class SubscriptionIntegrityMigrationIT {
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("17");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("18");
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
+      try (ResultSet premiumColumn =
+          statement.executeQuery(
+              """
+              select count(*) from information_schema.columns
+              where table_schema = 'public' and table_name = 'accounts' and column_name = 'premium'
+              """)) {
+        assertThat(premiumColumn.next()).isTrue();
+        assertThat(premiumColumn.getInt(1)).isZero();
+      }
       try (ResultSet account =
-          statement.executeQuery("select premium from accounts where id = '" + ownerId + "'")) {
+          statement.executeQuery("select email from accounts where id = '" + ownerId + "'")) {
         assertThat(account.next()).isTrue();
-        assertThat(account.getBoolean(1)).isTrue();
       }
       try (ResultSet word =
           statement.executeQuery("select word from words where id = '" + wordId + "'")) {
@@ -258,7 +266,7 @@ class SubscriptionIntegrityMigrationIT {
     Flyway repaired = flyway(null);
     repaired.migrate();
     repaired.validate();
-    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("17");
+    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("18");
     assertThat(repaired.info().pending()).isEmpty();
   }
 

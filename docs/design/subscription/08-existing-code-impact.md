@@ -1,8 +1,8 @@
 # Existing code impact
 
-Status: Phase 8.1 inventory, updated after Phase 8.3 entitlement resolution. Current authorization still reads `accounts.premium`. `EntitlementService` exists and is unused by current request paths until Phase 8.5.
+Status: Phase 8.5 completed the inventory migration. Public membership now reads `EntitlementService`. `accounts.premium` is dropped in V18. Historical V1 still creates the column; later upgrade tests keep that historical insert.
 
-Search covered `premium`, `AccountPrincipal`, `accounts.premium`, and native account inserts. Current authorization still reads the boolean.
+Search covered `premium`, `AccountPrincipal`, `accounts.premium`, and native account inserts. Remaining `premium` occurrences are the public `/v1/me` field, membership configuration, entitlement snapshots, historical migrations, and tests. The inventory table below is the pre-migration snapshot; those production mappings are already removed.
 
 ## Transition rule
 

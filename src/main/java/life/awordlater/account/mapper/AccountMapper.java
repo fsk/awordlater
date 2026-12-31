@@ -11,6 +11,5 @@ public interface AccountMapper {
   @Mapping(target = "email", source = "email")
   @Mapping(target = "passwordHash", source = "passwordHash")
   @Mapping(target = "timeZone", source = "timeZone")
-  @Mapping(target = "premium", source = "premium")
-  AccountEntity toEntity(String email, String passwordHash, String timeZone, boolean premium);
+  AccountEntity toEntity(String email, String passwordHash, String timeZone);
 }

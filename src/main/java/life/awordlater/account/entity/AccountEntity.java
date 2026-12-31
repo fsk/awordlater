@@ -24,14 +24,10 @@ public class AccountEntity extends VersionedEntity {
   @Column(name = "time_zone", nullable = false)
   private String timeZone;
 
-  @Column(nullable = false)
-  private boolean premium;
-
   @Builder
-  private AccountEntity(String email, String passwordHash, String timeZone, boolean premium) {
+  private AccountEntity(String email, String passwordHash, String timeZone) {
     this.email = email;
     this.passwordHash = passwordHash;
     this.timeZone = timeZone;
-    this.premium = premium;
   }
 }

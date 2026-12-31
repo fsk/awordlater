@@ -55,6 +55,26 @@ class MockPaymentProviderIsolationIT {
   }
 
   @Test
+  void mockCoverageDoesNotGrantPremiumWhenMockPaymentsAreDisabled() {
+    try (ConfigurableApplicationContext context = start("test", false)) {
+      assertThat(context.getBean(MockPaymentAccess.class).mockSubscriptionsMayGrant()).isFalse();
+      var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+      var transactions =
+          context.getBean(org.springframework.transaction.support.TransactionTemplate.class);
+      var accounts = context.getBean(life.awordlater.account.repository.AccountRepository.class);
+      var owner =
+          life.awordlater.usage.QuotaFixtures.createAccount(
+              transactions, accounts, jdbc, "UTC", true);
+      assertThat(
+              context
+                  .getBean(life.awordlater.subscription.service.EntitlementService.class)
+                  .resolve(owner.id())
+                  .isPremium())
+          .isFalse();
+    }
+  }
+
+  @Test
   void localProfileWithMockEnabledRegistersProvider() {
     try (ConfigurableApplicationContext context = start("local", true)) {
       assertThat(context.getBean(MockPaymentProvider.class)).isNotNull();

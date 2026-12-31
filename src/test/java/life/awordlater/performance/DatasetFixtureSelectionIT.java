@@ -15,6 +15,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class DatasetFixtureSelectionIT {
 
   @Container @ServiceConnection
@@ -32,7 +35,6 @@ class DatasetFixtureSelectionIT {
     assertThat(first.premium()).isFalse();
     assertThat(first.zone()).isEqualTo(ZoneId.of("Europe/Istanbul"));
     assertThat(first.principal().zone()).isEqualTo(first.zone());
-    assertThat(first.principal().premium()).isEqualTo(first.premium());
     assertThat(first.principal().zone()).isNotEqualTo(ZoneId.of("UTC"));
 
     var premium = accounts.firstPremiumOrdinary(DatasetSpec.SMALL);

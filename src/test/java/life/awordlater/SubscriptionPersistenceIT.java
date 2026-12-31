@@ -137,10 +137,8 @@ class SubscriptionPersistenceIT {
   }
 
   @Test
-  void premiumBooleanRemainsPhysicallyPresentAndUnchanged() {
+  void premiumBooleanIsPhysicallyRemoved() {
     UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
-    Boolean premium =
-        jdbc.queryForObject("select premium from accounts where id = ?", Boolean.class, ownerId);
     Integer subscriptionCount =
         jdbc.queryForObject(
             "select count(*) from subscriptions where owner_id = ?", Integer.class, ownerId);
@@ -151,9 +149,8 @@ class SubscriptionPersistenceIT {
             where table_name = 'accounts' and column_name = 'premium'
             """,
             Integer.class);
-    assertThat(premium).isFalse();
     assertThat(subscriptionCount).isZero();
-    assertThat(premiumColumns).isEqualTo(1);
+    assertThat(premiumColumns).isZero();
   }
 
   @Test

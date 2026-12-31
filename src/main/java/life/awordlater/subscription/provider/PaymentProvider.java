@@ -17,7 +17,11 @@ public interface PaymentProvider {
       PurchaseRequest request, UUID reservationId, Instant reservedAt);
 
   VerifiedPaymentEvent renew(
-      String providerSubscriptionId, SubscriptionPlan plan, Instant periodStart, Instant periodEnd);
+      String providerSubscriptionId,
+      SubscriptionPlan plan,
+      Instant periodStart,
+      Instant periodEnd,
+      String paymentAttemptId);
 
   VerifiedPaymentEvent failRenewal(
       String providerSubscriptionId,

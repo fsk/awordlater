@@ -1,6 +1,6 @@
 # Subscription architecture
 
-Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. Phase 8.3 implemented EntitlementService. Phase 8.4 through 8.4.3 implemented mock lifecycle, financial consistency, and payment-period coverage. REST endpoints and `accounts.premium` removal remain Phase 8.5.
+Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. Phase 8.3 implemented EntitlementService. Phase 8.4 through 8.4.4 implemented mock lifecycle, financial consistency, payment-period coverage, and final subscription corrections. Phase 8.5 removed `accounts.premium` and derived public membership from `EntitlementService`. New public subscription HTTP endpoints remain unapproved.
 
 This directory is the implementation guide for membership, subscriptions, entitlements, mock payment, and the clean removal of `accounts.premium`. Product rules remain in [../../product/membership-and-subscriptions.md](../../product/membership-and-subscriptions.md). Persistence tables, entities, and repositories now exist. Do not treat later-phase services as implemented.
 
@@ -42,4 +42,4 @@ IMPLEMENTED: Flyway V10–V12, JPA entities, repositories, persistence tests. `a
 
 ## Phase 8.3 status
 
-IMPLEMENTED: V13 integrity corrections, membership models, `EntitlementService`. Current HTTP authorization still uses `accounts.premium`. Review resolutions: [../../review/phase-8-3-entitlement-resolution.md](../../review/phase-8-3-entitlement-resolution.md).
+IMPLEMENTED: V13 integrity corrections, membership models, `EntitlementService`. Review resolutions: [../../review/phase-8-3-entitlement-resolution.md](../../review/phase-8-3-entitlement-resolution.md). Phase 8.5 later derived public membership from this resolver.

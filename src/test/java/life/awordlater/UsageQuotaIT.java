@@ -33,6 +33,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Testcontainers
 @Import(FixedClockConfiguration.class)
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class UsageQuotaIT {
 
   private static final LocalDate DAY = LocalDate.parse("2026-12-27");
@@ -122,7 +125,8 @@ class UsageQuotaIT {
 
   @Test
   void premiumChargesMayExceedFreeLimit() {
-    AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", true);
+    AccountPrincipal account =
+        QuotaFixtures.createAccount(transactions, accounts, jdbc, "UTC", true);
 
     usageService.chargeReminders(account, Map.of(DAY, 25));
 

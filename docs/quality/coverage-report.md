@@ -26,6 +26,8 @@ Handwritten services, controllers, repositories, validators, classifiers, authen
 
 ## Measured coverage
 
+Phase 8.6 isolated `./mvnw -B -ntp clean verify` on 2026-12-31 recorded merged line 2438/2604 (93.63%) and merged branch 1166/1475 (79.05%) across 102 classes. Later review reports own the current merged totals.
+
 Numbers below come from the successful `./mvnw -B -ntp clean verify` on 2026-12-29 after Phase 7 tests were added.
 
 | Scope | Class | Method | Line | Branch | Instruction |

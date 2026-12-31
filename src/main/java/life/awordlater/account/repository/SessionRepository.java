@@ -15,7 +15,7 @@ public interface SessionRepository extends JpaRepository<SessionEntity, UUID> {
   @Query(
       """
       select new life.awordlater.account.repository.ActiveAccountProjection(
-          account.id, account.timeZone, account.premium)
+          account.id, account.timeZone)
       from SessionEntity session, AccountEntity account
       where session.tokenDigest = :tokenDigest
         and session.expiresAt > :now

@@ -473,7 +473,7 @@ public class SubscriptionEventApplicator {
     if (unpaidPlan != null
         && envelope.pendingPlan() == null
         && subscription.getExpiresAt() != null) {
-      subscription.schedulePlanChange(unpaidPlan, subscription.getExpiresAt());
+      subscription.schedulePlanChange(unpaidPlan, subscription.getExpiresAt(), now);
     }
     subscriptions.saveAndFlush(subscription);
   }

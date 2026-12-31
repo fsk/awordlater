@@ -45,7 +45,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
   SqlCaptureConfiguration.class,
   SessionLookupBenchmarkConfiguration.class
 })
-@TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@org.springframework.test.context.ActiveProfiles("test")
+@TestPropertySource(
+    properties = {
+      "spring.jpa.properties.hibernate.generate_statistics=true",
+      "awordlater.payment.mock.enabled=true"
+    })
 class Phase43MeasurementPerf {
 
   @Container @ServiceConnection
@@ -247,8 +252,8 @@ class Phase43MeasurementPerf {
     jdbc.update(
         """
         insert into accounts(
-            id, email, password_hash, time_zone, premium, created_at, updated_at, version)
-        values (?, 'missing-account@example.org', 'benchmark-hash', 'UTC', false, ?, ?, 0)
+            id, email, password_hash, time_zone, created_at, updated_at, version)
+        values (?, 'missing-account@example.org', 'benchmark-hash', 'UTC', ?, ?, 0)
         """,
         missingAccountId,
         java.sql.Timestamp.from(now),

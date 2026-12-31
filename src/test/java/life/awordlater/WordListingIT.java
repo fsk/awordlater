@@ -93,6 +93,14 @@ class WordListingIT {
                 .filter(statement -> statement.contains(" from word_meanings "))
                 .count())
         .isEqualTo(1);
+    assertThat(
+            sql().statements().stream()
+                .map(SqlStatementCapture::normalize)
+                .noneMatch(
+                    statement ->
+                        statement.contains(" from subscriptions ")
+                            || statement.contains(" from subscription_transactions ")))
+        .isTrue();
   }
 
   private UUID saveWord(

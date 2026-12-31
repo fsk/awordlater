@@ -17,7 +17,7 @@ Use a clean transition from `accounts.premium` to subscriptions and centralized 
 - Do not backfill historical Premium.
 - Do not dual-write or dual-read `accounts.premium` as an authorization source.
 - Do not add feature flags solely for legacy migration.
-- Remove `accounts.premium` in a future Flyway migration after Java mappings, queries, projections, fixtures, and API derivation have moved in the same compatible step.
+- Remove `accounts.premium` in a future Flyway migration after Java mappings, queries, projections, fixtures, and API derivation have moved in the same compatible step. Phase 8.5 implemented that drop in `V18__drop_accounts_premium.sql`.
 - Existing test accounts may lose Premium.
 - Preserve unrelated account and vocabulary data.
 - Preserve `GET /v1/me.premium`.

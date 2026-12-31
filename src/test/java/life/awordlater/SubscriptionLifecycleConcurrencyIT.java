@@ -70,8 +70,9 @@ class SubscriptionLifecycleConcurrencyIT {
     int before = mockPayments.chargeCount();
     Outcome outcome =
         run(8, () -> subscriptions.purchase(ownerId, "same-" + ownerId, SubscriptionPlan.MONTHLY));
-    assertThat(outcome.applied + outcome.replayed).isEqualTo(8);
-    assertThat(outcome.applied).isGreaterThanOrEqualTo(1);
+    assertThat(outcome.applied).isEqualTo(1);
+    assertThat(outcome.replayed).isEqualTo(7);
+    assertThat(outcome.conflicts).isZero();
     assertThat(outcome.unexpected).isEmpty();
     assertThat(mockPayments.chargeCount()).isEqualTo(before + 1);
     assertThat(occupyingCount(ownerId)).isEqualTo(1);
@@ -208,7 +209,8 @@ class SubscriptionLifecycleConcurrencyIT {
             occupying.getProviderSubscriptionId(),
             occupying.getPlan(),
             occupying.getExpiresAt(),
-            occupying.getExpiresAt().atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant());
+            occupying.getExpiresAt().atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant(),
+            "attempt-0");
     Outcome outcome = run(8, () -> subscriptions.apply(ownerId, event));
     assertThat(outcome.applied).isEqualTo(1);
     assertThat(outcome.replayed).isEqualTo(7);
@@ -418,7 +420,9 @@ class SubscriptionLifecycleConcurrencyIT {
     int before = mockPayments.chargeCount();
     Outcome outcome =
         run(4, () -> subscriptions.purchase(ownerId, "retry-" + ownerId, SubscriptionPlan.MONTHLY));
-    assertThat(outcome.applied + outcome.replayed).isEqualTo(4);
+    assertThat(outcome.applied).isEqualTo(1);
+    assertThat(outcome.replayed).isEqualTo(3);
+    assertThat(outcome.conflicts).isZero();
     assertThat(outcome.unexpected).isEmpty();
     assertThat(mockPayments.chargeCount()).isEqualTo(before + 1);
     assertThat(occupyingCount(ownerId)).isEqualTo(1);

@@ -29,8 +29,6 @@ public class TwoQuerySessionLookup {
                     .map(
                         account ->
                             new AccountPrincipal(
-                                account.getId(),
-                                ZoneId.of(account.getTimeZone()),
-                                account.isPremium())));
+                                account.getId(), ZoneId.of(account.getTimeZone()))));
   }
 }

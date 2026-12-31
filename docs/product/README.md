@@ -48,6 +48,4 @@ Historical implementation records remain in [../architecture.md](../architecture
 
 ## Current implementation snapshot
 
-The backend currently provides registration, login, logout, a single word collection, client-created reminder plans, and daily quotas of 10 word additions and 10 reminders. Premium is an `accounts.premium` boolean. See the gap analysis before changing those contracts.
-
-Phase 8 will replace that boolean through a clean transition. Existing test Premium flags are not preserved. `GET /v1/me.premium` remains part of the public contract and will be derived from entitlements. Target subscription design: [../design/subscription/README.md](../design/subscription/README.md).
+The backend currently provides registration, login, logout, a single word collection, client-created reminder plans, daily quotas of 10 word additions and 10 reminders, mock subscription lifecycle, and centralized entitlement resolution. `accounts.premium` is removed. `GET /v1/me.premium` remains part of the public contract and is derived from `EntitlementService`. Existing test Premium flags were not backfilled. Target subscription design: [../design/subscription/README.md](../design/subscription/README.md).

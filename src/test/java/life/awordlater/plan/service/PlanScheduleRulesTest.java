@@ -56,7 +56,7 @@ class PlanScheduleRulesTest {
             planner,
             Clock.fixed(NOW, ZoneOffset.UTC),
             new PlanProperties(1440, Duration.ofSeconds(5), Duration.ofDays(1)));
-    account = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"), false);
+    account = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"));
     when(plans.findByOwnerIdAndClientPlanId(ACCOUNT_ID, CLIENT_PLAN_ID))
         .thenReturn(Optional.empty());
   }

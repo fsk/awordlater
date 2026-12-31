@@ -45,6 +45,7 @@ public class SubscriptionService {
   private final ObjectProvider<PaymentProvider> paymentProviders;
   private final MockPaymentAccess mockPaymentAccess;
   private final ProviderTransactionGuard providerGuard;
+  private final PaidCoverageReader paidCoverage;
   private final Clock clock;
 
   public SubscriptionService(
@@ -57,6 +58,7 @@ public class SubscriptionService {
       ObjectProvider<PaymentProvider> paymentProviders,
       MockPaymentAccess mockPaymentAccess,
       ProviderTransactionGuard providerGuard,
+      PaidCoverageReader paidCoverage,
       Clock clock) {
     this.accountLocks = accountLocks;
     this.subscriptions = subscriptions;
@@ -67,6 +69,7 @@ public class SubscriptionService {
     this.paymentProviders = paymentProviders;
     this.mockPaymentAccess = mockPaymentAccess;
     this.providerGuard = providerGuard;
+    this.paidCoverage = paidCoverage;
     this.clock = clock;
   }
 
@@ -169,10 +172,20 @@ public class SubscriptionService {
                 nextPlan, occupying.getBillingAnchorAt(), occupying.getExpiresAt())
             : MockBillingCalendar.firstPeriodEnd(nextPlan, periodStart);
     providerGuard.requireNoActiveTransaction();
+    int refundedAttempts =
+        paidCoverage.fullyRefundedPaymentCount(occupying.getId(), periodStart, periodEnd);
+    String paymentAttemptId =
+        RenewalPaymentAttempt.identity(
+            occupying.getProviderSubscriptionId(), periodEnd, refundedAttempts);
     return events.apply(
         ownerId,
         requireProvider()
-            .renew(occupying.getProviderSubscriptionId(), nextPlan, periodStart, periodEnd));
+            .renew(
+                occupying.getProviderSubscriptionId(),
+                nextPlan,
+                periodStart,
+                periodEnd,
+                paymentAttemptId));
   }
 
   public EventProcessingResult failRenewal(UUID ownerId) {
@@ -306,13 +319,22 @@ public class SubscriptionService {
     if (occupying.isExpiredAt(now) || !occupying.isAutoRenewEnabled()) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
-    if (occupying.getPlan() == pendingPlan) {
+    occupying.applyConfirmedPlanIfDue(now);
+    if (occupying.effectivePlanAt(now) == pendingPlan) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    if (occupying.isPendingPlanConfirmed()
+        && occupying.getPendingPlanEffectiveAt() != null
+        && now.isBefore(occupying.getPendingPlanEffectiveAt())) {
+      if (pendingPlan.equals(occupying.getPendingPlan())) {
+        return new EventProcessingResult(EventProcessingOutcome.REPLAYED, occupying.getId(), null);
+      }
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
     if (pendingPlan.equals(occupying.getPendingPlan())) {
       return new EventProcessingResult(EventProcessingOutcome.REPLAYED, occupying.getId(), null);
     }
-    occupying.schedulePlanChange(pendingPlan, occupying.getExpiresAt());
+    occupying.schedulePlanChange(pendingPlan, occupying.getExpiresAt(), now);
     subscriptions.saveAndFlush(occupying);
     history.internal(
         ownerId,

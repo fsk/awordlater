@@ -6,7 +6,7 @@
 
 ## Context
 
-Premium is currently `accounts.premium`. The target product has two tiers, three paid products, boolean features, and numeric limits.
+Phase 7 stored Premium in `accounts.premium`. Phase 8.5 removed that column. The product has two tiers, three paid products, boolean features, and numeric limits.
 
 ## Decision
 
@@ -14,7 +14,7 @@ Resolve paid rights through a centralized entitlement service. Subscriptions are
 
 Do not authorize with a fallback such as `account.premium() || subscription.isActive()`. Preserve the public `premium` response field. Derive that field from effective entitlement.
 
-The Phase 7.1 instruction to preserve existing Premium accounts during migration is SUPERSEDED by [ADR-008](ADR-008-clean-premium-transition.md). Do not modify `accounts.premium` in documentation-only work.
+The Phase 7.1 instruction to preserve existing Premium accounts during migration is SUPERSEDED by [ADR-008](ADR-008-clean-premium-transition.md). `accounts.premium` is no longer an authorization source.
 
 ## Consequences
 

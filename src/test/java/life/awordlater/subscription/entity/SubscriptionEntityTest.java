@@ -82,7 +82,7 @@ class SubscriptionEntityTest {
     assertThatThrownBy(() -> monthly.expire(MONTH_END.minusSeconds(1)))
         .isInstanceOf(IllegalStateException.class);
 
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.expire(MONTH_END);
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
     assertThat(monthly.occupiesEntitlementSlot()).isFalse();
@@ -99,9 +99,9 @@ class SubscriptionEntityTest {
         .isInstanceOf(IllegalArgumentException.class);
     monthly.enterGracePeriod(GRACE_END);
 
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
-    assertThat(monthly.grantsPremiumAt(GRACE_END.minusSeconds(1))).isTrue();
-    assertThat(monthly.grantsPremiumAt(GRACE_END)).isFalse();
+    assertThat(monthly.grantsGraceAt(MONTH_END)).isTrue();
+    assertThat(monthly.grantsGraceAt(GRACE_END.minusSeconds(1))).isTrue();
+    assertThat(monthly.grantsGraceAt(GRACE_END)).isFalse();
     monthly.enterGracePeriod(GRACE_END);
     assertThatThrownBy(() -> monthly.enterGracePeriod(GRACE_END.plusSeconds(1)))
         .isInstanceOf(IllegalStateException.class);
@@ -133,14 +133,15 @@ class SubscriptionEntityTest {
   void schedulesOnlyOppositeRecurringPlanAtBillingBoundary() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
 
-    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.MONTHLY, MONTH_END))
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.MONTHLY, MONTH_END, START))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, START))
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, START, START))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.LIFETIME, MONTH_END))
+    assertThatThrownBy(
+            () -> monthly.schedulePlanChange(SubscriptionPlan.LIFETIME, MONTH_END, START))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -148,7 +149,7 @@ class SubscriptionEntityTest {
   void supersedePreservesBillingTimestampsAndClearsPendingChange() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.markSuperseded();
 
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.SUPERSEDED);
@@ -164,7 +165,7 @@ class SubscriptionEntityTest {
   void terminalTransitionsRejectFurtherMutation() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.revoke(START.plusSeconds(10));
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REVOKED);
     assertThat(monthly.getPendingPlan()).isNull();
@@ -174,7 +175,7 @@ class SubscriptionEntityTest {
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> monthly.disableAutoRenewal(START.plusSeconds(13)))
         .isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END))
+    assertThatThrownBy(() -> monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -209,9 +210,10 @@ class SubscriptionEntityTest {
 
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    assertThat(monthly.grantsPremiumAt(START)).isTrue();
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isFalse();
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    assertThat(monthly.occupiesEntitlementSlot()).isTrue();
+    assertThat(monthly.isExpiredAt(START)).isFalse();
+    assertThat(monthly.isExpiredAt(MONTH_END)).isTrue();
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.refund(START.plusSeconds(3));
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REFUNDED);
     assertThat(monthly.getPendingPlan()).isNull();
@@ -233,36 +235,38 @@ class SubscriptionEntityTest {
   }
 
   @Test
-  void grantsPremiumOnlyForEffectiveOccupyingWindows() {
+  void occupyingLifecycleWindowsStayIndependentOfPaidCoverage() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    assertThat(monthly.grantsPremiumAt(START.minusNanos(1_000))).isFalse();
-    assertThat(monthly.grantsPremiumAt(START)).isTrue();
-    assertThat(monthly.grantsPremiumAt(MONTH_END.minusNanos(1_000))).isTrue();
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isFalse();
+    assertThat(monthly.occupiesEntitlementSlot()).isTrue();
+    assertThat(monthly.isExpiredAt(START.minusNanos(1_000))).isFalse();
+    assertThat(monthly.isExpiredAt(START)).isFalse();
+    assertThat(monthly.isExpiredAt(MONTH_END.minusNanos(1_000))).isFalse();
+    assertThat(monthly.isExpiredAt(MONTH_END)).isTrue();
     monthly.disableAutoRenewal(START.plusSeconds(5));
-    assertThat(monthly.grantsPremiumAt(START.plusSeconds(6))).isTrue();
+    assertThat(monthly.occupiesEntitlementSlot()).isTrue();
     monthly.restoreAutoRenewal();
 
     monthly.enterGracePeriod(GRACE_END);
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
-    assertThat(monthly.grantsPremiumAt(GRACE_END.minusNanos(1_000))).isTrue();
-    assertThat(monthly.grantsPremiumAt(GRACE_END)).isFalse();
+    assertThat(monthly.grantsGraceAt(MONTH_END)).isTrue();
+    assertThat(monthly.grantsGraceAt(GRACE_END.minusNanos(1_000))).isTrue();
+    assertThat(monthly.grantsGraceAt(GRACE_END)).isFalse();
+    assertThat(monthly.isExpiredAt(GRACE_END.minusNanos(1_000))).isFalse();
+    assertThat(monthly.isExpiredAt(GRACE_END)).isTrue();
 
     SubscriptionEntity lifetime =
         SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-l", START);
-    assertThat(lifetime.grantsPremiumAt(START.minusNanos(1_000))).isFalse();
-    assertThat(lifetime.grantsPremiumAt(START)).isTrue();
-    assertThat(lifetime.grantsPremiumAt(START.plusSeconds(86_400L * 3650))).isTrue();
+    assertThat(lifetime.occupiesEntitlementSlot()).isTrue();
+    assertThat(lifetime.isExpiredAt(START.plusSeconds(86_400L * 3650))).isFalse();
     assertThatThrownBy(() -> lifetime.expire(START.plusSeconds(1)))
         .isInstanceOf(IllegalStateException.class);
     lifetime.refund(START.plusSeconds(2));
-    assertThat(lifetime.grantsPremiumAt(START.plusSeconds(3))).isFalse();
+    assertThat(lifetime.occupiesEntitlementSlot()).isFalse();
 
     SubscriptionEntity revoked =
         SubscriptionEntity.lifetime(OWNER, SubscriptionProvider.MOCK, "sub-r", START);
     revoked.revoke(START.plusSeconds(4));
-    assertThat(revoked.grantsPremiumAt(START.plusSeconds(5))).isFalse();
+    assertThat(revoked.occupiesEntitlementSlot()).isFalse();
   }
 
   @Test
@@ -289,18 +293,18 @@ class SubscriptionEntityTest {
             .expiresAt(MONTH_END)
             .autoRenewEnabled(true)
             .build();
-    assertThat(pending.grantsPremiumAt(START)).isFalse();
+    assertThat(pending.occupiesEntitlementSlot()).isFalse();
 
     SubscriptionEntity expired =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-e", START, MONTH_END);
     expired.expire(MONTH_END);
-    assertThat(expired.grantsPremiumAt(MONTH_END.minusSeconds(1))).isFalse();
+    assertThat(expired.occupiesEntitlementSlot()).isFalse();
     assertThat(expired.isAutoRenewEnabled()).isFalse();
 
     SubscriptionEntity superseded =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-s", START, MONTH_END);
     superseded.markSuperseded();
-    assertThat(superseded.grantsPremiumAt(START.plusSeconds(1))).isFalse();
+    assertThat(superseded.occupiesEntitlementSlot()).isFalse();
     assertThat(superseded.isAutoRenewEnabled()).isFalse();
   }
 
@@ -323,19 +327,24 @@ class SubscriptionEntityTest {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
     Instant early = MONTH_END.minusSeconds(2 * 24 * 60 * 60);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.renew(MONTH_END, Instant.parse("2027-02-01T12:00:00Z"), SubscriptionPlan.YEARLY, early);
 
     assertThat(monthly.getStartedAt()).isEqualTo(START);
     assertThat(monthly.getPlan()).isEqualTo(SubscriptionPlan.MONTHLY);
     assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
-    assertThat(monthly.grantsPremiumAt(early)).isTrue();
-    assertThat(monthly.grantsPremiumAt(MONTH_END.minusNanos(1_000))).isTrue();
+    assertThat(monthly.occupiesEntitlementSlot()).isTrue();
+    assertThat(monthly.isExpiredAt(early)).isFalse();
     assertThat(monthly.effectivePlanAt(MONTH_END.minusNanos(1_000)))
         .isEqualTo(SubscriptionPlan.MONTHLY);
     assertThat(monthly.effectivePlanAt(MONTH_END)).isEqualTo(SubscriptionPlan.YEARLY);
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
-    assertThat(monthly.effectivePlanAt(START)).isEqualTo(SubscriptionPlan.MONTHLY);
+    monthly.applyConfirmedPlanIfDue(MONTH_END);
+    assertThat(monthly.getPlan()).isEqualTo(SubscriptionPlan.YEARLY);
+    assertThat(monthly.getPendingPlan()).isNull();
+    monthly.schedulePlanChange(
+        SubscriptionPlan.MONTHLY, Instant.parse("2027-02-01T12:00:00Z"), MONTH_END);
+    assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.MONTHLY);
+    assertThat(monthly.effectivePlanAt(MONTH_END)).isEqualTo(SubscriptionPlan.YEARLY);
   }
 
   @Test
@@ -343,7 +352,7 @@ class SubscriptionEntityTest {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
     monthly.enterGracePeriod(GRACE_END);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.renew(
         MONTH_END, Instant.parse("2026-03-01T12:00:00Z"), SubscriptionPlan.YEARLY, MONTH_END);
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
@@ -353,7 +362,8 @@ class SubscriptionEntityTest {
     assertThat(monthly.getPendingPlan()).isNull();
     assertThat(monthly.getBillingAnchorAt()).isEqualTo(START);
 
-    monthly.schedulePlanChange(SubscriptionPlan.MONTHLY, Instant.parse("2026-03-01T12:00:00Z"));
+    monthly.schedulePlanChange(
+        SubscriptionPlan.MONTHLY, Instant.parse("2026-03-01T12:00:00Z"), MONTH_END);
     monthly.markSuperseded();
     Field pendingPlan = SubscriptionEntity.class.getDeclaredField("pendingPlan");
     pendingPlan.setAccessible(true);
@@ -393,10 +403,10 @@ class SubscriptionEntityTest {
   void refundsAndRevokesOccupyingAndSupersededGrants() {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
     monthly.clearPendingPlanChange();
     assertThat(monthly.getPendingPlan()).isNull();
-    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END);
+    monthly.schedulePlanChange(SubscriptionPlan.YEARLY, MONTH_END, START);
 
     monthly.refundIncludingSuperseded(START.plusSeconds(10));
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.REFUNDED);
@@ -406,7 +416,7 @@ class SubscriptionEntityTest {
 
     SubscriptionEntity yearly =
         SubscriptionEntity.yearly(OWNER, SubscriptionProvider.MOCK, "sub-y", START, YEAR_END);
-    yearly.schedulePlanChange(SubscriptionPlan.MONTHLY, YEAR_END);
+    yearly.schedulePlanChange(SubscriptionPlan.MONTHLY, YEAR_END, START);
     yearly.revokeIncludingSuperseded(START.plusSeconds(30));
     assertThat(yearly.getStatus()).isEqualTo(SubscriptionStatus.REVOKED);
     assertThat(yearly.getPendingPlan()).isNull();
@@ -453,7 +463,8 @@ class SubscriptionEntityTest {
         true);
     assertThat(monthly.getPendingPlan()).isEqualTo(SubscriptionPlan.YEARLY);
     assertThat(monthly.isPendingPlanConfirmed()).isTrue();
-    assertThat(monthly.grantsPremiumAt(MONTH_END)).isTrue();
+    assertThat(monthly.occupiesEntitlementSlot()).isTrue();
+    assertThat(monthly.isExpiredAt(MONTH_END)).isFalse();
     monthly.alignPaidCoverage(SubscriptionPlan.MONTHLY, START, MONTH_END, START, null, null, false);
     assertThat(monthly.getPendingPlan()).isNull();
     monthly.renew(
@@ -467,7 +478,7 @@ class SubscriptionEntityTest {
     SubscriptionEntity grace =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-gr", START, MONTH_END);
     grace.enterGracePeriod(GRACE_END);
-    assertThat(grace.grantsPremiumAt(MONTH_END)).isTrue();
+    assertThat(grace.grantsGraceAt(MONTH_END)).isTrue();
     grace.realignCoverageEnvelope(SubscriptionPlan.MONTHLY, START, april, START, null, null, false);
     assertThat(grace.getStatus())
         .isEqualTo(life.awordlater.subscription.model.SubscriptionStatus.GRACE_PERIOD);

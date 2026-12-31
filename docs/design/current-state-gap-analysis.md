@@ -10,8 +10,8 @@ The backend is a working vocabulary API with quotas and client-created reminder 
 
 | Area | Current IMPLEMENTED | Target APPROVED | Gap |
 |---|---|---|---|
-| Membership | `accounts.premium` boolean | Subscriptions + EntitlementService; clean drop of the boolean | Phase 8 |
-| Payments | None | Mock provider, later stores | Phase 8 |
+| Membership | Subscriptions + EntitlementService; `accounts.premium` dropped | Subscriptions + EntitlementService; clean drop of the boolean | IMPLEMENTED in Phase 8.5 |
+| Payments | Mock provider in local/test | Mock provider, later stores | Mock lifecycle IMPLEMENTED; real stores remain later |
 | Devices | Unbounded sessions | Free 1 / Premium 3 | Phase 9 |
 | Vocabulary | Optional `language` string | Source/target BCP 47 pairs | Phase 10 |
 | Synonyms | Word-level, one list | Sense-level, source and target | Phase 10 |

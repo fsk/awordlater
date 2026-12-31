@@ -50,7 +50,7 @@ class SubscriptionLifecycleMigrationIT {
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("17");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("18");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = POSTGRES.createConnection("");
@@ -64,10 +64,19 @@ class SubscriptionLifecycleMigrationIT {
         assertThat(row.getTimestamp("billing_anchor_at")).isEqualTo(row.getTimestamp("started_at"));
         assertThat(row.getString("status")).isEqualTo("ACTIVE");
       }
-      try (ResultSet premium =
-          statement.executeQuery("select premium from accounts where id = '" + ownerId + "'")) {
-        assertThat(premium.next()).isTrue();
-        assertThat(premium.getBoolean(1)).isTrue();
+      try (ResultSet premiumColumn =
+          statement.executeQuery(
+              """
+              select count(*) from information_schema.columns
+              where table_schema = 'public' and table_name = 'accounts' and column_name = 'premium'
+              """)) {
+        assertThat(premiumColumn.next()).isTrue();
+        assertThat(premiumColumn.getInt(1)).isZero();
+      }
+      try (ResultSet account =
+          statement.executeQuery("select email from accounts where id = '" + ownerId + "'")) {
+        assertThat(account.next()).isTrue();
+        assertThat(account.getString(1)).isEqualTo("v13@example.org");
       }
     }
   }

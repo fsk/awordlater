@@ -39,8 +39,6 @@ server:
 awordlater:
   session:
     ttl: 30d
-  usage:
-    daily-limit: 10
   membership:
     free-daily-word-additions: 10
     free-daily-scheduled-questions: 10

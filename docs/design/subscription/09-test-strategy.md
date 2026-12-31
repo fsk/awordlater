@@ -1,6 +1,6 @@
 # Test strategy
 
-Status: Phase 8.2 persistence tests and Phase 8.3 entitlement tests IMPLEMENTED. Lifecycle orchestration, mock isolation, and API membership tests remain later phases.
+Status: persistence, entitlement, lifecycle, mock isolation, membership API, concurrency, and restart-recovery tests are IMPLEMENTED through Phase 8.6. Phase 8.7 is not started.
 
 Use existing conventions: JUnit, Testcontainers PostgreSQL, injected `Clock`, SQL capture utilities, ArchUnit, `./mvnw clean verify`.
 

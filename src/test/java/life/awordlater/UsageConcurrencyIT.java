@@ -41,6 +41,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Testcontainers
 @Import(FixedClockConfiguration.class)
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class UsageConcurrencyIT {
 
   private static final int WORKERS = 5;
@@ -133,7 +136,8 @@ class UsageConcurrencyIT {
 
   @Test
   void concurrentPremiumOperationsAllSucceedAndRecordUsage() throws Exception {
-    AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", true);
+    AccountPrincipal account =
+        QuotaFixtures.createAccount(transactions, accounts, jdbc, "UTC", true);
 
     Outcome<Void> outcome =
         run(

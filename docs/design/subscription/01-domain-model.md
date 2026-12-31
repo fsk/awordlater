@@ -1,6 +1,6 @@
 # Domain model
 
-Status: persistence enums and entities IMPLEMENTED in Phase 8.2. MembershipTier, Feature, and entitlement snapshots remain PROPOSED until Phase 8.3.
+Status: persistence enums and entities IMPLEMENTED in Phase 8.2. MembershipTier, Feature, entitlement snapshots, and public membership derivation are IMPLEMENTED.
 
 ## Distinct concepts
 
@@ -90,17 +90,15 @@ Illustrative, not source files:
 public class SubscriptionEntity extends VersionedEntity {
   public boolean isLifetime() { return plan == SubscriptionPlan.LIFETIME; }
 
-  public boolean grantsPremiumAt(Instant at) {
-    return switch (status) {
-      case ACTIVE -> isWithinPaidPeriod(at);
-      case GRACE_PERIOD -> isWithinPaidPeriod(at) || isWithinGrace(at);
-      case PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED -> false;
-    };
+  public boolean occupiesEntitlementSlot() {
+    return status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.GRACE_PERIOD;
   }
+
+  public boolean grantsGraceAt(Instant at) { /* occupying grace window only */ }
 }
 ```
 
-`isWithinPaidPeriod` and `isWithinGrace` are private helpers. Occupying the uniqueness slot is not Premium proof. `EntitlementService` grants Premium from a covering applied payment period, or from a valid grace window. Lifecycle envelope timestamps do not grant access during an unpaid gap.
+Occupying the uniqueness slot is not Premium proof. `EntitlementService` grants Premium from a covering applied payment period, or from a valid grace window. Lifecycle envelope timestamps do not grant access during an unpaid gap. Entity methods do not independently decide Premium.
 
 No public setters. No `@Data`. Protected JPA constructor. Controlled builder. Constructor injection in services.
 

@@ -21,9 +21,6 @@ public class SessionAccountLookup implements AuthenticatedAccountLookup {
   public Optional<AccountPrincipal> findActiveByTokenDigest(String tokenDigest, Instant now) {
     return sessions
         .findActiveAccount(tokenDigest, now)
-        .map(
-            account ->
-                new AccountPrincipal(
-                    account.id(), ZoneId.of(account.timeZone()), account.premium()));
+        .map(account -> new AccountPrincipal(account.id(), ZoneId.of(account.timeZone())));
   }
 }

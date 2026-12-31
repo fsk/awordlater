@@ -40,6 +40,7 @@ Mutated production classes:
 - `PaymentCoverage`
 - `PaidCoverageReader`
 - `FinancialEquivalencePolicy`
+- `RenewalPaymentAttempt`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -127,6 +128,25 @@ PIT counts the timed-out mutant as killed in the headline score. The timeout is 
 The previous `08xxx` connection survivors disappeared after classification started using structured SQLSTATE before generic wrappers. ReminderPlanner shuffle mutants were killed by deterministic seeded order assertions.
 
 No production code was excluded to raise the mutation score.
+
+## Phase 8.6 result
+
+Official Phase 8.6 run on 2026-12-31 after membership integration and repurchase-identity tests:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 670 |
+| Killed | 643 (96%, including 1 timeout) |
+| Survived | 27 |
+| No coverage | 0 |
+| Timed out | 1 |
+| Line coverage of mutated classes | 1176/1256 (94%) |
+| Tests examined | 105 |
+| Test strength | 96% |
+
+`RenewalPaymentAttempt` was added. Existing targets were preserved. Orchestration classes `SubscriptionService`, `SubscriptionEventApplicator`, and `SubscriptionPurchaseRequestService` remain outside PIT because their transactional guarantees are verified by Testcontainers integration tests.
+
+The remaining `RenewalPaymentAttempt` survivor is the maximum-length guard. Generated identities are `ra-` plus a UUID and cannot exceed `ProviderIdentifier.MAX_LENGTH`. Other survivors remain the previous PersistenceExceptionClassifier, UsageService, UsageLimit, MockBillingCalendar, and coverage-policy cases. No production method was excluded to raise the score. The mutation score moved from 97% to 96% after `UsageService` began resolving `EntitlementService` and after the new identity helper was added. Quality gates were not lowered.
 
 ## Phase 8.4.3 result
 

@@ -107,15 +107,17 @@ public class MockPaymentProvider implements PaymentProvider {
       String providerSubscriptionId,
       SubscriptionPlan plan,
       Instant periodStart,
-      Instant periodEnd) {
+      Instant periodEnd,
+      String paymentAttemptId) {
     String periodKey = periodEnd == null ? "open" : periodEnd.toString();
+    String attemptKey = ProviderIdentifier.require(paymentAttemptId, "payment attempt id");
     return notifications.compute(
-        "renew-" + providerSubscriptionId + "-" + periodKey,
+        "renew-" + providerSubscriptionId + "-" + periodKey + "-" + attemptKey,
         (ignored, existing) -> {
           Instant occurredAt = periodStart == null ? clock.instant() : periodStart;
           UUID operationId =
               UUID.nameUUIDFromBytes(
-                  ("renew:" + providerSubscriptionId + ":" + periodKey)
+                  ("renew:" + providerSubscriptionId + ":" + periodKey + ":" + attemptKey)
                       .getBytes(StandardCharsets.UTF_8));
           VerifiedPaymentEvent created =
               event(

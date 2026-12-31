@@ -61,10 +61,7 @@ public class AccountService {
       AccountEntity account =
           accounts.saveAndFlush(
               accountMapper.toEntity(
-                  input.normalizedEmail(),
-                  passwordEncoder.encode(input.password()),
-                  input.zone(),
-                  false));
+                  input.normalizedEmail(), passwordEncoder.encode(input.password()), input.zone()));
       return issueToken(account.getId());
     } catch (DataIntegrityViolationException exception) {
       if (persistence.duplicateEmail(exception)) {

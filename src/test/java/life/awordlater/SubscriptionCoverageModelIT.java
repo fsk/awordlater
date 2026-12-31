@@ -20,7 +20,9 @@ import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.model.EventProcessingOutcome;
 import life.awordlater.subscription.model.MockBillingCalendar;
 import life.awordlater.subscription.model.PurchaseRequest;
+import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionPlan;
+import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionStatus;
 import life.awordlater.subscription.model.VerifiedPaymentEvent;
 import life.awordlater.subscription.provider.MockPaymentProvider;
@@ -357,26 +359,63 @@ class SubscriptionCoverageModelIT {
   @Test
   void renewalAfterCurrentFutureAndMultipleGapsPreservesRefundedPeriods() {
     Periods current = monthlyPeriods(2);
-    subscriptions.refundFull(current.ownerId(), current.payment(1));
+    Instant januaryStart = current.start(0);
+    Instant januaryEnd = current.end(0);
+    Instant februaryStart = current.start(1);
+    Instant februaryEnd = current.end(1);
+    String refundedFebruary = current.payment(1);
+    String refundedFebruaryEvent = latestRenewalEventId(current.ownerId());
+    int paymentsBeforeRepurchase = paymentCount(current.ownerId());
+    subscriptions.refundFull(current.ownerId(), refundedFebruary);
     assertThat(statusOf(current.ownerId())).isEqualTo("ACTIVE");
-    clock.setInstant(current.end(1));
-    assertThatThrownBy(() -> subscriptions.renew(current.ownerId()))
-        .isInstanceOf(BusinessException.class);
-    assertPremium(current.ownerId(), midpoint(current.start(0), current.end(0)), true);
-    assertPremium(current.ownerId(), midpoint(current.start(1), current.end(1)), false);
+    assertThat(refundedAmountFor(current.ownerId(), refundedFebruary))
+        .isEqualByComparingTo("9.9900");
+    clock.setInstant(februaryStart);
+    var repurchase = subscriptions.renew(current.ownerId());
+    String purchasedFebruary =
+        unrefundedRenewalTransactionId(current.ownerId(), februaryStart, februaryEnd);
+    String purchasedFebruaryEvent =
+        unrefundedRenewalEventId(current.ownerId(), februaryStart, februaryEnd);
+    assertThat(repurchase.outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
+    assertThat(paymentCount(current.ownerId())).isEqualTo(paymentsBeforeRepurchase + 1);
+    assertThat(purchasedFebruary).isNotEqualTo(refundedFebruary);
+    assertThat(purchasedFebruaryEvent).isNotEqualTo(refundedFebruaryEvent);
+    assertThat(refundedAmountFor(current.ownerId(), refundedFebruary))
+        .isEqualByComparingTo("9.9900");
+    assertThat(appliedAmount(current.ownerId(), purchasedFebruary)).isEqualByComparingTo("9.9900");
+    assertThat(occupying(current.ownerId()).getCurrentPeriodStart()).isEqualTo(februaryStart);
+    assertThat(occupying(current.ownerId()).getExpiresAt()).isEqualTo(februaryEnd);
+    assertPremium(current.ownerId(), midpoint(januaryStart, januaryEnd), true);
+    assertPremium(current.ownerId(), midpoint(februaryStart, februaryEnd), true);
+    clock.setInstant(februaryEnd);
+    assertThat(entitlements.resolve(current.ownerId()).isPremium()).isFalse();
+    clock.setInstant(februaryStart.plusSeconds(60));
+    var replay =
+        subscriptions.apply(
+            current.ownerId(), storedRenewal(current.ownerId(), purchasedFebruaryEvent));
+    assertThat(replay.outcome()).isEqualTo(EventProcessingOutcome.REPLAYED);
+    assertThat(paymentCount(current.ownerId())).isEqualTo(paymentsBeforeRepurchase + 1);
 
     UUID futureOwner = owner();
     subscriptions.purchase(futureOwner, "futr-" + futureOwner, SubscriptionPlan.MONTHLY);
     Instant futureBoundary = occupying(futureOwner).getExpiresAt();
+    Instant januaryStartFuture = occupying(futureOwner).getStartedAt();
     clock.setInstant(futureBoundary.minusSeconds(2 * 24 * 60 * 60));
     subscriptions.renew(futureOwner);
+    Instant futureEnd = occupying(futureOwner).getExpiresAt();
     String futurePayment = latestRenewalTransactionId(futureOwner);
     subscriptions.refundFull(futureOwner, futurePayment);
     assertThat(entitlements.resolve(futureOwner).isPremium()).isTrue();
     clock.setInstant(futureBoundary);
     assertThat(entitlements.resolve(futureOwner).isPremium()).isFalse();
-    subscriptions.renew(futureOwner);
-    clock.setInstant(occupying(futureOwner).getCurrentPeriodStart().plusSeconds(60));
+    var futureRepurchase = subscriptions.renew(futureOwner);
+    assertThat(futureRepurchase.outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
+    assertThat(latestRenewalTransactionId(futureOwner)).isNotEqualTo(futurePayment);
+    clock.setInstant(midpoint(futureBoundary, futureEnd));
+    assertThat(entitlements.resolve(futureOwner).isPremium()).isTrue();
+    clock.setInstant(futureEnd);
+    assertThat(entitlements.resolve(futureOwner).isPremium()).isFalse();
+    clock.setInstant(midpoint(januaryStartFuture, futureBoundary));
     assertThat(entitlements.resolve(futureOwner).isPremium()).isTrue();
 
     Periods many = monthlyPeriods(5);
@@ -386,9 +425,12 @@ class SubscriptionCoverageModelIT {
     subscriptions.renew(many.ownerId());
     assertPremium(many.ownerId(), midpoint(many.start(1), many.end(1)), false);
     assertPremium(many.ownerId(), midpoint(many.start(3), many.end(3)), false);
-    var replay = subscriptions.renew(many.ownerId());
-    assertThat(replay.outcome())
-        .isIn(EventProcessingOutcome.APPLIED, EventProcessingOutcome.REPLAYED);
+    Instant nextStart = occupying(many.ownerId()).getCurrentPeriodStart();
+    Instant nextEnd = occupying(many.ownerId()).getExpiresAt();
+    clock.setInstant(nextEnd);
+    var next = subscriptions.renew(many.ownerId());
+    assertThat(next.outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
+    assertPremium(many.ownerId(), midpoint(nextStart, nextEnd), true);
   }
 
   @Test
@@ -671,14 +713,15 @@ class SubscriptionCoverageModelIT {
     List<String> outcomes =
         List.of(partial.get(10, TimeUnit.SECONDS), full.get(10, TimeUnit.SECONDS));
     pool.shutdownNow();
-    assertThat(outcomes).contains("APPLIED");
+    boolean fullFirst =
+        outcomes.get(1).equals("APPLIED") && outcomes.get(0).equals("INVALID_REFUND");
+    boolean partialThenFull =
+        outcomes.get(0).equals("APPLIED") && outcomes.get(1).equals("APPLIED");
+    assertThat(fullFirst || partialThenFull).isTrue();
     assertThat(refundedAmount(ownerId)).isEqualByComparingTo("9.9900");
     assertThat(entitlements.resolve(ownerId).isPremium()).isFalse();
-    if (outcomes.contains("INVALID_REFUND")) {
-      assertThat(refundCount(ownerId)).isEqualTo(1);
-    } else {
-      assertThat(refundCount(ownerId)).isEqualTo(2);
-    }
+    assertThat(refundCount(ownerId)).isEqualTo(fullFirst ? 1 : 2);
+    assertThat(occupyingCount(ownerId)).isZero();
   }
 
   @Test
@@ -710,7 +753,8 @@ class SubscriptionCoverageModelIT {
             occupying.getProviderSubscriptionId(),
             SubscriptionPlan.MONTHLY,
             unmatchedEnd,
-            skippedEnd);
+            skippedEnd,
+            "attempt-skip");
     clock.setInstant(periods.start(1).plusSeconds(60));
     assertThat(subscriptions.apply(periods.ownerId(), skipped).outcome())
         .isEqualTo(EventProcessingOutcome.IGNORED);
@@ -761,20 +805,32 @@ class SubscriptionCoverageModelIT {
     List<String> outcomes =
         List.of(renewal.get(10, TimeUnit.SECONDS), refund.get(10, TimeUnit.SECONDS));
     pool.shutdownNow();
-    assertThat(outcomes).contains("APPLIED");
+    String renewalOutcome = outcomes.get(0);
+    String refundOutcome = outcomes.get(1);
+    assertThat(refundOutcome).isEqualTo("APPLIED");
+    assertThat(renewalOutcome)
+        .isIn("APPLIED", "IGNORED", "SUBSCRIPTION_CONFLICT", "SUBSCRIPTION_NOT_FOUND");
     assertThat(refundCount(renewalOwner)).isEqualTo(1);
     Integer occupyingRows = occupyingCount(renewalOwner);
-    if (occupyingRows == 1) {
+    boolean renewalWon = occupyingRows == 1;
+    boolean refundWonWithoutRenewal = occupyingRows == 0;
+    assertThat(renewalWon || refundWonWithoutRenewal).isTrue();
+    if (renewalWon) {
       Instant periodStart = occupying(renewalOwner).getCurrentPeriodStart();
       Instant periodEnd = occupying(renewalOwner).getExpiresAt();
-      clock.setInstant(periodStart.plusSeconds(60));
-      boolean covered = entitlements.resolve(renewalOwner).isPremium();
-      if (periodStart.equals(end)) {
-        assertThat(covered).isTrue();
-      }
+      assertThat(renewalOutcome).isEqualTo("APPLIED");
+      assertThat(periodStart).isEqualTo(end);
       assertThat(periodEnd).isAfter(periodStart);
-    } else {
+      assertThat(paymentCount(renewalOwner)).isEqualTo(2);
+      clock.setInstant(periodStart.plusSeconds(60));
+      assertThat(entitlements.resolve(renewalOwner).isPremium()).isTrue();
+      clock.setInstant(end.minusSeconds(60));
       assertThat(entitlements.resolve(renewalOwner).isPremium()).isFalse();
+    } else {
+      assertThat(renewalOutcome).isNotEqualTo("APPLIED");
+      assertThat(statusOf(renewalOwner)).isIn("REFUNDED", "EXPIRED");
+      assertThat(entitlements.resolve(renewalOwner).isPremium()).isFalse();
+      assertThat(paymentCount(renewalOwner)).isEqualTo(1);
     }
 
     UUID cancelOwner = owner();
@@ -792,8 +848,18 @@ class SubscriptionCoverageModelIT {
     List<String> cancelOutcomes =
         List.of(cancelled.get(10, TimeUnit.SECONDS), renewed.get(10, TimeUnit.SECONDS));
     cancelPool.shutdownNow();
-    assertThat(cancelOutcomes.stream().filter("APPLIED"::equals).count()).isGreaterThanOrEqualTo(1);
+    String cancelOutcome = cancelOutcomes.get(0);
+    String renewOutcome = cancelOutcomes.get(1);
+    assertThat(cancelOutcome).isIn("APPLIED", "REPLAYED");
+    assertThat(renewOutcome).isIn("APPLIED", "IGNORED", "SUBSCRIPTION_CONFLICT");
+    assertThat(occupying(cancelOwner).isAutoRenewEnabled()).isFalse();
+    if (renewOutcome.equals("APPLIED")) {
+      assertThat(occupying(cancelOwner).getExpiresAt()).isAfter(cancelEnd);
+    } else {
+      assertThat(occupying(cancelOwner).getExpiresAt()).isEqualTo(cancelEnd);
+    }
     assertThat(entitlements.resolve(cancelOwner).isPremium()).isTrue();
+    assertThat(occupyingCount(cancelOwner)).isEqualTo(1);
 
     UUID lifetimeOwner = owner();
     subscriptions.purchase(lifetimeOwner, "clt-" + lifetimeOwner, SubscriptionPlan.MONTHLY);
@@ -815,9 +881,25 @@ class SubscriptionCoverageModelIT {
     List<String> lifeOutcomes =
         List.of(life.get(10, TimeUnit.SECONDS), monthlyRefund.get(10, TimeUnit.SECONDS));
     lifePool.shutdownNow();
-    assertThat(lifeOutcomes).contains("APPLIED");
+    assertThat(lifeOutcomes.get(0)).isEqualTo("APPLIED");
+    assertThat(lifeOutcomes.get(1)).isIn("APPLIED", "IGNORED", "REPLAYED");
     assertThat(occupyingCount(lifetimeOwner)).isEqualTo(1);
     assertThat(entitlements.resolve(lifetimeOwner).isPremium()).isTrue();
+    assertThat(entitlements.resolve(lifetimeOwner).plan()).isEqualTo(SubscriptionPlan.LIFETIME);
+    assertThat(refundCount(lifetimeOwner)).isEqualTo(1);
+  }
+
+  private int paymentCount(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*) from subscription_transactions
+            where owner_id = ? and status = 'APPLIED'
+              and event_type in ('PURCHASE_SUCCEEDED', 'RENEWAL_SUCCEEDED', 'LIFETIME_ACTIVATED')
+            """,
+            Integer.class,
+            ownerId);
+    return count == null ? 0 : count;
   }
 
   private void assertGapPattern(int periods, List<Integer> refundedIndexes) {
@@ -908,11 +990,122 @@ class SubscriptionCoverageModelIT {
         """
         select provider_transaction_id from subscription_transactions
         where owner_id = ? and event_type = 'RENEWAL_SUCCEEDED' and status = 'APPLIED'
-        order by coverage_start_at desc
+        order by recorded_at desc, id desc
         limit 1
         """,
         String.class,
         ownerId);
+  }
+
+  private String unrefundedRenewalTransactionId(UUID ownerId, Instant start, Instant end) {
+    return jdbc.queryForObject(
+        """
+        select payment.provider_transaction_id
+        from subscription_transactions payment
+        where payment.owner_id = ?
+          and payment.status = 'APPLIED'
+          and payment.event_type = 'RENEWAL_SUCCEEDED'
+          and payment.coverage_start_at = ?
+          and payment.coverage_end_at = ?
+          and coalesce((
+                select sum(refund.amount)
+                from subscription_transactions refund
+                where refund.original_transaction_id = payment.id
+                  and refund.status = 'APPLIED'
+                  and refund.event_type in ('REFUND_FULL', 'REFUND_PARTIAL')
+              ), 0) < payment.amount
+        """,
+        String.class,
+        ownerId,
+        java.sql.Timestamp.from(start),
+        java.sql.Timestamp.from(end));
+  }
+
+  private String unrefundedRenewalEventId(UUID ownerId, Instant start, Instant end) {
+    return jdbc.queryForObject(
+        """
+        select payment.provider_event_id
+        from subscription_transactions payment
+        where payment.owner_id = ?
+          and payment.status = 'APPLIED'
+          and payment.event_type = 'RENEWAL_SUCCEEDED'
+          and payment.coverage_start_at = ?
+          and payment.coverage_end_at = ?
+          and coalesce((
+                select sum(refund.amount)
+                from subscription_transactions refund
+                where refund.original_transaction_id = payment.id
+                  and refund.status = 'APPLIED'
+                  and refund.event_type in ('REFUND_FULL', 'REFUND_PARTIAL')
+              ), 0) < payment.amount
+        """,
+        String.class,
+        ownerId,
+        java.sql.Timestamp.from(start),
+        java.sql.Timestamp.from(end));
+  }
+
+  private String latestRenewalEventId(UUID ownerId) {
+    return jdbc.queryForObject(
+        """
+        select provider_event_id from subscription_transactions
+        where owner_id = ? and event_type = 'RENEWAL_SUCCEEDED' and status = 'APPLIED'
+        order by recorded_at desc, id desc
+        limit 1
+        """,
+        String.class,
+        ownerId);
+  }
+
+  private VerifiedPaymentEvent storedRenewal(UUID ownerId, String eventId) {
+    return jdbc.queryForObject(
+        """
+        select provider_event_id, provider_subscription_id, provider_transaction_id,
+               occurred_at, coverage_start_at, coverage_end_at, amount, currency, purchased_plan
+        from subscription_transactions
+        where owner_id = ? and provider_event_id = ?
+        """,
+        (rs, row) ->
+            new VerifiedPaymentEvent(
+                SubscriptionProvider.MOCK,
+                rs.getString("provider_event_id"),
+                rs.getString("provider_subscription_id"),
+                rs.getString("provider_transaction_id"),
+                null,
+                SubscriptionEventType.RENEWAL_SUCCEEDED,
+                SubscriptionPlan.valueOf(rs.getString("purchased_plan")),
+                rs.getTimestamp("occurred_at").toInstant(),
+                rs.getTimestamp("coverage_start_at").toInstant(),
+                rs.getTimestamp("coverage_end_at").toInstant(),
+                rs.getBigDecimal("amount"),
+                rs.getString("currency")),
+        ownerId,
+        eventId);
+  }
+
+  private java.math.BigDecimal refundedAmountFor(UUID ownerId, String originalTransactionId) {
+    return jdbc.queryForObject(
+        """
+        select coalesce(sum(refund.amount), 0)
+        from subscription_transactions refund
+        join subscription_transactions payment on payment.id = refund.original_transaction_id
+        where payment.owner_id = ? and payment.provider_transaction_id = ?
+          and refund.status = 'APPLIED'
+        """,
+        java.math.BigDecimal.class,
+        ownerId,
+        originalTransactionId);
+  }
+
+  private java.math.BigDecimal appliedAmount(UUID ownerId, String transactionId) {
+    return jdbc.queryForObject(
+        """
+        select amount from subscription_transactions
+        where owner_id = ? and provider_transaction_id = ? and status = 'APPLIED'
+        """,
+        java.math.BigDecimal.class,
+        ownerId,
+        transactionId);
   }
 
   private String latestLifetimeTransactionId(UUID ownerId) {

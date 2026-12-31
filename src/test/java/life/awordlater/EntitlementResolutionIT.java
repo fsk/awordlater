@@ -259,7 +259,7 @@ class EntitlementResolutionIT {
     assertThat(entitlements.resolve(UUID.randomUUID()).isPremium()).isFalse();
   }
 
-  private UUID createAccount(boolean premium) {
+  private UUID createAccount(boolean ignoredLegacyPremium) {
     return transactions.execute(
         status ->
             accounts
@@ -268,7 +268,6 @@ class EntitlementResolutionIT {
                         .email(UUID.randomUUID() + "@example.org")
                         .passwordHash("hash")
                         .timeZone("UTC")
-                        .premium(premium)
                         .build())
                 .getId());
   }

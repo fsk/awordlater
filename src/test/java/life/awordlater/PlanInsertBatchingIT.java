@@ -27,6 +27,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Testcontainers
 @Import({FixedClockConfiguration.class, PlanInsertBatchingIT.SqlCaptureConfiguration.class})
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class PlanInsertBatchingIT {
 
   @Container @ServiceConnection
@@ -37,10 +40,12 @@ class PlanInsertBatchingIT {
   @Autowired WordRepository words;
   @Autowired TransactionTemplate transactions;
   @Autowired DataSource dataSource;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @Test
   void largePlanCreationBatchesEventInserts() {
-    AccountPrincipal account = QuotaFixtures.createAccount(transactions, accounts, "UTC", true);
+    AccountPrincipal account =
+        QuotaFixtures.createAccount(transactions, accounts, jdbc, "UTC", true);
     QuotaFixtures.createWord(transactions, words, account.id());
     sql().clear();
 

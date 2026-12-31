@@ -3,6 +3,7 @@ package life.awordlater.architecture;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -192,6 +193,66 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..repository..");
+
+  @ArchTest
+  static final ArchRule accountEntityDoesNotContainLegacyPremiumState =
+      noFields()
+          .that()
+          .areDeclaredInClassesThat()
+          .haveSimpleName("AccountEntity")
+          .should()
+          .haveName("premium");
+
+  @ArchTest
+  static final ArchRule sessionEntityDoesNotContainLegacyPremiumState =
+      noFields()
+          .that()
+          .areDeclaredInClassesThat()
+          .haveSimpleName("SessionEntity")
+          .should()
+          .haveName("premium");
+
+  @ArchTest
+  static final ArchRule controllersDoNotDependOnSubscriptionPersistence =
+      noClasses()
+          .that()
+          .resideInAPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.subscription.repository..");
+
+  @ArchTest
+  static final ArchRule accountPrincipalDoesNotOwnPremiumState =
+      noMethods()
+          .that()
+          .areDeclaredInClassesThat()
+          .haveSimpleName("AccountPrincipal")
+          .should()
+          .haveName("premium");
+
+  @ArchTest
+  static final ArchRule featureServicesDoNotQuerySubscriptionTransactionsDirectly =
+      noClasses()
+          .that()
+          .haveSimpleName("WordService")
+          .or()
+          .haveSimpleName("PlanService")
+          .or()
+          .haveSimpleName("UsageService")
+          .or()
+          .haveSimpleName("AccountService")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("SubscriptionTransactionRepository");
+
+  @ArchTest
+  static final ArchRule subscriptionEntitiesDoNotExposePremiumGrantDecisions =
+      noMethods()
+          .that()
+          .areDeclaredInClassesThat()
+          .haveSimpleName("SubscriptionEntity")
+          .should()
+          .haveName("grantsPremiumAt");
 
   @ArchTest
   static final ArchRule subscriptionEntitiesDoNotDependOnEntitlementService =

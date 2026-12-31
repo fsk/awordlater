@@ -70,17 +70,25 @@ class FlywayUpgradeIT {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("17");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("18");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
       try (ResultSet account =
           statement.executeQuery(
-              "select email, premium from accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'")) {
+              "select email from accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'")) {
         assertThat(account.next()).isTrue();
         assertThat(account.getString("email")).isEqualTo("upgrade@example.org");
-        assertThat(account.getBoolean("premium")).isTrue();
+      }
+      try (ResultSet premiumColumn =
+          statement.executeQuery(
+              """
+              select count(*) from information_schema.columns
+              where table_schema = 'public' and table_name = 'accounts' and column_name = 'premium'
+              """)) {
+        assertThat(premiumColumn.next()).isTrue();
+        assertThat(premiumColumn.getInt(1)).isZero();
       }
       try (ResultSet word =
           statement.executeQuery(

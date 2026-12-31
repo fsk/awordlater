@@ -21,6 +21,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Testcontainers
 @Import({FixedClockConfiguration.class, SqlCaptureConfiguration.class})
+@org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(
+    properties = "awordlater.payment.mock.enabled=true")
 class ReplayMeasurementIT {
 
   @Container @ServiceConnection

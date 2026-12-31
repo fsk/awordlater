@@ -60,6 +60,34 @@ class PaidCoverageReader {
     return transactions.findCoveringPeriodAt(subscriptionId, at).orElse(null);
   }
 
+  int fullyRefundedPaymentCount(
+      UUID subscriptionId, java.time.Instant coverageStart, java.time.Instant coverageEnd) {
+    List<PaymentCoverageProjection> payments =
+        transactions.findAppliedPaymentCoverages(subscriptionId, PAYMENT_EVENTS);
+    if (payments.isEmpty()) {
+      return 0;
+    }
+    Map<UUID, BigDecimal> refunded = refundTotals(payments);
+    int count = 0;
+    for (PaymentCoverageProjection payment : payments) {
+      requireCompleteCoverage(payment);
+      if (!java.util.Objects.equals(payment.coverageStartAt(), coverageStart)
+          || !java.util.Objects.equals(payment.coverageEndAt(), coverageEnd)) {
+        continue;
+      }
+      boolean fullyRefunded =
+          payment.amount() != null
+              && RefundAccountingPolicy.remaining(
+                          payment.amount(), refunded.getOrDefault(payment.id(), BigDecimal.ZERO))
+                      .signum()
+                  <= 0;
+      if (fullyRefunded) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   private static void requireCompleteCoverage(PaymentCoverageProjection payment) {
     if (payment.coverageStartAt() == null || payment.purchasedPlan() == null) {
       throw new IllegalStateException(
