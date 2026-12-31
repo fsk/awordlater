@@ -62,8 +62,12 @@ class PaidCoverageReader {
 
   int fullyRefundedPaymentCount(
       UUID subscriptionId, java.time.Instant coverageStart, java.time.Instant coverageEnd) {
+    if (coverageEnd == null) {
+      return 0;
+    }
     List<PaymentCoverageProjection> payments =
-        transactions.findAppliedPaymentCoverages(subscriptionId, PAYMENT_EVENTS);
+        transactions.findAppliedPaymentCoveragesForPeriod(
+            subscriptionId, PAYMENT_EVENTS, coverageStart, coverageEnd);
     if (payments.isEmpty()) {
       return 0;
     }
@@ -71,10 +75,6 @@ class PaidCoverageReader {
     int count = 0;
     for (PaymentCoverageProjection payment : payments) {
       requireCompleteCoverage(payment);
-      if (!java.util.Objects.equals(payment.coverageStartAt(), coverageStart)
-          || !java.util.Objects.equals(payment.coverageEndAt(), coverageEnd)) {
-        continue;
-      }
       boolean fullyRefunded =
           payment.amount() != null
               && RefundAccountingPolicy.remaining(

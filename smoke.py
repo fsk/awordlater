@@ -11,11 +11,28 @@ def api(path,token='',body=None,method='POST',status=200):
     assert res.status==status,(path,res.status,data)
     return json.loads(data) if data else None
 
-user=dict(email=str(uuid.uuid4())+'@example.org',password=str(uuid.uuid4()),zone='UTC')
-a=api('register',body=user,status=201)['token']
-api('register',body=user,status=409)
-api('login',body=user)
-b=api('register',body=dict(user,email='x'+user['email']),status=201)['token']
+def v2(path,token='',body=None,method='POST',status=200):
+    req=urllib.request.Request(BASE+'/v2/'+path,
+        None if body is None else json.dumps(body).encode(),
+        {'Content-Type':'application/json','Authorization':'Bearer '+token},method=method)
+    try: res=client.open(req,timeout=10)
+    except urllib.error.HTTPError as ex: res=ex
+    data=res.read()
+    assert res.status==status,(path,res.status,data)
+    return json.loads(data) if data else None
+
+user=dict(email=str(uuid.uuid4())+'@example.org',password=str(uuid.uuid4()),zone='UTC',
+          installationId=str(uuid.uuid4()),displayName='Smoke',platform='IOS')
+registered=v2('register',body=user,status=201)
+a=registered['token']
+v2('register',body=user,status=409)
+v2('login',body=dict(email=user['email'],password=user['password'],installationId=user['installationId'],
+                     deviceCredential=registered['deviceCredential'],displayName='Smoke',platform='IOS'))
+other=dict(user,email='x'+user['email'],installationId=str(uuid.uuid4()))
+b=v2('register',body=other,status=201)['token']
+api('register',body=dict(email=user['email'],password=user['password'],zone='UTC'),status=400)
+devices=api('me/devices',a,method='GET')
+assert len(devices)==1 and devices[0]['current'] is True
 api('words',method='GET',status=401)
 word=dict(word='Eventually',meanings=['Sonunda','Nihayetinde'],synonyms=['Ultimately'])
 api('words',a,dict(word,meanings=[]),status=400)
@@ -42,6 +59,24 @@ assert len(events)==10 and len({x['wordId'] for x in events[:9]})==9
 assert events==api(key,a,plan,'PUT')
 api(key,a,dict(plan,count=3),'PUT',409)
 api('plans/'+str(uuid.uuid4()),a,plan,'PUT',429)
+v2word=dict(word='abandon',sourceLanguage='en',targetLanguage='tr',
+            meanings=[dict(meaning='terk etmek',sourceSynonyms=['leave'],targetSynonyms=['bırakmak'],
+                           sourceAntonyms=[],targetAntonyms=[],examples=[dict(sentence='They abandoned it.',translation='Onu terk ettiler.')])])
+created=v2('words',a,v2word,status=429)
+# Daily addition quota is already exhausted; recycle coverage uses a fresh account.
+quota_user=dict(email=str(uuid.uuid4())+'@example.org',password=str(uuid.uuid4()),zone='UTC',
+                installationId=str(uuid.uuid4()),displayName='Smoke vocab',platform='IOS')
+vocab=v2('register',body=quota_user,status=201)
+c=vocab['token']
+created=v2('words',c,v2word,status=201)
+dup=v2('words',c,dict(v2word,word='Abandon'),status=409)
+assert dup['code']=='WORD_ALREADY_EXISTS' and dup['wordId']==created['id']
+v2('words/'+created['id'],c,method='DELETE',status=204)
+assert v2('words',c,method='GET')['items']==[]
+assert len(v2('words/recycle-bin',c,method='GET')['items'])==1
+v2('words/'+created['id']+'/restore',c,body={},status=200)
+v2('words/'+created['id'],c,method='DELETE',status=204)
+v2('words/'+created['id']+'/permanent',c,method='DELETE',status=204)
 api('logout',a,status=204)
 api('me',a,method='GET',status=401)
-print('PASS: auth, isolation, validation, CRUD, concurrent quotas, plan replay, shuffle, logout')
+print('PASS: auth, devices, isolation, validation, CRUD, v2 vocabulary, recycle, concurrent quotas, plan replay, shuffle, logout')

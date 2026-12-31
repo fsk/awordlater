@@ -16,7 +16,7 @@ APPROVED:
 IMPLEMENTED today:
 
 - Account `time_zone` is an IANA zone.
-- Daily usage uses `LocalDate.now(clock.withZone(userZone))`.
+- Daily usage uses one evaluation instant captured after the account lock, then `LocalDate.ofInstant(evaluatedAt, userZone)`.
 - Free limits are 10 additions and 10 reminders per local day.
 - Premium bypasses those caps and still records usage.
 - Lock order is accounts → usage_daily → business rows.
@@ -48,15 +48,32 @@ APPROVED:
 
 See [multilingual-vocabulary.md](multilingual-vocabulary.md).
 
+IMPLEMENTED:
+
+- `/v2/words` requires a canonical source and target language pair.
+- Free classified additions stay on the stored pair. OD-019 remains a working assumption.
+- Duplicate classified inserts return HTTP 409 with `{code, wordId, deleted}` on `/v2/words`.
+- Delete recycles for 30 days and does not refund the daily addition quota.
+
+## Devices
+
+See [device-management.md](device-management.md).
+
+IMPLEMENTED:
+
+- Sessions bind to a registered installation.
+- Free allows one active device. Premium allows three.
+- Hitting the limit does not auto-remove a device.
+
 ## Learning, challenge, notifications, offline, restrictions
 
 See the corresponding product documents.
 
 ## API compatibility
 
-IMPLEMENTED contract: [../api-contract.md](../api-contract.md). Error bodies remain empty. `GET /v1/me` currently returns `premium`. Future entitlement work must preserve that field where required for compatibility (MEM-007).
+IMPLEMENTED contract: [../api-contract.md](../api-contract.md). Legacy `/v1` error bodies remain empty. Versioned `/v2` duplicate and device-limit responses may include a documented JSON body. `GET /v1/me` currently returns `premium`. Future entitlement work must preserve that field where required for compatibility (MEM-007).
 
-Changing public paths, JSON names, status codes, or empty error bodies requires an explicit contract change.
+Changing public paths, JSON names, status codes, or empty error bodies requires an explicit contract change. `POST /v1/register` and `POST /v1/login` fail closed.
 
 ## Current versus target quota names
 

@@ -1,10 +1,32 @@
 # Device management
 
-Status: APPROVED target. Not implemented.
+Status: APPROVED target. Phase 9 implementation is in place.
 
 ## Current implementation
 
-IMPLEMENTED: sessions store a SHA-256 token digest, owner, and expiry. Login issues a new session. Logout deletes the presented digest. There is no device identity, device limit, or My Devices screen. Multiple concurrent sessions are currently allowed.
+IMPLEMENTED:
+
+- Installation identity is a client-generated UUID plus a separately issued device credential.
+- The server stores only a SHA-256 digest of the credential.
+- Sessions bind to `devices.id`. Unbound sessions cannot authenticate.
+- Free accounts may have one active device. Premium accounts may have three.
+- An active slot is a non-revoked device with at least one unexpired session.
+- Repeated login from the same installation, with credential proof, reuses the slot.
+- Hitting the limit returns `409 DEVICE_LIMIT_REACHED` with a short-lived selection token and a minimal device list. Existing devices are not auto-removed.
+- `POST /v2/login/replace` consumes the selection token, revokes the chosen device, and registers the pending installation.
+- `GET/PATCH/DELETE /v1/me/devices` lists, renames, toggles notifications, and revokes a device.
+- Premium downgrade with more active devices than the Free limit blocks ordinary application access until `POST /v1/me/devices/retain`.
+- `POST /v1/register` and `POST /v1/login` fail closed with HTTP 400.
+
+Working assumption for OD-006: extra devices remain stored, ordinary vocabulary and plan operations return `DEVICE_SELECTION_REQUIRED`, and the user chooses the retained device. Authentication, `/v1/me`, device listing, retain, language-pair selection, recycle-bin listing, logout, and membership recovery remain available.
+
+## Identity and storage
+
+Do not treat IMEI, Android ID, advertising ID, MAC address, display name, User-Agent, or IP address as device identity. An installation UUID alone is not proof of possession.
+
+Future mobile clients should store the installation UUID and device credential in iOS Keychain or Android Keystore-backed storage. This repository does not implement those clients.
+
+An installation identity is not a guaranteed physical hardware identity. Reinstall or credential loss creates a new registration and consumes a slot if capacity remains. The previous installation cannot be reused without the credential.
 
 ## Limits
 
@@ -14,45 +36,10 @@ APPROVED:
 - Premium: 3 active devices, regardless of subscription duration.
 - Repeated login from the same registered device must not consume another device slot.
 
-## Limit reached
-
-APPROVED:
-
-- Do not automatically remove an existing device.
-- Allow the authenticated user to choose an existing device to remove.
-- Revoke the selected device's server-side sessions.
-- Then allow registration of the new device.
-
-## My Devices
-
-APPROVED capabilities:
-
-- Device identification
-- Device display name
-- Platform
-- Last activity
-- Remote session revocation
-- Notification preferences
-
-Do not assume hardware identifiers are trustworthy. Separate device identity from authentication credentials.
+Limits come from `MembershipSnapshot`. Application services do not hardcode 1 and 3.
 
 ## Notifications and quota
 
-APPROVED:
+Per-device `notifications_enabled` is stored. FCM, APNs, scheduling, and fan-out are not implemented.
 
-- All notification-enabled active devices should receive the same scheduled vocabulary question.
-- A logical question must not consume usage quota multiple times because of multiple delivery targets.
-
-## Premium expiry
-
-APPROVED:
-
-- Allow the user to select one device to retain.
-- Revoke other device sessions after selection.
-- Preserve all vocabulary and learning history.
-
-OPEN (OD-006): behavior before device selection is completed, including whether extra devices remain usable, whether new logins are blocked, and how notifications are delivered.
-
-## Offline limitation
-
-APPROVED limitation: an offline device cannot immediately receive a server-side revocation. See [offline-learning.md](offline-learning.md).
+Future requirement: all eligible notification-enabled devices receive the same logical scheduled question. One logical question consumes quota only once.

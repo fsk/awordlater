@@ -56,7 +56,14 @@ class MembershipAuthorizationIT {
             "UTC",
             "premium",
             true);
-    String token = post("/v1/register", user, HttpStatus.CREATED).get("token").asText();
+    String token =
+        post(
+                "/v2/register",
+                life.awordlater.device.DeviceAuthFixtures.register(
+                    String.valueOf(user.get("email")), String.valueOf(user.get("password"))),
+                HttpStatus.CREATED)
+            .get("token")
+            .asText();
     JsonNode me = get("/v1/me", token, HttpStatus.OK);
     assertThat(me.get("premium").asBoolean()).isFalse();
     UUID ownerId =
@@ -118,7 +125,14 @@ class MembershipAuthorizationIT {
             UUID.randomUUID().toString(),
             "zone",
             "UTC");
-    String token = post("/v1/register", user, HttpStatus.CREATED).get("token").asText();
+    String token =
+        post(
+                "/v2/register",
+                life.awordlater.device.DeviceAuthFixtures.register(
+                    String.valueOf(user.get("email")), String.valueOf(user.get("password"))),
+                HttpStatus.CREATED)
+            .get("token")
+            .asText();
     UUID ownerId =
         jdbc.queryForObject(
             "select id from accounts where email = ?", UUID.class, user.get("email"));

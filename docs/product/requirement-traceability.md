@@ -41,34 +41,34 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | SUB-020 | Lifetime never auto-renews, never enters grace, never expires through recurring billing | APPROVED | IMPLEMENTED | 8 | `ck_subscriptions_lifetime`; Lifetime purchase and refund paths | Persistence and lifecycle tests |
 | SUB-021 | Ending one subscription does not imply FREE if another valid grant exists | APPROVED | IMPLEMENTED | 8 | Lifetime refund restores an eligible replaced recurring grant | Restoration tests |
 | SUB-022 | Entitlement correctness does not depend on a scheduler running at expiry | APPROVED | IMPLEMENTED | 8 | `EntitlementService` evaluates timestamps; stale occupying rows are reconciled on write | Entitlement and purchase-after-expiry tests |
-| DEV-001 | Free 1 device, Premium 3 devices | APPROVED | NOT_IMPLEMENTED | 9 | unlimited sessions | Device ITs |
-| DEV-002 | Same registered device login does not consume extra slot | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
-| DEV-003 | Do not auto-remove devices at the limit | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
-| DEV-004 | User chooses a device to remove, then register new | APPROVED | NOT_IMPLEMENTED | 9 | none | Device ITs |
-| DEV-005 | My Devices capabilities | APPROVED | NOT_IMPLEMENTED | 9 | none | API/UI tests |
-| DEV-006 | Separate device identity from credentials | APPROVED | NOT_IMPLEMENTED | 9 | sessions | Security review |
+| DEV-001 | Free 1 device, Premium 3 devices | APPROVED | IMPLEMENTED | 9 | `DeviceService` + `MembershipSnapshot` | `DeviceManagementIT` |
+| DEV-002 | Same registered device login does not consume extra slot | APPROVED | IMPLEMENTED | 9 | installation + credential proof | `DeviceManagementIT` |
+| DEV-003 | Do not auto-remove devices at the limit | APPROVED | IMPLEMENTED | 9 | `DEVICE_LIMIT_REACHED` | `DeviceManagementIT` |
+| DEV-004 | User chooses a device to remove, then register new | APPROVED | IMPLEMENTED | 9 | `POST /v2/login/replace` | `DeviceManagementIT` |
+| DEV-005 | My Devices capabilities | APPROVED | IMPLEMENTED | 9 | `/v1/me/devices` | `DeviceManagementIT` |
+| DEV-006 | Separate device identity from credentials | APPROVED | IMPLEMENTED | 9 | credential digest | `DeviceManagementIT` |
 | DEV-007 | Same logical question to notification-enabled devices | APPROVED | NOT_IMPLEMENTED | 14 | none | Delivery tests |
 | DEV-008 | One quota charge per logical question | APPROVED | NOT_IMPLEMENTED | 14 | plan reminder charge | Quota ITs |
-| DEV-009 | Premium expiry: user retains one device | APPROVED | NOT_IMPLEMENTED | 9 | none | Downgrade ITs |
-| DEV-010 | Offline device cannot immediately receive revocation | APPROVED | NOT_IMPLEMENTED | 9/15 | none | Documented limitation |
+| DEV-009 | Premium expiry: user retains one device | APPROVED | IMPLEMENTED | 9 | `POST /v1/me/devices/retain` | `DeviceManagementIT` |
+| DEV-010 | Offline device cannot immediately receive revocation | APPROVED | PARTIAL | 9/15 | server sessions revoked immediately; offline clients documented | Documented limitation |
 | VOC-001 | Single personal vocabulary | APPROVED | IMPLEMENTED | current | `words.owner_id` | Word ITs |
 | VOC-002 | No decks, folders, categories, or packages | APPROVED | IMPLEMENTED | current | schema | Architecture review |
-| VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | NOT_IMPLEMENTED | 10 | optional `language` | Vocabulary ITs |
-| VOC-004 | Free: one fixed language pair | APPROVED | NOT_IMPLEMENTED | 10 | none | Membership ITs |
-| VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | NOT_IMPLEMENTED | 10/12 | none | Study ITs |
-| VOC-006 | Downgrade locks other pairs and preserves data | APPROVED | NOT_IMPLEMENTED | 10 | none | Downgrade ITs |
-| VOC-007 | Required word, source, target, one meaning | APPROVED | PARTIAL | 10 | word + meanings | Validation tests |
-| VOC-008 | Optional synonyms, antonyms, examples | APPROVED | PARTIAL | 10 | word-level synonyms | Mapping tests |
+| VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | IMPLEMENTED | 10 | `/v2/words` | `VocabularyIT` |
+| VOC-004 | Free: one fixed language pair | APPROVED | IMPLEMENTED | 10 | `account_language_pairs` | `VocabularyIT` |
+| VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | PARTIAL | 10/12 | Premium writes many pairs; study algorithm is Phase 12 | `VocabularyIT` |
+| VOC-006 | Downgrade locks other pairs and preserves data | APPROVED | IMPLEMENTED | 10 | retain pair; locked rows stay stored | `VocabularyIT` |
+| VOC-007 | Required word, source, target, one meaning | APPROVED | IMPLEMENTED | 10 | `/v2/words` validation | `VocabularyIT` |
+| VOC-008 | Optional synonyms, antonyms, examples | APPROVED | IMPLEMENTED | 10 | sense-level relations and examples | `VocabularyIT` |
 | VOC-009 | No notes, images, or audio uploads | APPROVED | IMPLEMENTED | current | schema | Architecture review |
 | VOC-010 | Native TTS pronunciation for both tiers | APPROVED | NOT_IMPLEMENTED | 12 | none | Mobile tests |
-| VOC-011 | Unique owner + normalized word + language pair | APPROVED | NOT_IMPLEMENTED | 10 | none | Constraint ITs |
-| VOC-012 | Duplicate returns existing entry, no quota | APPROVED | NOT_IMPLEMENTED | 10 | none | Duplicate ITs |
-| VOC-013 | Language-aware normalization | APPROVED | NOT_IMPLEMENTED | 10 | none | Normalization tests |
-| VOC-014 | Database constraint is final duplicate protection | APPROVED | NOT_IMPLEMENTED | 10 | none | Concurrency ITs |
-| VOC-015 | 30-day recycle bin for both tiers | APPROVED | NOT_IMPLEMENTED | 10 | hard delete | Recycle ITs |
-| VOC-016 | Restore does not consume addition quota | APPROVED | NOT_IMPLEMENTED | 10 | none | Recycle ITs |
-| VOC-017 | Recycled duplicate offers restore | APPROVED | NOT_IMPLEMENTED | 10 | none | Recycle ITs |
-| VOC-018 | Permanent delete after 30 days or explicit action | APPROVED | NOT_IMPLEMENTED | 10 | none | Scheduler ITs |
+| VOC-011 | Unique owner + normalized word + language pair | APPROVED | IMPLEMENTED | 10 | `uq_words_owner_normalized_pair` | `VocabularyIT` |
+| VOC-012 | Duplicate returns existing entry, no quota | APPROVED | IMPLEMENTED | 10 | 409 `{code,wordId,deleted}` | `VocabularyIT` |
+| VOC-013 | Language-aware normalization | APPROVED | IMPLEMENTED | 10 | `WordNormalizationPolicy` | `WordNormalizationPolicyTest` |
+| VOC-014 | Database constraint is final duplicate protection | APPROVED | IMPLEMENTED | 10 | unique partial index | `VocabularyConcurrencyIT` |
+| VOC-015 | 30-day recycle bin for both tiers | APPROVED | IMPLEMENTED | 10 | `deleted_at` | `VocabularyIT` |
+| VOC-016 | Restore does not consume addition quota | APPROVED | IMPLEMENTED | 10 | restore path | `VocabularyIT` |
+| VOC-017 | Recycled duplicate offers restore | APPROVED | IMPLEMENTED | 10 | `WORD_IN_RECYCLE_BIN` | `VocabularyIT` |
+| VOC-018 | Permanent delete after 30 days or explicit action | APPROVED | IMPLEMENTED | 10 | cleanup + `/permanent` | `RecycleBinCleanupIT` |
 | AI-001 | AI only for vocabulary completion | APPROVED | NOT_IMPLEMENTED | 11 | none | Architecture review |
 | AI-002 | AI completion is Premium-only | APPROVED | NOT_IMPLEMENTED | 11 | none | Entitlement tests |
 | AI-003 | User reviews generated content before save | APPROVED | NOT_IMPLEMENTED | 11 | none | API tests |

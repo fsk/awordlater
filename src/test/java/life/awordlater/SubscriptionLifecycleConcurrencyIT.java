@@ -492,6 +492,7 @@ class SubscriptionLifecycleConcurrencyIT {
         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
         if (cause instanceof BusinessException business
             && (business.errorCode() == ErrorCode.SUBSCRIPTION_CONFLICT
+                || business.errorCode() == ErrorCode.SUBSCRIPTION_NOT_FOUND
                 || business.errorCode() == ErrorCode.INVALID_REFUND
                 || business.errorCode() == ErrorCode.EVENT_PAYLOAD_CONFLICT)) {
           outcome.conflicts++;

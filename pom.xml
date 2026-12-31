@@ -475,6 +475,11 @@
                                 <param>life.awordlater.subscription.service.PaidCoverageReader</param>
                                 <param>life.awordlater.subscription.service.FinancialEquivalencePolicy</param>
                                 <param>life.awordlater.subscription.service.RenewalPaymentAttempt</param>
+                                <param>life.awordlater.subscription.model.RenewalCommand</param>
+                                <param>life.awordlater.word.model.LanguageTagPolicy</param>
+                                <param>life.awordlater.word.model.WordNormalizationPolicy</param>
+                                <param>life.awordlater.device.entity.DeviceEntity</param>
+                                <param>life.awordlater.word.entity.AccountLanguagePairEntity</param>
                                 <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
                                 <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>
                                 <param>life.awordlater.shared.exception.SafeDiagnostics</param>
@@ -486,6 +491,8 @@
                                 <param>life.awordlater.account.service.AccountServiceTest</param>
                                 <param>life.awordlater.account.dto.request.*</param>
                                 <param>life.awordlater.word.entity.*</param>
+                                <param>life.awordlater.word.model.*</param>
+                                <param>life.awordlater.device.entity.*</param>
                                 <param>life.awordlater.subscription.entity.*</param>
                                 <param>life.awordlater.subscription.model.*</param>
                                 <param>life.awordlater.subscription.service.*</param>

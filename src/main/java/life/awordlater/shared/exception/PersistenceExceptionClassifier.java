@@ -39,6 +39,10 @@ public class PersistenceExceptionClassifier {
     return classify(throwable).kind() == PersistenceFailure.Kind.DUPLICATE_EMAIL;
   }
 
+  public boolean duplicateWord(Throwable throwable) {
+    return "uq_words_owner_normalized_pair".equals(classify(throwable).constraintName());
+  }
+
   private static PersistenceFailure.Kind kind(String sqlState, String constraint) {
     if (sqlState.startsWith("08")) {
       return PersistenceFailure.Kind.CONNECTION;

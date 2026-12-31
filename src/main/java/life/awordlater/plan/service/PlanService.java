@@ -15,8 +15,9 @@ import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.repository.WordRepository;
+import life.awordlater.word.service.VocabularyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,8 @@ public class PlanService {
 
   private final AccountLockService accountLocks;
   private final PlanRepository plans;
-  private final WordRepository words;
+  private final VocabularyService vocabulary;
+  private final EntitlementService entitlements;
   private final UsageService usage;
   private final PlanMapper planMapper;
   private final ReminderPlanner planner;
@@ -44,10 +46,13 @@ public class PlanService {
     if (previous.isPresent()) {
       return replay(previous.get(), startAt, body);
     }
-    if (!isSchedulable(body, clock.instant())) {
+    Instant evaluatedAt = clock.instant();
+    if (!isSchedulable(body, evaluatedAt)) {
       throw new BusinessException(ErrorCode.VALIDATION_ERROR);
     }
-    List<UUID> wordIds = words.findIdsByOwnerId(account.id());
+    List<UUID> wordIds =
+        vocabulary.eligiblePlanWordIds(
+            account.id(), entitlements.resolve(account.id(), evaluatedAt));
     if (wordIds.isEmpty()) {
       throw new BusinessException(ErrorCode.EMPTY_DICTIONARY);
     }

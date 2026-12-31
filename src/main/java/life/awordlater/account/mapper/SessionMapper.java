@@ -13,5 +13,6 @@ public interface SessionMapper {
   @Mapping(target = "ownerId", source = "ownerId")
   @Mapping(target = "tokenDigest", source = "tokenDigest")
   @Mapping(target = "expiresAt", source = "expiresAt")
-  SessionEntity toEntity(UUID ownerId, String tokenDigest, Instant expiresAt);
+  @Mapping(target = "deviceId", source = "deviceId")
+  SessionEntity toEntity(UUID ownerId, String tokenDigest, Instant expiresAt, UUID deviceId);
 }

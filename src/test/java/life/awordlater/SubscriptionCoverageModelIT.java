@@ -809,7 +809,12 @@ class SubscriptionCoverageModelIT {
     String refundOutcome = outcomes.get(1);
     assertThat(refundOutcome).isEqualTo("APPLIED");
     assertThat(renewalOutcome)
-        .isIn("APPLIED", "IGNORED", "SUBSCRIPTION_CONFLICT", "SUBSCRIPTION_NOT_FOUND");
+        .isIn(
+            "APPLIED",
+            "IGNORED",
+            "SUBSCRIPTION_CONFLICT",
+            "SUBSCRIPTION_NOT_FOUND",
+            "RECONCILIATION_REQUIRED");
     assertThat(refundCount(renewalOwner)).isEqualTo(1);
     Integer occupyingRows = occupyingCount(renewalOwner);
     boolean renewalWon = occupyingRows == 1;
@@ -830,7 +835,20 @@ class SubscriptionCoverageModelIT {
       assertThat(renewalOutcome).isNotEqualTo("APPLIED");
       assertThat(statusOf(renewalOwner)).isIn("REFUNDED", "EXPIRED");
       assertThat(entitlements.resolve(renewalOwner).isPremium()).isFalse();
-      assertThat(paymentCount(renewalOwner)).isEqualTo(1);
+      if (renewalOutcome.equals("RECONCILIATION_REQUIRED")) {
+        assertThat(paymentCount(renewalOwner)).isEqualTo(2);
+        assertThat(
+                jdbc.queryForObject(
+                    """
+                    select status from subscription_renewal_requests
+                    where owner_id = ?
+                    """,
+                    String.class,
+                    renewalOwner))
+            .isEqualTo("RECONCILIATION_REQUIRED");
+      } else {
+        assertThat(paymentCount(renewalOwner)).isEqualTo(1);
+      }
     }
 
     UUID cancelOwner = owner();

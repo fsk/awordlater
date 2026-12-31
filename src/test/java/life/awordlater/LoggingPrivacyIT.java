@@ -82,11 +82,12 @@ class LoggingPrivacyIT {
   void unexpectedAndPersistenceFailuresDoNotLeakSensitiveMarkers() throws Exception {
     MvcResult registered =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("email", EMAIL_MARKER, "password", PASSWORD, "zone", "UTC"))))
+                            life.awordlater.device.DeviceAuthFixtures.register(
+                                EMAIL_MARKER, PASSWORD))))
             .andExpect(status().isCreated())
             .andReturn();
     String token =
@@ -122,11 +123,12 @@ class LoggingPrivacyIT {
 
     MvcResult duplicate =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("email", EMAIL_MARKER, "password", PASSWORD, "zone", "UTC"))))
+                            life.awordlater.device.DeviceAuthFixtures.register(
+                                EMAIL_MARKER, PASSWORD))))
             .andExpect(status().isConflict())
             .andReturn();
     MvcResult unique =
@@ -144,7 +146,7 @@ class LoggingPrivacyIT {
         mvc.perform(get("/v1/probe/tx").header("Authorization", "Bearer " + token)).andReturn();
     MvcResult validation =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
@@ -230,11 +232,11 @@ class LoggingPrivacyIT {
     String email = "privacy-auth-" + UUID.randomUUID() + "@example.org";
     MvcResult registered =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("email", email, "password", PASSWORD, "zone", "UTC"))))
+                            life.awordlater.device.DeviceAuthFixtures.register(email, PASSWORD))))
             .andExpect(status().isCreated())
             .andReturn();
     String token =

@@ -12,13 +12,15 @@ import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.entity.SubscriptionPurchaseRequestEntity;
+import life.awordlater.subscription.entity.SubscriptionRenewalRequestEntity;
 import life.awordlater.subscription.entity.SubscriptionTransactionEntity;
 import life.awordlater.subscription.model.EventProcessingOutcome;
 import life.awordlater.subscription.model.EventProcessingResult;
-import life.awordlater.subscription.model.MockBillingCalendar;
 import life.awordlater.subscription.model.PurchaseClaimResult;
 import life.awordlater.subscription.model.PurchaseRequest;
 import life.awordlater.subscription.model.PurchaseRequestStatus;
+import life.awordlater.subscription.model.RenewalCommand;
+import life.awordlater.subscription.model.RenewalRequestStatus;
 import life.awordlater.subscription.model.SubscriptionEventType;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
@@ -46,6 +48,7 @@ public class SubscriptionService {
   private final MockPaymentAccess mockPaymentAccess;
   private final ProviderTransactionGuard providerGuard;
   private final PaidCoverageReader paidCoverage;
+  private final SubscriptionRenewalRequestService renewalRequests;
   private final Clock clock;
 
   public SubscriptionService(
@@ -59,6 +62,7 @@ public class SubscriptionService {
       MockPaymentAccess mockPaymentAccess,
       ProviderTransactionGuard providerGuard,
       PaidCoverageReader paidCoverage,
+      SubscriptionRenewalRequestService renewalRequests,
       Clock clock) {
     this.accountLocks = accountLocks;
     this.subscriptions = subscriptions;
@@ -70,6 +74,7 @@ public class SubscriptionService {
     this.mockPaymentAccess = mockPaymentAccess;
     this.providerGuard = providerGuard;
     this.paidCoverage = paidCoverage;
+    this.renewalRequests = renewalRequests;
     this.clock = clock;
   }
 
@@ -161,31 +166,108 @@ public class SubscriptionService {
     return events.apply(ownerId, event);
   }
 
+  public RenewalCommand captureRenewal(UUID ownerId) {
+    return renewalRequests.capture(ownerId);
+  }
+
   public EventProcessingResult renew(UUID ownerId) {
-    SubscriptionEntity occupying = requireRenewable(ownerId);
-    Instant periodStart = occupying.getExpiresAt();
-    SubscriptionPlan nextPlan =
-        occupying.getPendingPlan() == null ? occupying.getPlan() : occupying.getPendingPlan();
-    Instant periodEnd =
-        occupying.getPendingPlan() == null
-            ? MockBillingCalendar.nextPeriodEnd(
-                nextPlan, occupying.getBillingAnchorAt(), occupying.getExpiresAt())
-            : MockBillingCalendar.firstPeriodEnd(nextPlan, periodStart);
-    providerGuard.requireNoActiveTransaction();
-    int refundedAttempts =
-        paidCoverage.fullyRefundedPaymentCount(occupying.getId(), periodStart, periodEnd);
-    String paymentAttemptId =
-        RenewalPaymentAttempt.identity(
-            occupying.getProviderSubscriptionId(), periodEnd, refundedAttempts);
-    return events.apply(
-        ownerId,
-        requireProvider()
-            .renew(
-                occupying.getProviderSubscriptionId(),
-                nextPlan,
-                periodStart,
-                periodEnd,
-                paymentAttemptId));
+    return renew(renewalRequests.capture(ownerId));
+  }
+
+  public EventProcessingResult renew(UUID ownerId, String commandId) {
+    SubscriptionRenewalRequestEntity stored = renewalRequests.require(ownerId, commandId);
+    return renew(
+        new RenewalCommand(
+            ownerId,
+            stored.getCommandId(),
+            stored.getExpectedPeriodStart(),
+            stored.getExpectedPeriodEnd(),
+            stored.getPlan()));
+  }
+
+  public EventProcessingResult renew(RenewalCommand command) {
+    PaymentProvider provider = requireProvider();
+    SubscriptionRenewalRequestEntity stored = renewalRequests.reserve(command);
+    if (stored.getStatus() == RenewalRequestStatus.COMPLETED) {
+      return renewalRequests.completedReplay(stored);
+    }
+    if (stored.getStatus() == RenewalRequestStatus.CANCELLED
+        || stored.getStatus() == RenewalRequestStatus.FAILED) {
+      throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+    }
+    VerifiedPaymentEvent event;
+    if (stored.getStatus() == RenewalRequestStatus.CHARGED
+        || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+      event = stored.chargedEvent();
+    } else {
+      UUID attemptId = stored.getAttemptId();
+      PurchaseClaimResult claim =
+          renewalRequests.claim(command.ownerId(), command.commandId(), attemptId);
+      if (claim == PurchaseClaimResult.REJECTED) {
+        stored = renewalRequests.awaitCharge(command.ownerId(), command.commandId());
+        if (stored.getStatus() == RenewalRequestStatus.COMPLETED) {
+          return renewalRequests.completedReplay(stored);
+        }
+        if (stored.getStatus() != RenewalRequestStatus.CHARGED
+            && stored.getStatus() != RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+          throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+        }
+        event = stored.chargedEvent();
+      } else if (claim == PurchaseClaimResult.ALREADY_CLAIMED) {
+        stored = awaitChargedRenewal(command.ownerId(), command.commandId());
+        if (stored.getStatus() == RenewalRequestStatus.COMPLETED) {
+          return renewalRequests.completedReplay(stored);
+        }
+        if (stored.getStatus() == RenewalRequestStatus.CHARGED
+            || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+          event = stored.chargedEvent();
+        } else if (stored.getStatus() == RenewalRequestStatus.ACCEPTED
+            && stored.getClaimedAt() != null) {
+          providerGuard.requireNoActiveTransaction();
+          event =
+              provider.renew(
+                  stored.getProviderSubscriptionId(),
+                  stored.getPlan(),
+                  stored.getExpectedPeriodStart(),
+                  stored.getExpectedPeriodEnd(),
+                  stored.getPaymentAttemptId());
+          renewalRequests.markCharged(
+              command.ownerId(), command.commandId(), stored.getAttemptId(), event);
+        } else {
+          throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+        }
+      } else {
+        providerGuard.requireNoActiveTransaction();
+        event =
+            provider.renew(
+                stored.getProviderSubscriptionId(),
+                stored.getPlan(),
+                stored.getExpectedPeriodStart(),
+                stored.getExpectedPeriodEnd(),
+                stored.getPaymentAttemptId());
+        renewalRequests.markCharged(command.ownerId(), command.commandId(), attemptId, event);
+      }
+    }
+    try {
+      EventProcessingResult result = events.apply(command.ownerId(), event);
+      if (result.outcome() == EventProcessingOutcome.APPLIED
+          || result.outcome() == EventProcessingOutcome.REPLAYED) {
+        renewalRequests.complete(command.ownerId(), command.commandId(), stored.getAttemptId());
+        return result;
+      }
+      renewalRequests.requireReconciliation(command.ownerId(), command.commandId());
+      return new EventProcessingResult(
+          EventProcessingOutcome.RECONCILIATION_REQUIRED,
+          result.subscriptionId(),
+          event.providerEventId());
+    } catch (BusinessException exception) {
+      renewalRequests.requireReconciliation(command.ownerId(), command.commandId());
+      throw exception;
+    }
+  }
+
+  public EventProcessingResult recoverRenewal(UUID ownerId, String commandId) {
+    return renew(ownerId, commandId);
   }
 
   public EventProcessingResult failRenewal(UUID ownerId) {
@@ -271,6 +353,7 @@ public class SubscriptionService {
       occupying.clearPendingPlanChange();
     }
     subscriptions.saveAndFlush(occupying);
+    renewalRequests.cancelUnclaimed(ownerId);
     history.internal(
         ownerId,
         occupying.getId(),
@@ -384,6 +467,29 @@ public class SubscriptionService {
         .filter(transaction -> transaction.getOwnerId().equals(ownerId))
         .map(SubscriptionTransactionEntity::getOccurredAt)
         .orElseGet(clock::instant);
+  }
+
+  private SubscriptionRenewalRequestEntity awaitChargedRenewal(UUID ownerId, String commandId) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    long delayNanos = TimeUnit.MILLISECONDS.toNanos(10);
+    long maxDelayNanos = TimeUnit.MILLISECONDS.toNanos(100);
+    while (System.nanoTime() < deadline) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
+      SubscriptionRenewalRequestEntity stored = renewalRequests.awaitCharge(ownerId, commandId);
+      if (stored.getStatus() == RenewalRequestStatus.CHARGED
+          || stored.getStatus() == RenewalRequestStatus.COMPLETED
+          || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+        return stored;
+      }
+      if (stored.getStatus() != RenewalRequestStatus.ACCEPTED) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
+      LockSupport.parkNanos(delayNanos);
+      delayNanos = Math.min(delayNanos * 2, maxDelayNanos);
+    }
+    return renewalRequests.awaitCharge(ownerId, commandId);
   }
 
   private SubscriptionPurchaseRequestEntity awaitChargedRequest(UUID ownerId, String requestId) {

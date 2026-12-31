@@ -102,7 +102,8 @@ class ArchitectureTest {
               "life.awordlater.word..",
               "life.awordlater.plan..",
               "life.awordlater.usage..",
-              "life.awordlater.subscription..");
+              "life.awordlater.subscription..",
+              "life.awordlater.device..");
 
   @ArchTest
   static final ArchRule productionMappersAreInterfaces =
@@ -180,7 +181,8 @@ class ArchitectureTest {
               "life.awordlater.word..",
               "life.awordlater.usage..",
               "life.awordlater.account..",
-              "life.awordlater.plan..")
+              "life.awordlater.plan..",
+              "life.awordlater.device..")
           .should()
           .dependOnClassesThat()
           .haveSimpleName("MembershipPolicy");

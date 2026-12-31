@@ -9,20 +9,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import life.awordlater.account.dto.request.CredentialsRequest;
-import life.awordlater.account.dto.response.TokenResponse;
 import life.awordlater.account.entity.AccountEntity;
 import life.awordlater.account.mapper.AccountMapper;
-import life.awordlater.account.mapper.SessionMapper;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
-import life.awordlater.shared.configuration.properties.SessionProperties;
 import life.awordlater.shared.exception.ApplicationException;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
@@ -42,14 +35,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
 
-  private static final Instant NOW = Instant.parse("2026-12-27T12:00:00Z");
-
   @Mock AccountRepository accounts;
   @Mock SessionRepository sessions;
   @Mock PasswordEncoder passwordEncoder;
   @Mock TokenService tokens;
   @Mock AccountMapper accountMapper;
-  @Mock SessionMapper sessionMapper;
 
   private AccountService service;
 
@@ -62,9 +52,6 @@ class AccountServiceTest {
             passwordEncoder,
             tokens,
             accountMapper,
-            sessionMapper,
-            Clock.fixed(NOW, ZoneOffset.UTC),
-            new SessionProperties(Duration.ofDays(30)),
             new SecurityProperties(12, 32, 72),
             new PersistenceExceptionClassifier());
     when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
@@ -72,9 +59,22 @@ class AccountServiceTest {
   }
 
   @Test
-  void registerNormalizesEmailAndIssuesToken() {
+  void legacyRegisterAndLoginFailClosed() {
     CredentialsRequest request =
-        new CredentialsRequest("User@Example.ORG", "password1", "Europe/Istanbul");
+        new CredentialsRequest("user@example.org", "password1", "Europe/Istanbul");
+    assertThatThrownBy(() -> service.register(request))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    assertThatThrownBy(() -> service.login(request))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    verify(accounts, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void createRegisteredAccountNormalizesThroughCaller() {
     AccountEntity entity =
         AccountEntity.builder()
             .email("user@example.org")
@@ -86,29 +86,23 @@ class AccountServiceTest {
     when(accountMapper.toEntity("user@example.org", "encoded", "Europe/Istanbul"))
         .thenReturn(entity);
     when(accounts.saveAndFlush(entity)).thenReturn(entity);
-    when(tokens.issue()).thenReturn("a".repeat(64));
-    when(tokens.digest("a".repeat(64))).thenReturn("digest");
-    when(sessionMapper.toEntity(any(), anyString(), any())).thenReturn(null);
 
-    TokenResponse response = service.register(request);
-
-    assertThat(response.token()).isEqualTo("a".repeat(64));
-    verify(accounts).existsByEmail("user@example.org");
+    assertThat(service.createRegisteredAccount("user@example.org", "password1", "Europe/Istanbul"))
+        .isSameAs(entity);
   }
 
   @Test
   void registerRejectsInvalidZoneAndOversizedUtf8Password() {
-    assertValidation(new CredentialsRequest("user@example.org", "password1", "Not/AZone"));
+    assertValidation("Not/AZone", "password1");
     String multiByte = "é".repeat(37);
     assertThat(multiByte.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(72);
-    assertValidation(new CredentialsRequest("user@example.org", multiByte, "UTC"));
+    assertValidation("UTC", multiByte);
     verify(accounts, never()).saveAndFlush(any());
   }
 
   @Test
   void registerAcceptsPasswordAtBcryptByteLimit() {
     String password = "a".repeat(72);
-    CredentialsRequest request = new CredentialsRequest("user@example.org", password, "UTC");
     AccountEntity entity =
         AccountEntity.builder()
             .email("user@example.org")
@@ -119,10 +113,9 @@ class AccountServiceTest {
     when(passwordEncoder.encode(password)).thenReturn("encoded");
     when(accountMapper.toEntity("user@example.org", "encoded", "UTC")).thenReturn(entity);
     when(accounts.saveAndFlush(entity)).thenReturn(entity);
-    when(tokens.issue()).thenReturn("b".repeat(64));
-    when(tokens.digest("b".repeat(64))).thenReturn("digest");
 
-    assertThat(service.register(request).token()).hasSize(64);
+    assertThat(service.createRegisteredAccount("user@example.org", password, "UTC"))
+        .isSameAs(entity);
   }
 
   @Test
@@ -130,7 +123,7 @@ class AccountServiceTest {
     when(accounts.existsByEmail("user@example.org")).thenReturn(true);
 
     assertThatThrownBy(
-            () -> service.register(new CredentialsRequest("User@Example.org", "password1", "UTC")))
+            () -> service.createRegisteredAccount("user@example.org", "password1", "UTC"))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS);
@@ -145,7 +138,7 @@ class AccountServiceTest {
                 "write failed", postgres("23505", "uq_accounts_email")));
 
     assertThatThrownBy(
-            () -> service.register(new CredentialsRequest("user@example.org", "password1", "UTC")))
+            () -> service.createRegisteredAccount("user@example.org", "password1", "UTC"))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS);
@@ -159,7 +152,7 @@ class AccountServiceTest {
             new DataIntegrityViolationException("write failed", postgres("23505", "uq_other")));
 
     assertThatThrownBy(
-            () -> service.register(new CredentialsRequest("user@example.org", "password1", "UTC")))
+            () -> service.createRegisteredAccount("user@example.org", "password1", "UTC"))
         .isInstanceOf(ApplicationException.class)
         .extracting(exception -> ((ApplicationException) exception).errorCode())
         .isEqualTo(ErrorCode.DATA_INTEGRITY_ERROR);
@@ -170,7 +163,7 @@ class AccountServiceTest {
     when(accounts.findByEmail("missing@example.org")).thenReturn(Optional.empty());
     when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
 
-    assertUnauthorized(new CredentialsRequest("missing@example.org", "password1", "UTC"));
+    assertUnauthorized("missing@example.org");
 
     AccountEntity entity =
         AccountEntity.builder()
@@ -179,11 +172,11 @@ class AccountServiceTest {
             .timeZone("UTC")
             .build();
     when(accounts.findByEmail("user@example.org")).thenReturn(Optional.of(entity));
-    assertUnauthorized(new CredentialsRequest("user@example.org", "password1", "UTC"));
+    assertUnauthorized("user@example.org");
   }
 
   @Test
-  void successfulLoginIssuesToken() {
+  void successfulAuthenticationReturnsAccount() {
     AccountEntity entity =
         AccountEntity.builder()
             .email("user@example.org")
@@ -192,12 +185,8 @@ class AccountServiceTest {
             .build();
     when(accounts.findByEmail("user@example.org")).thenReturn(Optional.of(entity));
     when(passwordEncoder.matches("password1", "encoded")).thenReturn(true);
-    when(tokens.issue()).thenReturn("c".repeat(64));
-    when(tokens.digest("c".repeat(64))).thenReturn("digest");
 
-    assertThat(
-            service.login(new CredentialsRequest("User@Example.org", "password1", "UTC")).token())
-        .isEqualTo("c".repeat(64));
+    assertThat(service.authenticate("user@example.org", "password1")).isSameAs(entity);
   }
 
   @Test
@@ -232,15 +221,15 @@ class AccountServiceTest {
     return new PSQLException(new ServerErrorMessage(payload));
   }
 
-  private void assertValidation(CredentialsRequest request) {
-    assertThatThrownBy(() -> service.register(request))
+  private void assertValidation(String zone, String password) {
+    assertThatThrownBy(() -> service.createRegisteredAccount("user@example.org", password, zone))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.VALIDATION_ERROR);
   }
 
-  private void assertUnauthorized(CredentialsRequest request) {
-    assertThatThrownBy(() -> service.login(request))
+  private void assertUnauthorized(String email) {
+    assertThatThrownBy(() -> service.authenticate(email, "password1"))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.UNAUTHORIZED);

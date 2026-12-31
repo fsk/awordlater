@@ -36,6 +36,18 @@ public class WordEntity extends VersionedEntity {
   @Column(name = "synonyms_specified", nullable = false)
   private boolean synonymsSpecified;
 
+  @Column(name = "normalized_word", length = 150)
+  private String normalizedWord;
+
+  @Column(name = "source_language", length = 35)
+  private String sourceLanguage;
+
+  @Column(name = "target_language", length = 35)
+  private String targetLanguage;
+
+  @Column(name = "deleted_at")
+  private java.time.Instant deletedAt;
+
   @ElementCollection(fetch = FetchType.LAZY)
   @CollectionTable(
       name = "word_meanings",
@@ -86,5 +98,31 @@ public class WordEntity extends VersionedEntity {
 
   public List<String> getSynonyms() {
     return synonymsSpecified ? List.copyOf(synonyms) : null;
+  }
+
+  public void classify(
+      String displayWord, String normalizedWord, String sourceLanguage, String targetLanguage) {
+    this.word = displayWord;
+    this.normalizedWord = normalizedWord;
+    this.sourceLanguage = sourceLanguage;
+    this.targetLanguage = targetLanguage;
+  }
+
+  public void recycle(java.time.Instant deletedAt) {
+    if (this.deletedAt == null) {
+      this.deletedAt = deletedAt;
+    }
+  }
+
+  public void restore() {
+    this.deletedAt = null;
+  }
+
+  public boolean recycled() {
+    return deletedAt != null;
+  }
+
+  public boolean classified() {
+    return sourceLanguage != null && targetLanguage != null && normalizedWord != null;
   }
 }

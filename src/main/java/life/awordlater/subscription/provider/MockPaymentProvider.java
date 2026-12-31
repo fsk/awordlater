@@ -34,6 +34,9 @@ public class MockPaymentProvider implements PaymentProvider {
   private final Map<String, VerifiedPaymentEvent> notifications = new ConcurrentHashMap<>();
   private final AtomicInteger chargeCount = new AtomicInteger();
   private final AtomicInteger purchaseInvocations = new AtomicInteger();
+  private final AtomicInteger renewInvocations = new AtomicInteger();
+  private volatile Runnable beforeRenew = () -> {};
+  private volatile Runnable afterRenew = () -> {};
 
   public MockPaymentProvider(Clock clock) {
     this.clock = clock;
@@ -109,39 +112,57 @@ public class MockPaymentProvider implements PaymentProvider {
       Instant periodStart,
       Instant periodEnd,
       String paymentAttemptId) {
+    renewInvocations.incrementAndGet();
+    beforeRenew.run();
     String periodKey = periodEnd == null ? "open" : periodEnd.toString();
     String attemptKey = ProviderIdentifier.require(paymentAttemptId, "payment attempt id");
-    return notifications.compute(
-        "renew-" + providerSubscriptionId + "-" + periodKey + "-" + attemptKey,
-        (ignored, existing) -> {
-          Instant occurredAt = periodStart == null ? clock.instant() : periodStart;
-          UUID operationId =
-              UUID.nameUUIDFromBytes(
-                  ("renew:" + providerSubscriptionId + ":" + periodKey + ":" + attemptKey)
-                      .getBytes(StandardCharsets.UTF_8));
-          VerifiedPaymentEvent created =
-              event(
-                  identifier("rn", operationId),
-                  providerSubscriptionId,
-                  identifier("rt", operationId),
-                  null,
-                  SubscriptionEventType.RENEWAL_SUCCEEDED,
-                  plan,
-                  existing == null ? occurredAt : existing.occurredAt(),
-                  periodStart,
-                  periodEnd,
-                  amount(plan),
-                  CURRENCY);
-          if (existing == null) {
-            return created;
-          }
-          if (existing.plan() != plan
-              || !java.util.Objects.equals(existing.periodStart(), periodStart)
-              || !java.util.Objects.equals(existing.periodEnd(), periodEnd)) {
-            throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
-          }
-          return existing;
-        });
+    VerifiedPaymentEvent event =
+        notifications.compute(
+            "renew-" + providerSubscriptionId + "-" + periodKey + "-" + attemptKey,
+            (ignored, existing) -> {
+              Instant occurredAt = periodStart == null ? clock.instant() : periodStart;
+              UUID operationId =
+                  UUID.nameUUIDFromBytes(
+                      ("renew:" + providerSubscriptionId + ":" + periodKey + ":" + attemptKey)
+                          .getBytes(StandardCharsets.UTF_8));
+              VerifiedPaymentEvent created =
+                  event(
+                      identifier("rn", operationId),
+                      providerSubscriptionId,
+                      identifier("rt", operationId),
+                      null,
+                      SubscriptionEventType.RENEWAL_SUCCEEDED,
+                      plan,
+                      existing == null ? occurredAt : existing.occurredAt(),
+                      periodStart,
+                      periodEnd,
+                      amount(plan),
+                      CURRENCY);
+              if (existing == null) {
+                return created;
+              }
+              if (existing.plan() != plan
+                  || !java.util.Objects.equals(existing.periodStart(), periodStart)
+                  || !java.util.Objects.equals(existing.periodEnd(), periodEnd)) {
+                throw new BusinessException(ErrorCode.EVENT_PAYLOAD_CONFLICT);
+              }
+              return existing;
+            });
+    afterRenew.run();
+    return event;
+  }
+
+  public void setRenewalHooks(Runnable before, Runnable after) {
+    this.beforeRenew = before == null ? () -> {} : before;
+    this.afterRenew = after == null ? () -> {} : after;
+  }
+
+  public void clearRenewalHooks() {
+    setRenewalHooks(null, null);
+  }
+
+  public int renewInvocations() {
+    return renewInvocations.get();
   }
 
   @Override

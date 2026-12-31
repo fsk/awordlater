@@ -64,6 +64,10 @@ awordlater:
     mock:
       enabled: false
       reservation-timeout: 15m
+  recycle:
+    enabled: true
+    batch-size: 100
+    cron: "0 15 3 * * *"
   plan:
     max-minutes: 1440
     start-grace: 5s

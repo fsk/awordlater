@@ -91,11 +91,12 @@ class PaidCoverageReaderTest {
 
   @Test
   void fullyRefundedPaymentCountIgnoresPartialRefundsAndOtherPeriods() {
-    when(transactions.findAppliedPaymentCoverages(eq(SUBSCRIPTION), any()))
-        .thenReturn(
-            List.of(
-                payment(JANUARY, JAN, FEB, new BigDecimal("9.9900")),
-                payment(FEBRUARY, FEB, MAR, new BigDecimal("9.9900"))));
+    when(transactions.findAppliedPaymentCoveragesForPeriod(
+            eq(SUBSCRIPTION), any(), eq(FEB), eq(MAR)))
+        .thenReturn(List.of(payment(FEBRUARY, FEB, MAR, new BigDecimal("9.9900"))));
+    when(transactions.findAppliedPaymentCoveragesForPeriod(
+            eq(SUBSCRIPTION), any(), eq(JAN), eq(FEB)))
+        .thenReturn(List.of(payment(JANUARY, JAN, FEB, new BigDecimal("9.9900"))));
     when(transactions.sumAppliedRefundsByOriginalIds(any()))
         .thenReturn(
             List.of(

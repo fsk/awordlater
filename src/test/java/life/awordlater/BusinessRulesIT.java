@@ -59,34 +59,27 @@ class BusinessRulesIT {
     mvc.perform(post("/v1/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest());
     mvc.perform(
-            post("/v1/login")
+            post("/v2/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of(
-                            "email",
+                        life.awordlater.device.DeviceAuthFixtures.login(
                             UUID.randomUUID() + "@example.org",
-                            "password",
                             password,
-                            "zone",
-                            "UTC"))))
+                            UUID.randomUUID().toString(),
+                            "a".repeat(64)))))
         .andExpect(status().isUnauthorized());
 
     String token =
         mapper
             .readTree(
                 mvc.perform(
-                        post("/v1/register")
+                        post("/v2/register")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(
                                 mapper.writeValueAsString(
-                                    Map.of(
-                                        "email",
-                                        UUID.randomUUID() + "@example.org",
-                                        "password",
-                                        password,
-                                        "zone",
-                                        "UTC"))))
+                                    life.awordlater.device.DeviceAuthFixtures.register(
+                                        UUID.randomUUID() + "@example.org", password))))
                     .andExpect(status().isCreated())
                     .andReturn()
                     .getResponse()

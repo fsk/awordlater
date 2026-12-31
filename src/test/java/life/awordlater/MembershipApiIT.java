@@ -169,7 +169,17 @@ class MembershipApiIT {
             UUID.randomUUID().toString(),
             "zone",
             "UTC");
-    String token = post("/v1/register", user, HttpStatus.CREATED).get("token").asText();
+    String token =
+        post(
+                "/v2/register",
+                life.awordlater.device.DeviceAuthFixtures.register(
+                    user.get("email"),
+                    user.get("password"),
+                    user.get("zone"),
+                    UUID.randomUUID().toString()),
+                HttpStatus.CREATED)
+            .get("token")
+            .asText();
     UUID ownerId =
         jdbc.queryForObject(
             "select id from accounts where email = ?", UUID.class, user.get("email"));

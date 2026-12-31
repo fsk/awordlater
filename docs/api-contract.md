@@ -2,12 +2,13 @@
 
 This inventory records the public HTTP contract currently implemented by the backend. It does not add endpoints or change JSON names.
 
-Base path: `/v1`
+Legacy base path: `/v1`. Versioned device and vocabulary paths use `/v2` where noted.
 
 Common behavior:
 
 - JSON request and response bodies use the field names below.
-- Error responses keep an empty body. Clients must use the HTTP status.
+- Legacy `/v1` error responses keep an empty body. Clients must use the HTTP status.
+- Documented `/v2` conflicts may return a JSON body: device limit `{code, selectionToken, devices}` and vocabulary duplicate `{code, wordId, deleted}`.
 - Every response includes `X-Trace-Id`. A supplied value is kept when it matches `[A-Za-z0-9._-]{8,64}`; otherwise the server generates a UUID.
 - Authenticated endpoints require `Authorization: Bearer <64 lowercase hex characters>`.
 - Ownership is enforced from the authenticated account. Another account's word is reported as `404`.
@@ -18,14 +19,23 @@ Synthetic examples only.
 ## POST /v1/register
 
 - Authentication: none
+- Success: none. The route fails closed with `400` and does not issue a device-free session.
+- Compatibility: use `POST /v2/register`.
+
+## POST /v2/register
+
+- Authentication: none
 - Request fields:
   - `email` required, `@Email`, max 254
   - `password` required, length 8–72, UTF-8 bytes must not exceed 72
   - `zone` required in practice: must be a valid `ZoneId`
-- Success: `201` `{ "token": "<64 hex>" }`
+  - `installationId` required UUID
+  - `displayName` required, 1–80 characters
+  - `platform` required: `IOS` or `ANDROID`
+- Success: `201` `{ token, deviceId, deviceCredential }`
 - Errors: `400` validation, `409` duplicate normalized email
 - Idempotency: not idempotent; a second identical registration returns `409`
-- Ownership: creates a new account
+- Ownership: creates a new account and first device
 - Headers: `Content-Type: application/json`, response `X-Trace-Id`
 
 ```json
@@ -39,10 +49,17 @@ Synthetic examples only.
 ## POST /v1/login
 
 - Authentication: none
-- Request fields: `email`, `password`, optional unused `zone`
-- Success: `200` `{ "token": "<64 hex>" }`
-- Errors: `400` validation, `401` unknown email or wrong password
-- Idempotency: each success issues a new session
+- Success: none. The route fails closed with `400` and does not issue a device-free session.
+- Compatibility: use `POST /v2/login`.
+
+## POST /v2/login
+
+- Authentication: none
+- Request fields: `email`, `password`, `installationId`, optional `deviceCredential`, `displayName`, `platform`
+- Success: `200` `{ token, deviceId, deviceCredential }`
+- Limit reached: `409` `{ code: "DEVICE_LIMIT_REACHED", selectionToken, devices }`
+- Errors: `400` validation, `401` unknown email, wrong password, or missing installation proof
+- Idempotency: each success issues a new session on the same device slot
 - Ownership: authenticates the matching account
 
 ```json
@@ -155,6 +172,14 @@ Synthetic examples only.
 [{"at":"2030-01-01T08:12:00Z","wordId":"11111111-1111-1111-1111-111111111111"}]
 ```
 
+## Device and vocabulary v2
+
+- `POST /v2/login/replace` consumes a selection token and replaces one device.
+- `GET/PATCH/DELETE /v1/me/devices` and `POST /v1/me/devices/retain` manage the caller's devices.
+- `GET/POST/PUT/DELETE /v2/words`, recycle-bin, restore, and permanent delete use the multilingual model.
+- `GET/POST /v2/me/language-pair` reports and retains the Free pair.
+- Another account's device or word remains `404`.
+
 ## Error statuses
 
 | Status | Typical cause | Body |
@@ -164,7 +189,7 @@ Synthetic examples only.
 | 403 | Authenticated request outside `/v1` | empty |
 | 404 | Word missing or owned by another account | empty |
 | 405 | Unsupported method | empty |
-| 409 | Duplicate email, empty dictionary, plan replay mismatch, optimistic lock | empty |
+| 409 | Duplicate email, empty dictionary, plan replay mismatch, optimistic lock, device limit, vocabulary duplicate | empty on `/v1`; documented JSON on `/v2` device-limit and duplicate conflicts |
 | 429 | Free daily quota | empty |
 | 500 | Unexpected persistence or application failure | empty |
 

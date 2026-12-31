@@ -9,7 +9,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,18 +58,18 @@ class LoggingPrivacyLocalIT {
   @Test
   void localProfileHidesRejectedEmail() throws Exception {
     mvc.perform(
-            post("/v1/register")
+            post("/v2/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("email", EMAIL, "password", PASSWORD, "zone", "UTC"))))
+                        life.awordlater.device.DeviceAuthFixtures.register(EMAIL, PASSWORD))))
         .andExpect(status().isCreated());
     mvc.perform(
-            post("/v1/register")
+            post("/v2/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     mapper.writeValueAsString(
-                        Map.of("email", EMAIL, "password", PASSWORD, "zone", "UTC"))))
+                        life.awordlater.device.DeviceAuthFixtures.register(EMAIL, PASSWORD))))
         .andExpect(status().isConflict());
 
     StringBuilder logs = new StringBuilder();

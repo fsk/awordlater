@@ -174,11 +174,11 @@ class AccountIsolationIT {
   private String register(String email, String password) throws Exception {
     MvcResult result =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         mapper.writeValueAsString(
-                            Map.of("email", email, "password", password, "zone", "UTC"))))
+                            life.awordlater.device.DeviceAuthFixtures.register(email, password))))
             .andExpect(status().isCreated())
             .andReturn();
     return mapper.readTree(result.getResponse().getContentAsString()).get("token").asText();

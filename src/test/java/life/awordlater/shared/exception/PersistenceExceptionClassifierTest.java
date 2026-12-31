@@ -101,6 +101,14 @@ class PersistenceExceptionClassifierTest {
   }
 
   @Test
+  void duplicateWordRecognizesTheNormalizedPairConstraint() {
+    assertThat(classifier.duplicateWord(postgres("23505", "uq_words_owner_normalized_pair")))
+        .isTrue();
+    assertThat(classifier.duplicateWord(postgres("23505", "uq_accounts_email"))).isFalse();
+    assertThat(classifier.duplicateWord(new SQLException("unique", "23505"))).isFalse();
+  }
+
+  @Test
   void walksNestedCausesWithoutUsingMessageText() {
     SQLException sql = new SQLException("duplicate key value violates unique constraint", "23505");
     RuntimeException nested = new RuntimeException("wrapper", sql);

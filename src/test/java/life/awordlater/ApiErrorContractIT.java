@@ -57,7 +57,12 @@ class ApiErrorContractIT {
     String password = UUID.randomUUID().toString();
     String token = register(email, password);
 
-    assertEmpty(postJson("/v1/register", credentials(email, password), null), 409);
+    assertEmpty(
+        postJson(
+            "/v2/register",
+            life.awordlater.device.DeviceAuthFixtures.register(email, password),
+            null),
+        409);
     assertEmpty(
         mvc.perform(post("/v1/register").contentType(MediaType.APPLICATION_JSON).content("{"))
             .andReturn(),
@@ -296,9 +301,11 @@ class ApiErrorContractIT {
   private String register(String email, String password) throws Exception {
     MvcResult result =
         mvc.perform(
-                post("/v1/register")
+                post("/v2/register")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(mapper.writeValueAsString(credentials(email, password))))
+                    .content(
+                        mapper.writeValueAsString(
+                            life.awordlater.device.DeviceAuthFixtures.register(email, password))))
             .andExpect(status().isCreated())
             .andExpect(header().exists("X-Trace-Id"))
             .andReturn();

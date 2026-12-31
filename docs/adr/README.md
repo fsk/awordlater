@@ -19,3 +19,6 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-007](ADR-007-offline-entitlement-architecture.md) | Offline entitlement architecture | APPROVED |
 | [ADR-008](ADR-008-clean-premium-transition.md) | Clean transition from `accounts.premium` | APPROVED |
 | [ADR-009](ADR-009-payment-period-coverage.md) | Payment-period subscription coverage | APPROVED |
+| [ADR-010](ADR-010-stable-renewal-operation-identity.md) | Stable renewal operation identity | PROPOSED |
+| [ADR-011](ADR-011-device-installation-identity.md) | Device installation identity and limits | PROPOSED |
+| [ADR-012](ADR-012-multilingual-vocabulary-api.md) | Versioned multilingual vocabulary API | PROPOSED |

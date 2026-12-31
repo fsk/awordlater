@@ -26,7 +26,12 @@ public class EntitlementService {
 
   public MembershipSnapshot resolve(UUID ownerId) {
     Objects.requireNonNull(ownerId, "ownerId");
-    Instant evaluatedAt = clock.instant();
+    return resolve(ownerId, clock.instant());
+  }
+
+  public MembershipSnapshot resolve(UUID ownerId, Instant evaluatedAt) {
+    Objects.requireNonNull(ownerId, "ownerId");
+    Objects.requireNonNull(evaluatedAt, "evaluatedAt");
     return subscriptions
         .findOccupyingByOwnerId(ownerId)
         .filter(subscription -> grantsInThisEnvironment(subscription.getProvider()))

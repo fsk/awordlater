@@ -61,6 +61,14 @@ class FlywayUpgradeIT {
               timestamptz '2026-01-01 00:00:00+00',
               0)
           """);
+      statement.executeUpdate(
+          """
+          insert into word_meanings(word_id, meaning, position)
+          values (
+              'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+              'Sonunda',
+              0)
+          """);
     }
 
     Flyway latest =
@@ -70,7 +78,7 @@ class FlywayUpgradeIT {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("18");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("21");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = POSTGRES.createConnection("");
@@ -92,9 +100,28 @@ class FlywayUpgradeIT {
       }
       try (ResultSet word =
           statement.executeQuery(
-              "select word from words where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'")) {
+              """
+              select word, language, source_language, target_language, normalized_word, deleted_at
+              from words where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+              """)) {
         assertThat(word.next()).isTrue();
         assertThat(word.getString("word")).isEqualTo("Eventually");
+        assertThat(word.getString("language")).isEqualTo("en");
+        assertThat(word.getString("source_language")).isNull();
+        assertThat(word.getString("target_language")).isNull();
+        assertThat(word.getString("normalized_word")).isNull();
+        assertThat(word.getTimestamp("deleted_at")).isNull();
+      }
+      try (ResultSet senses =
+          statement.executeQuery(
+              """
+              select meaning, position from word_senses
+              where word_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+              """)) {
+        assertThat(senses.next()).isTrue();
+        assertThat(senses.getString("meaning")).isEqualTo("Sonunda");
+        assertThat(senses.getInt("position")).isZero();
+        assertThat(senses.next()).isFalse();
       }
       try (ResultSet subscriptions = statement.executeQuery("select count(*) from subscriptions")) {
         assertThat(subscriptions.next()).isTrue();

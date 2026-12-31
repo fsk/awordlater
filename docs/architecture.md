@@ -13,6 +13,7 @@ life.awordlater
 ├── plan/{controller,service,repository,entity,mapper,dto}
 ├── usage/{controller,service,repository,entity,mapper,dto}
 ├── subscription/{entity,repository,model,service,provider,config}
+├── device/{controller,service,repository,entity,mapper,dto,security,model}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -126,20 +127,27 @@ erDiagram
 
 ## API compatibility
 
-External JSON is unchanged:
+Legacy `/v1` JSON is unchanged:
 
 - Word responses remain `{id, content:{word, meanings, synonyms, language}}`
 - Plan PUT still returns `[{at, wordId}, ...]`
 - `GET /v1/me` still returns `{premium, day, zone, used:{additions, reminders}}`
-- Error responses keep empty bodies and the original status codes
+- Legacy error responses keep empty bodies and the original status codes
+
+Versioned additions:
+
+- `POST /v2/register` and `POST /v2/login` bind sessions to devices
+- `/v1/me/devices` lists and manages registered devices
+- `/v2/words` stores multilingual senses; duplicate conflicts return `{code, wordId, deleted}`
+- `POST /v1/register` and `POST /v1/login` fail closed
 
 ## Exception handling
 
-`life.awordlater.shared.exception` owns `ApplicationException`, `BusinessException`, `ErrorCode`, `PersistenceExceptionClassifier`, `PersistenceErrorTranslator`, and `GlobalExceptionHandler`. Controllers do not catch business exceptions. Repositories do not choose HTTP statuses. Known unique constraints map to 409 only for `uq_accounts_email` and `uq_plans_owner_client_plan`. Other persistence failures stay 500. Authentication entry points return empty 401/403 bodies. Details are in `docs/exception-handling.md`. The public endpoint inventory is in `docs/api-contract.md`. Quality gates and CI are in `docs/quality/`.
+`life.awordlater.shared.exception` owns `ApplicationException`, `BusinessException`, `ErrorCode`, `PersistenceExceptionClassifier`, `PersistenceErrorTranslator`, and `GlobalExceptionHandler`. Controllers do not catch business exceptions. Repositories do not choose HTTP statuses. Known unique constraints map to 409 for `uq_accounts_email`, `uq_plans_owner_client_plan`, and classified `uq_words_owner_normalized_pair`. Other persistence failures stay 500. Authentication entry points return empty 401/403 bodies. Details are in `docs/exception-handling.md`. The public endpoint inventory is in `docs/api-contract.md`. Quality gates and CI are in `docs/quality/`.
 
 ## Time
 
-Storage is UTC. Daily quotas use `LocalDate.now(clock.withZone(userZone))`.
+Storage is UTC. Membership-sensitive writes capture one evaluation instant after the account lock. Daily quotas use `LocalDate.ofInstant(evaluatedAt, userZone)` from that instant.
 
 ## Quota locking and reads
 
@@ -147,9 +155,9 @@ Account write locking lives in `AccountLockRepository.lockIfPresent`. `AccountLo
 
 The only secondary words index is `idx_words_owner_updated ON words(owner_id, updated_at DESC)`. There is no standalone `words(owner_id)` index.
 
-`UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. Plan creation reads dictionary identifiers through `WordRepository.findIdsByOwnerId` and does not load `WordEntity` instances or meaning/synonym collections for scheduling.
+`UsageService` validates reminder charges before sorting, locking, or writing. Validated date and count values are copied into immutable `Map.entry` snapshots before the account lock is acquired. After the lock, one evaluation instant resolves membership, local usage date, and charge timestamps. Plan creation reads eligible dictionary identifiers through `VocabularyService.eligiblePlanWordIds` and does not load full word collections for scheduling.
 
-Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `hibernate.default_batch_fetch_size=128`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
+Session authentication loads `AccountPrincipal` through one `sessions`/`accounts` join projection and requires a bound `device_id`. Word listing still loads `WordEntity` rows and fetches meanings and synonyms with `hibernate.default_batch_fetch_size=128`. Hibernate JDBC inserts and updates use batch size 50 with ordered inserts and updates.
 
 Native quota upserts still bypass Hibernate. `currentUsage()` reads counters through a constructor projection so a previously loaded `UsageDailyEntity` cannot return stale counts. `clearAutomatically` stays false, so unrelated managed entities remain managed.
 
@@ -177,6 +185,9 @@ Fresh databases apply:
 16. `V16__associate_payment_coverage_and_purchase_attempts.sql`
 17. `V17__derive_coverage_from_payment_periods.sql`
 18. `V18__drop_accounts_premium.sql`
+19. `V19__create_subscription_renewal_requests.sql`
+20. `V20__create_devices_and_bind_sessions.sql`
+21. `V21__multilingual_vocabulary_and_recycle_bin.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`.
 

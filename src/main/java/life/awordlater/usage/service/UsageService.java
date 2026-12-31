@@ -1,6 +1,7 @@
 package life.awordlater.usage.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +36,9 @@ public class UsageService {
   private final Clock clock;
 
   public UsageResponse currentUsage(AccountPrincipal account) {
-    MembershipSnapshot membership = entitlements.resolve(account.id());
-    LocalDate day = currentUsageDate(account);
+    Instant evaluatedAt = clock.instant();
+    MembershipSnapshot membership = entitlements.resolve(account.id(), evaluatedAt);
+    LocalDate day = usageDate(account, evaluatedAt);
     UsageCountsResponse used =
         usage
             .findCountsByOwnerIdAndUsageDate(account.id(), day)
@@ -48,9 +50,16 @@ public class UsageService {
   public void chargeWordAddition(AccountPrincipal account) {
     validateAmounts(WORD_ADDITION_CHARGE, 0);
     accountLocks.lockRequired(account.id());
-    MembershipSnapshot membership = entitlements.resolve(account.id());
+    Instant evaluatedAt = clock.instant();
+    MembershipSnapshot membership = entitlements.resolve(account.id(), evaluatedAt);
     validateAgainstLimits(membership.limits(), WORD_ADDITION_CHARGE, 0);
-    applyCharge(account, membership.limits(), currentUsageDate(account), WORD_ADDITION_CHARGE, 0);
+    applyCharge(
+        account,
+        membership.limits(),
+        usageDate(account, evaluatedAt),
+        WORD_ADDITION_CHARGE,
+        0,
+        evaluatedAt);
   }
 
   @Transactional
@@ -58,10 +67,11 @@ public class UsageService {
     List<Map.Entry<LocalDate, Integer>> charges = validatedReminderCharges(remindersByDay);
     charges.sort(Map.Entry.comparingByKey());
     accountLocks.lockRequired(account.id());
-    MembershipSnapshot membership = entitlements.resolve(account.id());
+    Instant evaluatedAt = clock.instant();
+    MembershipSnapshot membership = entitlements.resolve(account.id(), evaluatedAt);
     for (Map.Entry<LocalDate, Integer> entry : charges) {
       validateAgainstLimits(membership.limits(), 0, entry.getValue());
-      applyCharge(account, membership.limits(), entry.getKey(), 0, entry.getValue());
+      applyCharge(account, membership.limits(), entry.getKey(), 0, entry.getValue(), evaluatedAt);
     }
   }
 
@@ -86,7 +96,8 @@ public class UsageService {
       MembershipLimits limits,
       LocalDate day,
       int additions,
-      int reminders) {
+      int reminders,
+      Instant evaluatedAt) {
     UsageLimit additionLimit = limits.dailyWordAdditions();
     UsageLimit reminderLimit = limits.dailyScheduledQuestions();
     int updated =
@@ -99,7 +110,7 @@ public class UsageService {
             finiteOrZero(additionLimit),
             reminderLimit.isUnlimited(),
             finiteOrZero(reminderLimit),
-            clock.instant());
+            evaluatedAt);
     if (updated != 1) {
       throw new BusinessException(ErrorCode.DAILY_LIMIT_EXCEEDED);
     }
@@ -131,7 +142,7 @@ public class UsageService {
     return (int) value;
   }
 
-  private LocalDate currentUsageDate(AccountPrincipal account) {
-    return LocalDate.now(clock.withZone(account.zone()));
+  private static LocalDate usageDate(AccountPrincipal account, Instant evaluatedAt) {
+    return LocalDate.ofInstant(evaluatedAt, account.zone());
   }
 }

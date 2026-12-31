@@ -19,10 +19,17 @@ public interface SessionRepository extends JpaRepository<SessionEntity, UUID> {
       from SessionEntity session, AccountEntity account
       where session.tokenDigest = :tokenDigest
         and session.expiresAt > :now
+        and session.deviceId is not null
         and account.id = session.ownerId
       """)
   Optional<ActiveAccountProjection> findActiveAccount(
       @Param("tokenDigest") String tokenDigest, @Param("now") Instant now);
 
   void deleteByTokenDigest(String tokenDigest);
+
+  void deleteByOwnerIdAndDeviceId(UUID ownerId, UUID deviceId);
+
+  Optional<SessionEntity> findByTokenDigest(String tokenDigest);
+
+  boolean existsByDeviceIdAndExpiresAtAfter(UUID deviceId, Instant now);
 }

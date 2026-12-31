@@ -8,8 +8,9 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import life.awordlater.account.dto.request.CredentialsRequest;
-import life.awordlater.account.service.AccountService;
+import life.awordlater.device.dto.request.DeviceRegisterRequest;
+import life.awordlater.device.model.DevicePlatform;
+import life.awordlater.device.service.DeviceService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
@@ -28,13 +29,20 @@ class ConcurrentRegistrationIT {
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
-  @Autowired AccountService accounts;
+  @Autowired DeviceService devices;
   @Autowired JdbcTemplate jdbc;
 
   @Test
   void concurrentDuplicateRegistrationCreatesExactlyOneAccount() throws Exception {
     String email = UUID.randomUUID() + "@Example.org";
-    CredentialsRequest request = new CredentialsRequest(email, UUID.randomUUID().toString(), "UTC");
+    DeviceRegisterRequest request =
+        new DeviceRegisterRequest(
+            email,
+            UUID.randomUUID().toString(),
+            "UTC",
+            UUID.randomUUID(),
+            "Test device",
+            DevicePlatform.IOS);
     var pool = Executors.newFixedThreadPool(8);
     try {
       List<Callable<Outcome>> tasks = new ArrayList<>();
@@ -42,7 +50,7 @@ class ConcurrentRegistrationIT {
         tasks.add(
             () -> {
               try {
-                accounts.register(request);
+                devices.register(request);
                 return Outcome.SUCCESS;
               } catch (BusinessException exception) {
                 assertThat(exception.errorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS);

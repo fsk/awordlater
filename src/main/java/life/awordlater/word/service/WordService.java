@@ -1,5 +1,6 @@
 package life.awordlater.word.service;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import life.awordlater.shared.exception.BusinessException;
@@ -23,9 +24,11 @@ public class WordService {
   private final WordRepository words;
   private final UsageService usage;
   private final WordMapper wordMapper;
+  private final Clock clock;
 
   public List<WordResponse> list(AccountPrincipal account) {
-    return wordMapper.toResponses(words.findByOwnerIdOrderByUpdatedAtDesc(account.id()));
+    return wordMapper.toResponses(
+        words.findByOwnerIdAndDeletedAtIsNullOrderByUpdatedAtDesc(account.id()));
   }
 
   @Transactional
@@ -41,6 +44,9 @@ public class WordService {
         words
             .findByIdAndOwnerId(id, account.id())
             .orElseThrow(() -> new BusinessException(ErrorCode.WORD_NOT_FOUND));
+    if (entity.recycled()) {
+      throw new BusinessException(ErrorCode.WORD_NOT_FOUND);
+    }
     entity.updateContent(
         request.word(), request.language(), request.meanings(), request.synonyms());
     return wordMapper.toResponse(entity);
@@ -48,8 +54,14 @@ public class WordService {
 
   @Transactional
   public void remove(AccountPrincipal account, UUID id) {
-    if (words.deleteByIdAndOwnerId(id, account.id()) == 0) {
+    WordEntity entity =
+        words
+            .findByIdAndOwnerId(id, account.id())
+            .orElseThrow(() -> new BusinessException(ErrorCode.WORD_NOT_FOUND));
+    if (entity.recycled()) {
       throw new BusinessException(ErrorCode.WORD_NOT_FOUND);
     }
+    entity.recycle(clock.instant());
+    words.save(entity);
   }
 }

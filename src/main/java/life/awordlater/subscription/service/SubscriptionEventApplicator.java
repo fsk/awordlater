@@ -46,6 +46,7 @@ public class SubscriptionEventApplicator {
   private final SubscriptionHistoryWriter history;
   private final PaidCoverageReader paidCoverage;
   private final MockPaymentAccess mockPaymentAccess;
+  private final SubscriptionRenewalRequestService renewalRequests;
   private final Clock clock;
 
   @Transactional
@@ -148,7 +149,11 @@ public class SubscriptionEventApplicator {
         || !occupying.getProviderSubscriptionId().equals(event.providerSubscriptionId())) {
       return false;
     }
-    if (!occupying.isAutoRenewEnabled() || occupying.getExpiresAt() == null) {
+    if (occupying.getExpiresAt() == null) {
+      return false;
+    }
+    if (!occupying.isAutoRenewEnabled()
+        && !renewalRequests.authorizedRenewal(occupying.getOwnerId(), event)) {
       return false;
     }
     Instant graceEnd = occupying.getExpiresAt().plus(GRACE);
@@ -231,12 +236,19 @@ public class SubscriptionEventApplicator {
     if (subscription == null) {
       return unresolved(event);
     }
+    boolean authorized = renewalRequests.authorizedRenewal(ownerId, event);
     if (subscription.isLifetime()
         || subscription.getStatus() == SubscriptionStatus.REFUNDED
         || subscription.getStatus() == SubscriptionStatus.REVOKED
         || subscription.getStatus() == SubscriptionStatus.SUPERSEDED
         || subscription.getStatus() == SubscriptionStatus.EXPIRED
-        || !subscription.isAutoRenewEnabled()) {
+        || (!subscription.isAutoRenewEnabled() && !authorized)) {
+      if (authorized && !subscription.isLifetime()) {
+        history.provider(
+            ownerId, subscription.getId(), event, SubscriptionTransactionStatus.APPLIED, now, null);
+        return new EventProcessingResult(
+            EventProcessingOutcome.IGNORED, subscription.getId(), event.providerEventId());
+      }
       return ignored(ownerId, event, now, subscription.getId());
     }
     Instant currentEnd = subscription.getExpiresAt();

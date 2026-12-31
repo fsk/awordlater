@@ -111,6 +111,39 @@ class SubscriptionCoverageQueryMeasurementIT {
   }
 
   @Test
+  void measuresFullyRefundedPaymentCountAcrossHistorySizes() {
+    int previousPrepared = -1;
+    for (int payments : List.of(1, 12, 60, 120, 500)) {
+      History history = history(payments);
+      Instant expiresAt =
+          jdbc.queryForObject(
+              "select expires_at from subscriptions where owner_id = ?",
+              (rs, row) -> rs.getTimestamp(1).toInstant(),
+              history.ownerId());
+      clock.setInstant(expiresAt);
+      SqlStatementCapture capture = sql();
+      capture.clear();
+      long started = System.nanoTime();
+      subscriptions.captureRenewal(history.ownerId());
+      long nanos = System.nanoTime() - started;
+      QueryCounts counts = counts(capture);
+      LOG.info(
+          "MEASURE fullyRefunded payments={} prepared={} paymentSelects={} refundSelects={} nanos={}",
+          payments,
+          counts.prepared(),
+          counts.paymentSelects(),
+          counts.refundSelects(),
+          nanos);
+      assertThat(counts.paymentSelects()).isLessThanOrEqualTo(4);
+      assertThat(counts.refundSelects()).isLessThanOrEqualTo(3);
+      if (previousPrepared >= 0) {
+        assertThat(counts.prepared()).isEqualTo(previousPrepared);
+      }
+      previousPrepared = counts.prepared();
+    }
+  }
+
+  @Test
   void measuresConcurrentIdenticalPurchasePolling() throws Exception {
     measureConcurrentPurchases(2);
     measureConcurrentPurchases(8);

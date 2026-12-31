@@ -57,6 +57,10 @@ Ownership remains 404 for other accounts. Recycle bin must not leak another user
 - Duplicates do not consume quota.
 - Recycle preserves content and history for 30 days.
 
+## Status
+
+IMPLEMENTED for `/v2/words`, recycle, cleanup, and Free/Premium pair rules. Legacy `/v1/words` still writes unclassified rows so existing clients and tests keep a representable contract. Those writes do not select a Free pair.
+
 ## Outstanding decisions
 
-OD-001, OD-004, OD-005, OD-019. Compatibility window for the current `language` field.
+OD-001, OD-004, and OD-019 are implemented as documented working assumptions. OD-005 restore-versus-insert uses the unique classified identity and recycle-bin conflict payload.

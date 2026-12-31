@@ -22,6 +22,7 @@ public class TwoQuerySessionLookup {
   public Optional<AccountPrincipal> findActiveByTokenDigest(String tokenDigest, Instant now) {
     return sessions
         .findByTokenDigestAndExpiresAtAfter(tokenDigest, now)
+        .filter(session -> session.getDeviceId() != null)
         .flatMap(
             session ->
                 accounts

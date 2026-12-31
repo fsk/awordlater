@@ -52,19 +52,35 @@ class ApiContractTest {
             UUID.randomUUID().toString(),
             "zone",
             "UTC");
-    String token = post("/v1/register", user, null, HttpStatus.CREATED).get("token").asText();
-    post("/v1/register", user, null, HttpStatus.CONFLICT);
-    post("/v1/login", user, null, HttpStatus.OK);
+    String installationId = UUID.randomUUID().toString();
+    var registered =
+        post(
+            "/v2/register",
+            life.awordlater.device.DeviceAuthFixtures.register(
+                user.get("email"), user.get("password"), user.get("zone"), installationId),
+            null,
+            HttpStatus.CREATED);
+    String token = registered.get("token").asText();
+    post(
+        "/v2/register",
+        life.awordlater.device.DeviceAuthFixtures.register(
+            user.get("email"), user.get("password"), user.get("zone"), installationId),
+        null,
+        HttpStatus.CONFLICT);
+    post(
+        "/v2/login",
+        life.awordlater.device.DeviceAuthFixtures.login(
+            user.get("email"),
+            user.get("password"),
+            installationId,
+            registered.get("deviceCredential").asText()),
+        null,
+        HttpStatus.OK);
     String other =
         post(
-                "/v1/register",
-                Map.of(
-                    "email",
-                    "x" + user.get("email"),
-                    "password",
-                    user.get("password"),
-                    "zone",
-                    "UTC"),
+                "/v2/register",
+                life.awordlater.device.DeviceAuthFixtures.register(
+                    "x" + user.get("email"), user.get("password")),
                 null,
                 HttpStatus.CREATED)
             .get("token")

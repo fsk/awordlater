@@ -146,4 +146,6 @@ sequenceDiagram
   Usage->>DB: commit
 ```
 
-If Premium expires during the request, the locked resolution uses `Clock` at charge time. Counters are not reset. This sequence remains Phase 8.3 / 8.5 work.
+If Premium expires during the request, the locked resolution uses one evaluation instant captured after the account lock. Counters are not reset.
+
+Renewal commands persist in `subscription_renewal_requests`. The same owner and `command_id` replay the captured billing period. Provider invocation stays outside the database transaction. Cancellation disables only unclaimed automatic charges. A confirmed authorized charge remains recoverable after later cancellation.

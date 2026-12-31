@@ -7,7 +7,7 @@ test -f .env || echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up --build
 ```
 
-Boş bir veritabanında Flyway `V1`–`V18` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir.
+Boş bir veritabanında Flyway `V1`–`V21` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir. Kayıt ve giriş `POST /v2/register` ile `POST /v2/login` üzerinden cihaz bağlar.
 
 Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. Test iki yeni hesap ve örnek kelimeler bırakır. Sadece test ortamında kullanın. Harici PostgreSQL ile çalışırken DB_URL, DB_USER ve DB_PASSWORD vererek `./mvnw spring-boot:run` kullanabilirsiniz. Otomatik doğrulama için `./mvnw clean verify` Testcontainers ile PostgreSQL 17 ayağa kaldırır. Birleşik JaCoCo raporu `target/site/jacoco-merged/` altındadır. CI ve kalite kapıları `docs/quality/` içindedir. Ayrıntılar `docs/architecture.md` içindedir.
 
@@ -15,12 +15,15 @@ Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. 
 
 ## HTTP sözleşmesi
 
-Kök adres http://127.0.0.1:8080/v1. JSON kullanılır. Kayıt ve giriş dışında Authorization başlığında Bearer ve bir boşluk ardından token verin. Token 30 gün geçerli. Cihazda Keychain veya Android Keystore korumalı depoda saklayın.
+Kök adres http://127.0.0.1:8080. JSON kullanılır. Kayıt ve giriş dışında Authorization başlığında Bearer ve bir boşluk ardından token verin. Token 30 gün geçerli. Cihaz kimlik bilgisi Keychain veya Android Keystore korumalı depoda saklanır. `POST /v1/register` ve `POST /v1/login` cihazsız oturum üretmez; 400 döner.
 
 | Metot ve yol | Gövde veya sonuç |
 |---|---|
-| POST /register | {"email":"demo@example.org","password":"sample-pass-123","zone":"Europe/Istanbul"} |
-| POST /login | email ve password. Her iki işlem token döner |
+| POST /v2/register | email, password, zone, installationId, displayName, platform. token, deviceId ve deviceCredential döner |
+| POST /v2/login | email, password, installationId, deviceCredential, displayName, platform |
+| POST /v2/login/replace | selectionToken ve deviceId. Limit dolunca mevcut cihazı değiştirir |
+| GET /v1/me/devices | Cihaz listesi. Sır, özet veya başka hesabın cihazı dönmez |
+| POST /v2/words | word, sourceLanguage, targetLanguage, meanings |
 | POST /logout | Mevcut oturumu kapatır |
 | GET /me | Hesabın yerel tarihi, saat dilimi, premium durumu ve günlük kullanım |
 | POST /words | {"word":"Eventually","meanings":["sonunda","nihayetinde"],"synonyms":["ultimately"],"language":"İngilizce"} |

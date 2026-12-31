@@ -10,8 +10,24 @@ final class RenewalPaymentAttempt {
 
   private RenewalPaymentAttempt() {}
 
+  static String commandIdentity(
+      String providerSubscriptionId, Instant periodEnd, int fullyRefundedPaymentCount) {
+    return hashed(
+        "renew-command:", "rc-", providerSubscriptionId, periodEnd, fullyRefundedPaymentCount);
+  }
+
   static String identity(
       String providerSubscriptionId, Instant periodEnd, int fullyRefundedPaymentCount) {
+    return hashed(
+        "renew-attempt:", "ra-", providerSubscriptionId, periodEnd, fullyRefundedPaymentCount);
+  }
+
+  private static String hashed(
+      String prefix,
+      String tokenPrefix,
+      String providerSubscriptionId,
+      Instant periodEnd,
+      int fullyRefundedPaymentCount) {
     if (fullyRefundedPaymentCount < 0) {
       throw new IllegalArgumentException("fully refunded payment count must not be negative");
     }
@@ -20,9 +36,9 @@ final class RenewalPaymentAttempt {
     String periodKey = periodEnd == null ? "open" : periodEnd.toString();
     UUID operationId =
         UUID.nameUUIDFromBytes(
-            ("renew-attempt:" + subscriptionId + ":" + periodKey + ":" + fullyRefundedPaymentCount)
+            (prefix + subscriptionId + ":" + periodKey + ":" + fullyRefundedPaymentCount)
                 .getBytes(StandardCharsets.UTF_8));
-    String identity = "ra-" + operationId;
+    String identity = tokenPrefix + operationId;
     if (identity.length() > ProviderIdentifier.MAX_LENGTH) {
       throw new IllegalStateException("renewal payment attempt identity exceeds maximum length");
     }

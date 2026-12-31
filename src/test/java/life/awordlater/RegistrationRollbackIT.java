@@ -4,8 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
-import life.awordlater.account.dto.request.CredentialsRequest;
-import life.awordlater.account.service.AccountService;
+import life.awordlater.device.dto.request.DeviceRegisterRequest;
+import life.awordlater.device.model.DevicePlatform;
+import life.awordlater.device.service.DeviceService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
@@ -24,16 +25,16 @@ class RegistrationRollbackIT {
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
-  @Autowired AccountService accounts;
+  @Autowired DeviceService devices;
   @Autowired JdbcTemplate jdbc;
 
   @Test
   void duplicateRegistrationDoesNotLeaveASecondAccountOrSession() {
     String email = UUID.randomUUID() + "@example.org";
-    CredentialsRequest request = new CredentialsRequest(email, UUID.randomUUID().toString(), "UTC");
-    accounts.register(request);
+    DeviceRegisterRequest request = registerRequest(email, "UTC");
+    devices.register(request);
 
-    assertThatThrownBy(() -> accounts.register(request))
+    assertThatThrownBy(() -> devices.register(request))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS);
@@ -54,14 +55,21 @@ class RegistrationRollbackIT {
   @Test
   void invalidZoneDoesNotPersistAnAccount() {
     String email = UUID.randomUUID() + "@example.org";
-    assertThatThrownBy(
-            () ->
-                accounts.register(
-                    new CredentialsRequest(email, UUID.randomUUID().toString(), "Not/AZone")))
+    assertThatThrownBy(() -> devices.register(registerRequest(email, "Not/AZone")))
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.VALIDATION_ERROR);
     assertThat(count("select count(*) from accounts where email = ?", email)).isZero();
+  }
+
+  private static DeviceRegisterRequest registerRequest(String email, String zone) {
+    return new DeviceRegisterRequest(
+        email,
+        UUID.randomUUID().toString(),
+        zone,
+        UUID.randomUUID(),
+        "Test device",
+        DevicePlatform.IOS);
   }
 
   private int count(String sql, String email) {

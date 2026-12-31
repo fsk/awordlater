@@ -188,6 +188,28 @@ class SubscriptionRestartRecoveryIT {
   }
 
   @Test
+  void restartFollowedByReplayOfTheCapturedRenewalCommandDoesNotBuyTheNextPeriod() {
+    UUID ownerId;
+    life.awordlater.subscription.model.RenewalCommand command;
+    try (ConfigurableApplicationContext first = start()) {
+      ownerId = createAccount(first);
+      var subscriptions = first.getBean(SubscriptionService.class);
+      subscriptions.purchase(ownerId, "cmd-" + ownerId, SubscriptionPlan.MONTHLY);
+      Instant expiry = occupyingExpiry(first, ownerId);
+      clock(first).setInstant(expiry);
+      command = subscriptions.captureRenewal(ownerId);
+      subscriptions.renew(command);
+      assertThat(paymentCount(first, ownerId)).isEqualTo(2);
+    }
+    try (ConfigurableApplicationContext second = start()) {
+      clock(second).setInstant(command.expectedPeriodEnd());
+      var replay = second.getBean(SubscriptionService.class).renew(command);
+      assertThat(replay.outcome()).isEqualTo(EventProcessingOutcome.REPLAYED);
+      assertThat(paymentCount(second, ownerId)).isEqualTo(2);
+    }
+  }
+
+  @Test
   void restartAfterEarlyRenewalKeepsThePurchasedFuturePeriod() {
     UUID ownerId;
     Instant februaryStart;

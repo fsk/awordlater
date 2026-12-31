@@ -37,7 +37,14 @@ class FlywaySchemaMigrationIT {
           "usage_daily",
           "subscriptions",
           "subscription_transactions",
-          "subscription_purchase_requests");
+          "subscription_purchase_requests",
+          "subscription_renewal_requests",
+          "devices",
+          "device_selection_tokens",
+          "word_senses",
+          "word_lexical_relations",
+          "word_examples",
+          "account_language_pairs");
 
   private static final Set<String> REQUIRED_CONSTRAINTS =
       Set.of(
@@ -114,7 +121,43 @@ class FlywaySchemaMigrationIT {
           "uq_subscription_purchase_requests_owner_request",
           "fk_subscription_purchase_requests_owner",
           "fk_subscription_purchase_requests_subscription_owner",
-          "ck_subscription_transactions_applied_payment_coverage");
+          "ck_subscription_transactions_applied_payment_coverage",
+          "pk_devices",
+          "uq_devices_owner_id",
+          "fk_devices_owner",
+          "ck_devices_platform",
+          "ck_devices_display_name",
+          "ck_devices_credential_digest",
+          "ck_devices_revoked_after_registered",
+          "fk_sessions_owner_device",
+          "pk_device_selection_tokens",
+          "uq_device_selection_tokens_digest",
+          "fk_device_selection_tokens_owner",
+          "ck_device_selection_tokens_digest",
+          "ck_device_selection_tokens_platform",
+          "ck_device_selection_tokens_display_name",
+          "ck_words_language_pair",
+          "ck_words_normalized_word",
+          "pk_word_senses",
+          "uq_word_senses_word_position",
+          "fk_word_senses_word",
+          "ck_word_senses_position",
+          "ck_word_senses_meaning_not_blank",
+          "pk_word_lexical_relations",
+          "uq_word_lexical_relations_sense_slot",
+          "fk_word_lexical_relations_sense",
+          "ck_word_lexical_relations_type",
+          "ck_word_lexical_relations_side",
+          "ck_word_lexical_relations_position",
+          "ck_word_lexical_relations_text_not_blank",
+          "pk_word_examples",
+          "uq_word_examples_sense_position",
+          "fk_word_examples_sense",
+          "ck_word_examples_position",
+          "ck_word_examples_sentence_not_blank",
+          "pk_account_language_pairs",
+          "fk_account_language_pairs_owner",
+          "ck_account_language_pairs_pair");
 
   private static final Set<String> REQUIRED_INDEXES =
       Set.of(
@@ -148,7 +191,25 @@ class FlywaySchemaMigrationIT {
           "idx_subscription_purchase_requests_owner_status",
           "uq_subscription_transactions_applied_charge",
           "uq_subscription_transactions_applied_refund",
-          "idx_subscription_transactions_paid_coverage");
+          "idx_subscription_transactions_paid_coverage",
+          "pk_devices",
+          "uq_devices_owner_id",
+          "uq_devices_owner_active_installation",
+          "idx_devices_owner_revoked",
+          "idx_sessions_device_id",
+          "pk_device_selection_tokens",
+          "uq_device_selection_tokens_digest",
+          "idx_device_selection_tokens_owner",
+          "uq_words_owner_normalized_pair",
+          "idx_words_owner_deleted_updated",
+          "idx_words_deleted_at",
+          "pk_word_senses",
+          "uq_word_senses_word_position",
+          "pk_word_lexical_relations",
+          "uq_word_lexical_relations_sense_slot",
+          "pk_word_examples",
+          "uq_word_examples_sense_position",
+          "pk_account_language_pairs");
 
   @Container @ServiceConnection
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
@@ -158,14 +219,14 @@ class FlywaySchemaMigrationIT {
   @Autowired Flyway flyway;
 
   @Test
-  void emptyDatabaseAppliesEighteenSuccessfulMigrations() {
+  void emptyDatabaseAppliesTwentyOneSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(18);
+    assertThat(applied).hasSize(21);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-            "17", "18");
+            "17", "18", "19", "20", "21");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -186,7 +247,10 @@ class FlywaySchemaMigrationIT {
             "V15__strengthen_subscription_financial_integrity.sql",
             "V16__associate_payment_coverage_and_purchase_attempts.sql",
             "V17__derive_coverage_from_payment_periods.sql",
-            "V18__drop_accounts_premium.sql");
+            "V18__drop_accounts_premium.sql",
+            "V19__create_subscription_renewal_requests.sql",
+            "V20__create_devices_and_bind_sessions.sql",
+            "V21__multilingual_vocabulary_and_recycle_bin.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -280,7 +344,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
   }
 
   @Test
@@ -296,7 +360,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(18);
+      assertThat(restartedFlyway.info().applied()).hasSize(21);
     }
   }
 

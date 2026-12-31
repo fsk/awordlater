@@ -9,6 +9,7 @@ import life.awordlater.account.mapper.SessionMapper;
 import life.awordlater.account.repository.AccountRepository;
 import life.awordlater.account.repository.SessionRepository;
 import life.awordlater.account.service.SessionAccountLookup;
+import life.awordlater.device.DevicePersistenceFixtures;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.QuotaFixtures;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,9 @@ class SessionLookupEquivalenceIT {
   }
 
   private void insertSession(UUID ownerId, String digest, Instant expiresAt) {
+    UUID deviceId =
+        DevicePersistenceFixtures.insertDevice(jdbc, ownerId, FixedClockConfiguration.NOW);
     transactions.executeWithoutResult(
-        status -> sessions.save(sessionMapper.toEntity(ownerId, digest, expiresAt)));
+        status -> sessions.save(sessionMapper.toEntity(ownerId, digest, expiresAt, deviceId)));
   }
 }

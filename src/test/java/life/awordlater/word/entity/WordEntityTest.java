@@ -66,4 +66,31 @@ class WordEntityTest {
 
     assertThat(entity.getSynonyms()).containsExactly("Later");
   }
+
+  @Test
+  void recycleAndRestorePreserveIdentityAndClassification() {
+    WordEntity entity =
+        WordEntity.builder()
+            .ownerId(UUID.randomUUID())
+            .word("abandon")
+            .language(null)
+            .meanings(List.of("terk etmek"))
+            .synonyms(null)
+            .build();
+    assertThat(entity.classified()).isFalse();
+    entity.classify("abandon", "abandon", "en", "tr");
+    java.time.Instant deletedAt = java.time.Instant.parse("2026-01-15T12:00:00Z");
+
+    entity.recycle(deletedAt);
+    entity.recycle(deletedAt.plusSeconds(10));
+
+    assertThat(entity.recycled()).isTrue();
+    assertThat(entity.getDeletedAt()).isEqualTo(deletedAt);
+    assertThat(entity.classified()).isTrue();
+    assertThat(entity.getMeanings()).containsExactly("terk etmek");
+
+    entity.restore();
+    assertThat(entity.recycled()).isFalse();
+    assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
+  }
 }

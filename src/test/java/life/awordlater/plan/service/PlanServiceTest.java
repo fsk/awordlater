@@ -28,8 +28,12 @@ import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.model.MembershipLimits;
+import life.awordlater.subscription.model.MembershipSnapshot;
+import life.awordlater.subscription.model.UsageLimit;
+import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.repository.WordRepository;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,7 +51,8 @@ class PlanServiceTest {
 
   @Mock AccountLockService accountLocks;
   @Mock PlanRepository plans;
-  @Mock WordRepository words;
+  @Mock VocabularyService vocabulary;
+  @Mock EntitlementService entitlements;
   @Mock UsageService usage;
   @Mock PlanMapper planMapper;
   @Mock ReminderPlanner planner;
@@ -61,7 +66,8 @@ class PlanServiceTest {
         new PlanService(
             accountLocks,
             plans,
-            words,
+            vocabulary,
+            entitlements,
             usage,
             planMapper,
             planner,
@@ -137,7 +143,8 @@ class PlanServiceTest {
   void emptyDictionaryIsRejectedAfterScheduleValidation() {
     when(plans.findByOwnerIdAndClientPlanId(ACCOUNT_ID, CLIENT_PLAN_ID))
         .thenReturn(Optional.empty());
-    when(words.findIdsByOwnerId(ACCOUNT_ID)).thenReturn(List.of());
+    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
+    when(vocabulary.eligiblePlanWordIds(eq(ACCOUNT_ID), any())).thenReturn(List.of());
 
     assertThatThrownBy(
             () ->
@@ -171,7 +178,7 @@ class PlanServiceTest {
 
     assertThat(events).containsExactly(new ReminderEventResponse(start, WORD_ID));
     verify(usage, never()).chargeReminders(any(), any());
-    verify(words, never()).findIdsByOwnerId(any());
+    verify(vocabulary, never()).eligiblePlanWordIds(any(), any());
   }
 
   @Test
@@ -238,7 +245,8 @@ class PlanServiceTest {
 
   private void stubSuccessfulCreate() {
     when(plans.findByOwnerIdAndClientPlanId(eq(ACCOUNT_ID), any())).thenReturn(Optional.empty());
-    when(words.findIdsByOwnerId(ACCOUNT_ID)).thenReturn(List.of(WORD_ID));
+    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
+    when(vocabulary.eligiblePlanWordIds(eq(ACCOUNT_ID), any())).thenReturn(List.of(WORD_ID));
     when(planner.plan(any(), anyInt(), anyInt(), any(), any()))
         .thenReturn(
             new ReminderPlanner.Schedule(
@@ -264,6 +272,20 @@ class PlanServiceTest {
                       event -> new ReminderEventResponse(event.getScheduledAt(), event.getWordId()))
                   .toList();
             });
+  }
+
+  private static MembershipSnapshot freeSnapshot() {
+    UsageLimit limited = UsageLimit.limited(10);
+    return MembershipSnapshot.free(
+        new MembershipLimits(
+            limited,
+            limited,
+            UsageLimit.limited(0),
+            UsageLimit.limited(1),
+            UsageLimit.limited(1),
+            UsageLimit.limited(1),
+            List.of(10),
+            10));
   }
 
   private void assertValidation(PlanRequest request) {

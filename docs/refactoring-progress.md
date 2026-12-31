@@ -58,7 +58,10 @@ The project has never been deployed. Development continues on a clean schema.
 | 8.4.3 Subscription coverage model | COMPLETED | V17 payment-period coverage, disconnected periods, grace isolation, expired and superseded refunds, and R50–R59. Public API still used `accounts.premium` at that phase. |
 | 8.4.4 Final subscription corrections | COMPLETED | R60–R65: refunded-period repurchase identity, effective plan validation, stronger concurrency assertions, two-context restart recovery, mutation scope, and removal of `grantsPremiumAt`. |
 | 8.5 Membership integration | COMPLETED | `EntitlementService` owns `/v1/me` and quotas. V18 drops `accounts.premium`. Authentication principal no longer carries Premium. |
-| 8.6 Concurrency and regression verification | COMPLETED | Membership transition, quota concurrency, authorization, mock isolation, SQL measurement, and invariant suites. Phase 8.7 is not started. |
+| 8.6 Concurrency and regression verification | COMPLETED | Membership transition, quota concurrency, authorization, mock isolation, SQL measurement, and invariant suites. |
+| 8.7 Final membership stabilization | COMPLETED | R66–R71. Independent daily quotas, durable renewal commands, confirmed-charge preservation after cancellation, focused refund queries, and consistent evaluation time. |
+| 9 Device and session management | COMPLETED | V20 devices, installation credentials, Free 1 / Premium 3 limits, v2 login, selection tokens, and downgrade retain. |
+| 10 Multilingual vocabulary | COMPLETED | V21 senses, lexical relations, examples, BCP 47 pairs, recycle bin, and `/v2/words`. |
 
 ## Phase 3.1 review findings
 

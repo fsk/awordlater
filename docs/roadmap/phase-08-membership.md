@@ -36,8 +36,8 @@ Every implementation subphase must remain independently buildable and testable. 
 | 8.4.2 | Subscription financial consistency and concurrency hardening | IMPLEMENTED. Period-aware refunds, paid plan transitions, purchase attempt fencing, and financial event equivalence. Public API remains unchanged until Phase 8.5 |
 | 8.4.4 | Final subscription corrections R60–R65 | IMPLEMENTED. Repurchase identity, effective plan validation, restart recovery, and entitlement-method cleanup |
 | 8.5 | API integration, remaining service migration, drop `accounts.premium` | IMPLEMENTED. Public contract preserved; V18 drops the column; `EntitlementService` owns `/v1/me` and quotas |
-| 8.6 | Concurrency, idempotency, security, and regression verification | IMPLEMENTED. Additional suites on the completed Phase 8 behavior. Phase 8.7 is not started |
-| 8.7 | Final architecture review, quality verification, documentation | Not started. `./mvnw clean verify` and documentation consistency |
+| 8.6 | Concurrency, idempotency, security, and regression verification | IMPLEMENTED. Additional suites on the completed Phase 8 behavior. |
+| 8.7 | Final architecture review, quality verification, documentation | IMPLEMENTED. R66–R71: independent quotas, stable renewal commands, cancellation versus confirmed payment, deterministic renewal tests, focused refund queries, and a single post-lock evaluation instant. |
 
 ### Column-drop sequencing
 

@@ -76,6 +76,30 @@ public interface SubscriptionTransactionRepository
 
   @org.springframework.data.jpa.repository.Query(
       """
+      select new life.awordlater.subscription.repository.PaymentCoverageProjection(
+          payment.id,
+          payment.coverageStartAt,
+          payment.coverageEndAt,
+          payment.purchasedPlan,
+          payment.amount)
+      from SubscriptionTransactionEntity payment
+      where payment.subscriptionId = :subscriptionId
+        and payment.status = life.awordlater.subscription.model.SubscriptionTransactionStatus.APPLIED
+        and payment.eventType in :eventTypes
+        and payment.coverageStartAt = :coverageStart
+        and payment.coverageEndAt = :coverageEnd
+      """)
+  java.util.List<PaymentCoverageProjection> findAppliedPaymentCoveragesForPeriod(
+      @org.springframework.data.repository.query.Param("subscriptionId") UUID subscriptionId,
+      @org.springframework.data.repository.query.Param("eventTypes")
+          Collection<SubscriptionEventType> eventTypes,
+      @org.springframework.data.repository.query.Param("coverageStart")
+          java.time.Instant coverageStart,
+      @org.springframework.data.repository.query.Param("coverageEnd")
+          java.time.Instant coverageEnd);
+
+  @org.springframework.data.jpa.repository.Query(
+      """
       select new life.awordlater.subscription.repository.RefundTotalProjection(
           refund.originalTransactionId,
           coalesce(sum(refund.amount), 0))

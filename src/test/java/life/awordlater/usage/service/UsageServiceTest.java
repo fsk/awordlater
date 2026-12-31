@@ -67,6 +67,7 @@ class UsageServiceTest {
             entitlements,
             Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneId.of("UTC")));
     freeUtc = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"));
+    lenient().when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
     lenient().when(entitlements.resolve(ACCOUNT_ID)).thenReturn(freeSnapshot());
   }
 
@@ -239,7 +240,7 @@ class UsageServiceTest {
 
   @Test
   void premiumAccountMayExceedFreeLimit() {
-    when(entitlements.resolve(ACCOUNT_ID)).thenReturn(premiumSnapshot());
+    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(premiumSnapshot());
     when(usage.charge(any(), any(), anyInt(), anyInt(), eq(true), eq(0), eq(true), eq(0), any()))
         .thenReturn(1);
 
@@ -272,7 +273,7 @@ class UsageServiceTest {
             eq(DAILY_LIMIT),
             any());
     verify(accountLocks, times(1)).lockRequired(ACCOUNT_ID);
-    verify(entitlements, times(1)).resolve(ACCOUNT_ID);
+    verify(entitlements, times(1)).resolve(eq(ACCOUNT_ID), any());
     assertThat(days.getAllValues())
         .containsExactly(
             LocalDate.parse("2026-12-27"),

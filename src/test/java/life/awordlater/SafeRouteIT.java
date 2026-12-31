@@ -95,13 +95,8 @@ class SafeRouteIT {
     MvcResult registered =
         mvc.perform(
                 postJson(
-                    Map.of(
-                        "email",
-                        UUID.randomUUID() + "@example.org",
-                        "password",
-                        "route-password-1",
-                        "zone",
-                        "UTC")))
+                    life.awordlater.device.DeviceAuthFixtures.register(
+                        UUID.randomUUID() + "@example.org", "route-password-1")))
             .andExpect(status().isCreated())
             .andReturn();
     return mapper.readTree(registered.getResponse().getContentAsString()).get("token").asText();
@@ -109,7 +104,7 @@ class SafeRouteIT {
 
   private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder postJson(
       Map<String, String> body) throws Exception {
-    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/register")
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v2/register")
         .contentType(MediaType.APPLICATION_JSON)
         .content(mapper.writeValueAsString(body));
   }

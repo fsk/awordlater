@@ -5,11 +5,17 @@
 IMPLEMENTED:
 
 - One personal word collection per account.
-- Fields: `word`, `meanings`, optional `synonyms`, optional free-text `language`.
-- `synonyms: null` remains distinct from `[]` via `synonyms_specified`.
-- Delete is permanent and does not refund the daily addition quota.
-- No uniqueness on word text. Duplicate words can be stored.
-- No antonyms, example sentences, source/target languages, recycle bin, or learned flag.
+- `/v2/words` stores source language, target language, ordered senses, sense-level synonyms and antonyms, and examples.
+- `/v1/words` remains for unclassified legacy rows. `synonyms: null` stays distinct from `[]` via `synonyms_specified`.
+- Delete recycles the entry for 30 days and does not refund the daily addition quota.
+- Classified duplicates are unique per owner, normalized word, and language pair.
+- Historical rows keep null source/target languages. Migration does not invent `en`/`tr`.
+
+Working assumptions, not owner-approved product decisions:
+
+- OD-001: NFC, Unicode whitespace collapse, and source-language `Locale` lowercasing. Accents are preserved. Turkish `I`/`İ` use the Turkish locale.
+- OD-004: `/v2/words` duplicate conflicts return `{code, wordId, deleted}`. Legacy `/v1` errors stay empty.
+- OD-019: a Free pair is selected on the first successful `/v2/words` insert.
 
 ## Collection model
 
@@ -51,7 +57,7 @@ PREMIUM DOWNGRADE (APPROVED):
 - Locked vocabulary is excluded from challenge eligibility.
 - Reactivating Premium unlocks previously locked vocabulary.
 
-OPEN (OD-019): when the Free language pair is first selected.
+Working assumption for OD-019: the Free pair is selected on the first successful classified insert and stays fixed after recycle or permanent delete.
 
 ## Entry content
 
@@ -87,7 +93,7 @@ Do not use indiscriminate accent removal or universal lowercase conversion witho
 
 Database constraints remain the final protection against concurrent duplicate creation.
 
-OPEN (OD-004): exact duplicate response payload. Current public errors have empty bodies.
+Working assumption for OD-004: `/v2/words` returns HTTP 409 with `WORD_ALREADY_EXISTS` or `WORD_IN_RECYCLE_BIN`. Legacy `/v1` bodies stay empty.
 
 ## Recycle bin
 
@@ -107,8 +113,6 @@ Restoring:
 
 When adding a word that already exists in the recycle bin: offer restoration; do not create another duplicate.
 
-Permanent deletion: users may explicitly permanently delete recycled entries. Entries are automatically permanently deleted after 30 days. A future Spring Scheduler cleanup process will handle expiration. Cleanup jobs are not implemented in this documentation phase.
+Permanent deletion: users may explicitly permanently delete recycled entries. Entries become eligible for automatic permanent deletion when `deleted_at <= now - 30 days`. Cleanup uses bounded `FOR UPDATE SKIP LOCKED` batches and the injected `Clock`. Tests disable the scheduler with `awordlater.recycle.enabled=false`.
 
-Transactional and concurrency considerations: restore versus insert, restore versus permanent delete, and quota charging must be atomic with the vocabulary mutation. See OD-005.
-
-Current IMPLEMENTED delete remains a hard delete until Phase 10.
+Restore of a locked Free pair is rejected with `LANGUAGE_PAIR_REJECTED`. Recycled locked vocabulary stays stored.

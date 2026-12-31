@@ -1,6 +1,7 @@
 package life.awordlater.shared.security;
 
 import life.awordlater.shared.configuration.properties.SecurityProperties;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -25,6 +27,7 @@ public class SecurityConfig {
   SecurityFilterChain securityFilterChain(
       HttpSecurity http,
       BearerTokenFilter bearerTokenFilter,
+      @Qualifier("deviceAccessFilter") OncePerRequestFilter deviceAccessFilter,
       EmptyAuthenticationEntryPoint authenticationEntryPoint,
       EmptyAccessDeniedHandler accessDeniedHandler)
       throws Exception {
@@ -38,9 +41,16 @@ public class SecurityConfig {
             auth ->
                 auth.requestMatchers("/error")
                     .permitAll()
-                    .requestMatchers(HttpMethod.POST, "/v1/register", "/v1/login", "/v1/logout")
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/v1/register",
+                        "/v1/login",
+                        "/v1/logout",
+                        "/v2/register",
+                        "/v2/login",
+                        "/v2/login/replace")
                     .permitAll()
-                    .requestMatchers("/v1/**")
+                    .requestMatchers("/v1/**", "/v2/**")
                     .authenticated()
                     .anyRequest()
                     .denyAll())
@@ -50,6 +60,7 @@ public class SecurityConfig {
                     .authenticationEntryPoint(authenticationEntryPoint)
                     .accessDeniedHandler(accessDeniedHandler))
         .addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterAfter(deviceAccessFilter, BearerTokenFilter.class)
         .cors(Customizer.withDefaults())
         .build();
   }

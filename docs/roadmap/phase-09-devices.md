@@ -56,6 +56,10 @@ Do not trust hardware IDs. Separate device identity from credentials. Revoke ser
 - User chooses which device to remove.
 - Vocabulary is preserved on downgrade.
 
+## Status
+
+IMPLEMENTED. V20 binds sessions to devices. `/v2/register` and `/v2/login` issue device-bound sessions. `/v1/register` and `/v1/login` fail closed.
+
 ## Outstanding decisions
 
-OD-006 incomplete selection behavior. Hardware identifier policy.
+OD-006 remains a working assumption: over-limit accounts must retain one device before ordinary access resumes. Hardware identifiers are not used.

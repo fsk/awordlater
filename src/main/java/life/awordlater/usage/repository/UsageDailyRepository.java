@@ -42,8 +42,16 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
             where :additionCount >= 0
               and :reminderCount >= 0
               and (:additionCount > 0 or :reminderCount > 0)
-              and (:unlimitedAdditions or :additionCount <= :additionLimit)
-              and (:unlimitedReminders or :reminderCount <= :reminderLimit)
+              and (
+                :additionCount = 0
+                or :unlimitedAdditions
+                or :additionCount <= :additionLimit
+              )
+              and (
+                :reminderCount = 0
+                or :unlimitedReminders
+                or :reminderCount <= :reminderLimit
+              )
             on conflict (owner_id, usage_date) do update set
                 addition_count = usage_daily.addition_count + excluded.addition_count,
                 reminder_count = usage_daily.reminder_count + excluded.reminder_count,
@@ -51,11 +59,13 @@ public interface UsageDailyRepository extends JpaRepository<UsageDailyEntity, UU
             where excluded.addition_count >= 0
               and excluded.reminder_count >= 0
               and (
-                :unlimitedAdditions
+                excluded.addition_count = 0
+                or :unlimitedAdditions
                 or usage_daily.addition_count + excluded.addition_count <= :additionLimit
               )
               and (
-                :unlimitedReminders
+                excluded.reminder_count = 0
+                or :unlimitedReminders
                 or usage_daily.reminder_count + excluded.reminder_count <= :reminderLimit
               )
             """,

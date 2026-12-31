@@ -18,8 +18,9 @@ import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
-import life.awordlater.word.repository.WordRepository;
+import life.awordlater.word.service.VocabularyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,7 +37,8 @@ class PlanScheduleRulesTest {
 
   @Mock AccountLockService accountLocks;
   @Mock PlanRepository plans;
-  @Mock WordRepository words;
+  @Mock VocabularyService vocabulary;
+  @Mock EntitlementService entitlements;
   @Mock UsageService usage;
   @Mock PlanMapper planMapper;
   @Mock ReminderPlanner planner;
@@ -50,7 +52,8 @@ class PlanScheduleRulesTest {
         new PlanService(
             accountLocks,
             plans,
-            words,
+            vocabulary,
+            entitlements,
             usage,
             planMapper,
             planner,

@@ -10,8 +10,8 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Daily word additions | 10 | Unlimited | IMPLEMENTED: `UsageService` charges from `MembershipSnapshot` limits. Free is 10/day. Premium is unlimited and still records usage. |
 | Daily vocabulary questions | 10 | Unlimited | IMPLEMENTED as 10 reminder charges/day, not questions |
 | Personal vocabulary | Single | Single | IMPLEMENTED |
-| Language pairs | 1 | Unlimited | Not implemented; optional free-text `language` |
-| Active devices | 1 | 3 | Not implemented; sessions are not device-bound |
+| Language pairs | 1 | Unlimited | IMPLEMENTED on `/v2/words`. Legacy `/v1/words` still accepts unclassified free-text `language`. |
+| Active devices | 1 | 3 | IMPLEMENTED. Sessions bind to registered devices. |
 | Daily challenge default target | 10 | 10 | Not implemented |
 | Configurable challenge target | No | Yes | Not implemented |
 | Application restriction limit | 1 | 3 | Not implemented |
@@ -22,7 +22,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Offline learning | No | Yes | Not implemented |
 | Pronunciation | Yes | Yes | Not implemented; native TTS planned |
 | Learned word management | Yes | Yes | Not implemented |
-| Recycle bin | Yes | Yes | Not implemented; delete is permanent |
+| Recycle bin | Yes | Yes | IMPLEMENTED: 30-day recycle, restore, permanent delete, and scheduled cleanup |
 | Advertisements | No | No | IMPLEMENTED as absence of ads |
 
 Premium products MONTHLY, YEARLY, and LIFETIME share this Premium column. Offline authorization duration differs by product; see [offline-learning.md](offline-learning.md).

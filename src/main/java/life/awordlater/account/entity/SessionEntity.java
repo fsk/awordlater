@@ -26,10 +26,14 @@ public class SessionEntity extends AuditableEntity {
   @Column(name = "expires_at", nullable = false)
   private Instant expiresAt;
 
+  @Column(name = "device_id")
+  private UUID deviceId;
+
   @Builder
-  private SessionEntity(String tokenDigest, UUID ownerId, Instant expiresAt) {
+  private SessionEntity(String tokenDigest, UUID ownerId, Instant expiresAt, UUID deviceId) {
     this.tokenDigest = tokenDigest;
     this.ownerId = ownerId;
     this.expiresAt = expiresAt;
+    this.deviceId = deviceId;
   }
 }

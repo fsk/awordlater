@@ -49,4 +49,15 @@ class RenewalPaymentAttemptTest {
     assertThat(openEnded).isNotEqualTo(monthly);
     assertThat(monthly).startsWith("ra-");
   }
+
+  @Test
+  void commandIdentityIsStableAndDistinctFromPaymentAttemptIdentity() {
+    String command = RenewalPaymentAttempt.commandIdentity("ps-1", PERIOD_END, 0);
+    String retry = RenewalPaymentAttempt.commandIdentity("ps-1", PERIOD_END, 0);
+    String attempt = RenewalPaymentAttempt.identity("ps-1", PERIOD_END, 0);
+
+    assertThat(command).isEqualTo(retry);
+    assertThat(command).startsWith("rc-");
+    assertThat(command).isNotEqualTo(attempt);
+  }
 }
