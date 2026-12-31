@@ -1,6 +1,6 @@
 # Subscription architecture
 
-Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. Phase 8.3 implemented EntitlementService. SubscriptionService, mock payment, REST endpoints, and `accounts.premium` removal remain later phases.
+Phase 8.1 designed this directory. Phase 8.2 implemented the persistence foundation. Phase 8.3 implemented EntitlementService. Phase 8.4 through 8.4.3 implemented mock lifecycle, financial consistency, and payment-period coverage. REST endpoints and `accounts.premium` removal remain Phase 8.5.
 
 This directory is the implementation guide for membership, subscriptions, entitlements, mock payment, and the clean removal of `accounts.premium`. Product rules remain in [../../product/membership-and-subscriptions.md](../../product/membership-and-subscriptions.md). Persistence tables, entities, and repositories now exist. Do not treat later-phase services as implemented.
 

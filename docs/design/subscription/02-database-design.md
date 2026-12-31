@@ -2,7 +2,7 @@
 
 Status: IMPLEMENTED for Phase 8.2 persistence, Phase 8.3 integrity corrections, Phase 8.4 lifecycle integrity, and Phase 8.4.1 financial integrity. `accounts.premium` removal remains Phase 8.5.
 
-Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. Phase 8.4.1 added V15. Phase 8.4.2 added V16. V1–V15 remain unchanged.
+Highest previously applied migration: `V9__create_indexes.sql`. Phase 8.2 added V10–V12. Phase 8.3 added V13. Phase 8.4 added V14. Phase 8.4.1 added V15. Phase 8.4.2 added V16. Phase 8.4.3 added V17. V1–V16 remain unchanged.
 
 Subscriptions, immutable transaction history, and purchase-request identity are persisted. No catalog, membership, or entitlement table is required.
 
@@ -22,13 +22,14 @@ Use `owner_id` for the account foreign key. Current tables already use `owner_id
 | `status` | `varchar(16)` | `SubscriptionStatus` | no | Lifecycle |
 | `provider` | `varchar(16)` | `SubscriptionProvider` | no | MOCK |
 | `provider_subscription_id` | `varchar(128)` | `String` | yes | Provider subscription identity |
-| `started_at` | `timestamptz` | `Instant` | no | Inclusive validity start |
-| `expires_at` | `timestamptz` | `Instant` | yes | Exclusive paid-period end; null for Lifetime |
+| `started_at` | `timestamptz` | `Instant` | no | Lifecycle envelope start; not an entitlement source |
+| `expires_at` | `timestamptz` | `Instant` | yes | Lifecycle envelope end; null for Lifetime |
 | `auto_renew_enabled` | `boolean` | `boolean` | no | Renewal preference |
 | `cancelled_at` | `timestamptz` | `Instant` | yes | When auto-renew was disabled |
 | `grace_period_until` | `timestamptz` | `Instant` | yes | Exclusive grace end |
 | `pending_plan` | `varchar(16)` | `SubscriptionPlan` | yes | Monthly↔Yearly target |
 | `pending_plan_effective_at` | `timestamptz` | `Instant` | yes | When pending plan applies |
+| `pending_plan_confirmed` | `boolean` | `boolean` | no | True after a paid future plan period is recorded |
 | `revoked_at` | `timestamptz` | `Instant` | yes | Revocation instant |
 | `refunded_at` | `timestamptz` | `Instant` | yes | Full-refund instant |
 | `billing_anchor_at` | `timestamptz` | `Instant` | no | Original mock billing anniversary |
@@ -91,6 +92,10 @@ CHECK constraints use explicit `IS NULL` / `IS NOT NULL` so PostgreSQL three-val
 | `currency` | `varchar(3)` | `String` | yes | Three uppercase letters |
 | `occurred_at` | `timestamptz` | `Instant` | no | Provider or internal event time |
 | `recorded_at` | `timestamptz` | `Instant` | no | Application record time |
+| `coverage_start_at` | `timestamptz` | `Instant` | yes | Inclusive paid-period start on applied payments |
+| `coverage_end_at` | `timestamptz` | `Instant` | yes | Exclusive paid-period end; null for Lifetime |
+| `purchased_plan` | `varchar(16)` | `SubscriptionPlan` | yes | Plan purchased by that payment |
+| `original_transaction_id` | `uuid` | `UUID` | yes | Original payment for a refund |
 
 `event_origin` distinguishes verified external provider events from future internally generated lifecycle rows. Internal rows must not fabricate a provider event id. This is not an event-sourcing architecture.
 
@@ -138,6 +143,7 @@ Phase 8.2 implements the column, format check, Java format validation, and the c
 - Partial unique `uq_subscription_transactions_provider_event` on (`provider`, `provider_event_id`) where `provider_event_id is not null`
 - Origin, event type, status, fingerprint, amount/currency, non-negative amount, and currency format checks
 - `ck_subscription_transactions_subscription_required` allows a null `subscription_id` only for `PURCHASE_FAILED` or history status `FAILED` / `IGNORED`
+- `ck_subscription_transactions_applied_payment_coverage` requires reconstructable coverage on every applied purchase, renewal, and lifetime activation
 
 Independent foreign keys on `owner_id` and `subscription_id` would not prove that a history row belongs to the subscription owner. The composite key does. Including `provider` prevents a history row from claiming a different provider than its subscription. The unique constraint `uq_subscriptions_owner_id_provider` is the supporting parent key. V13 removed redundant `uq_subscriptions_owner_id`; primary-key lookup already identifies a subscription row.
 
@@ -163,6 +169,7 @@ Do not unique `provider_transaction_id` globally. A purchase, partial refund, an
 | `idx_subscription_purchase_requests_owner_status` | (`owner_id`, `status`) | In-flight purchase lookup |
 | `uq_subscription_transactions_applied_charge` | (`provider`, `provider_transaction_id`) where APPLIED purchase, Lifetime, or renewal success | One applied financial charge per provider transaction |
 | `uq_subscription_transactions_applied_refund` | (`provider`, `provider_transaction_id`) where APPLIED full or partial refund | One applied refund operation per provider refund transaction |
+| `idx_subscription_transactions_paid_coverage` | (`subscription_id`, `coverage_start_at`, `coverage_end_at`) where APPLIED payment | Covering-period and remaining-coverage lookup |
 
 No speculative performance indexes were added. The extra unique parent key is the cost of composite ownership integrity.
 
@@ -195,6 +202,7 @@ Operational tables still cascade from `accounts`. Subscription ownership and his
 | V14 | `V14__subscription_lifecycle_integrity.sql` | 8.4 | Billing anchor, replacement link, refund original reference, purchase-request identity |
 | V15 | `V15__strengthen_subscription_financial_integrity.sql` | 8.4.1 | Current billing period, purchase reservation recovery, applied charge and refund uniqueness |
 | V16 | `V16__associate_payment_coverage_and_purchase_attempts.sql` | 8.4.2 | Payment coverage, confirmed pending plans, purchase attempt fencing, unpaid coverage gaps |
-| V17 | `V17__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
+| V17 | `V17__derive_coverage_from_payment_periods.sql` | 8.4.3 | Require reconstructable payment coverage, drop obsolete gap columns, add paid-coverage lookup index |
+| V18 | `V18__drop_accounts_premium.sql` | 8.5 | Drop `accounts.premium` after code migration. Not created yet. |
 
 No `IF NOT EXISTS`. V16 backfills only coverage that can be joined from a completed purchase request, or from a subscription that has no later renewal. Renewal periods that cannot be reconstructed stay null. Attempt identifiers are generated for existing purchase requests. Hibernate `ddl-auto: validate` succeeds with `AccountEntity.premium` still mapped.

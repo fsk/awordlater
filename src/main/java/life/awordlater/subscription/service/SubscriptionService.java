@@ -85,9 +85,16 @@ public class SubscriptionService {
       UUID attemptId = stored.getAttemptId();
       PurchaseClaimResult claim = purchaseRequests.claim(ownerId, requestId, attemptId);
       if (claim == PurchaseClaimResult.REJECTED) {
-        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
-      }
-      if (claim == PurchaseClaimResult.ALREADY_CLAIMED) {
+        stored = purchaseRequests.awaitCharge(ownerId, requestId);
+        if (stored.getStatus() == PurchaseRequestStatus.COMPLETED) {
+          return purchaseRequests.completedReplay(stored);
+        }
+        if (stored.getStatus() != PurchaseRequestStatus.CHARGED
+            && stored.getStatus() != PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+          throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+        }
+        event = stored.chargedEvent();
+      } else if (claim == PurchaseClaimResult.ALREADY_CLAIMED) {
         stored = awaitChargedRequest(ownerId, requestId);
         event = stored.chargedEvent();
       } else {
@@ -267,7 +274,9 @@ public class SubscriptionService {
     accountLocks.lockRequired(ownerId);
     Instant now = clock.instant();
     SubscriptionEntity occupying = requireOccupying(ownerId);
-    if (occupying.isLifetime() || occupying.isExpiredAt(now) || !occupying.grantsPremiumAt(now)) {
+    if (occupying.isLifetime()
+        || occupying.isExpiredAt(now)
+        || !occupying.occupiesEntitlementSlot()) {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
     if (occupying.isAutoRenewEnabled()) {
@@ -357,7 +366,12 @@ public class SubscriptionService {
 
   private SubscriptionPurchaseRequestEntity awaitChargedRequest(UUID ownerId, String requestId) {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    long delayNanos = TimeUnit.MILLISECONDS.toNanos(10);
+    long maxDelayNanos = TimeUnit.MILLISECONDS.toNanos(100);
     while (System.nanoTime() < deadline) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
       SubscriptionPurchaseRequestEntity stored = purchaseRequests.awaitCharge(ownerId, requestId);
       if (stored.getStatus() == PurchaseRequestStatus.CHARGED
           || stored.getStatus() == PurchaseRequestStatus.COMPLETED
@@ -367,7 +381,14 @@ public class SubscriptionService {
       if (stored.getStatus() != PurchaseRequestStatus.ACCEPTED) {
         throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
       }
-      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+      LockSupport.parkNanos(delayNanos);
+      delayNanos = Math.min(delayNanos * 2, maxDelayNanos);
+    }
+    SubscriptionPurchaseRequestEntity stored = purchaseRequests.awaitCharge(ownerId, requestId);
+    if (stored.getStatus() == PurchaseRequestStatus.CHARGED
+        || stored.getStatus() == PurchaseRequestStatus.COMPLETED
+        || stored.getStatus() == PurchaseRequestStatus.RECONCILIATION_REQUIRED) {
+      return stored;
     }
     throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
   }

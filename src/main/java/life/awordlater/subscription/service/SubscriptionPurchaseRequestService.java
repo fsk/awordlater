@@ -124,10 +124,11 @@ public class SubscriptionPurchaseRequestService {
             });
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   public SubscriptionPurchaseRequestEntity awaitCharge(UUID ownerId, String requestId) {
-    accountLocks.lockRequired(ownerId);
-    return requireLocked(ownerId, requestId);
+    return purchaseRequests
+        .findByOwnerIdAndRequestId(ownerId, requestId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
   }
 
   public EventProcessingResult completedReplay(SubscriptionPurchaseRequestEntity stored) {

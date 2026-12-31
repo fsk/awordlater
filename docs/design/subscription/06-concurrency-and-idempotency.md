@@ -27,6 +27,8 @@ Always lock the account first. Then load occupying subscription rows for that ow
 
 Provider verification happens before the write transaction, or in a short read. The write transaction then re-checks idempotency and state.
 
+A caller that loses a purchase claim waits with a read-only status lookup. The wait does not acquire the account write lock and does not keep a transaction open. The deadline is monotonic and bounded. Waiting uses exponential backoff from 10 ms to 100 ms. A timeout does not call the payment provider again. If the claim is rejected because the winner already recorded `COMPLETED`, `CHARGED`, or `RECONCILIATION_REQUIRED`, the waiter replays that stored result.
+
 ## Deduplication source of truth
 
 `uq_subscription_transactions_provider_event` on (`provider`, `provider_event_id`) is the final guarantee.

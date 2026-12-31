@@ -52,7 +52,9 @@ final class FinancialEquivalencePolicy {
               || event.providerSubscriptionId() == null
               || event.plan() == null
               || event.amount() == null
-              || event.currency() == null;
+              || event.currency() == null
+              || event.periodStart() == null
+              || event.periodEnd() != null;
       case REFUND_FULL, REFUND_PARTIAL ->
           event.providerTransactionId() == null || event.originalProviderTransactionId() == null;
       default -> false;

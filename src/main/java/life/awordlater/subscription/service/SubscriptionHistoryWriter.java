@@ -45,7 +45,7 @@ class SubscriptionHistoryWriter {
             .recordedAt(recordedAt)
             .originalTransactionId(originalTransactionId)
             .originalProviderTransactionId(event.originalProviderTransactionId())
-            .coverageStartAt(event.periodStart())
+            .coverageStartAt(coverageStart(event))
             .coverageEndAt(event.periodEnd())
             .purchasedPlan(event.plan())
             .providerSubscriptionId(event.providerSubscriptionId())
@@ -85,6 +85,14 @@ class SubscriptionHistoryWriter {
             .occurredAt(occurredAt)
             .recordedAt(recordedAt)
             .build());
+  }
+
+  private static Instant coverageStart(VerifiedPaymentEvent event) {
+    if (event.eventType() == SubscriptionEventType.LIFETIME_ACTIVATED
+        && event.periodStart() == null) {
+      return event.occurredAt();
+    }
+    return event.periodStart();
   }
 
   SubscriptionTransactionEntity refund(

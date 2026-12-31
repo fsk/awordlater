@@ -471,6 +471,8 @@
                                 <param>life.awordlater.subscription.service.PurchaseEligibilityPolicy</param>
                                 <param>life.awordlater.subscription.service.RefundAccountingPolicy</param>
                                 <param>life.awordlater.subscription.service.PaymentCoveragePolicy</param>
+                                <param>life.awordlater.subscription.service.PaymentCoverage</param>
+                                <param>life.awordlater.subscription.service.PaidCoverageReader</param>
                                 <param>life.awordlater.subscription.service.FinancialEquivalencePolicy</param>
                                 <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
                                 <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>

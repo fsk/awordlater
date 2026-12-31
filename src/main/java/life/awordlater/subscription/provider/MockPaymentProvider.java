@@ -57,7 +57,7 @@ public class MockPaymentProvider implements PaymentProvider {
               request.plan() == SubscriptionPlan.LIFETIME
                   ? null
                   : MockBillingCalendar.firstPeriodEnd(request.plan(), occurredAt);
-          Instant periodStart = request.plan() == SubscriptionPlan.LIFETIME ? null : occurredAt;
+          Instant periodStart = occurredAt;
           VerifiedPaymentEvent created =
               event(
                   identifier("pe", reservationId),

@@ -52,7 +52,7 @@ public interface PaymentProvider {
 }
 ```
 
-User HTTP requests are not payment proof. A client may request cancel, resume, or plan change. Only a verified provider event, or an explicitly enabled mock simulation, may activate Premium.
+Applied purchase, renewal, and lifetime events persist coverage bounds. Refunds attach to the original payment. Entitlement reads those periods. User HTTP requests are not payment proof. A client may request cancel, resume, or plan change. Only a verified provider event, or an explicitly enabled mock simulation, may activate Premium.
 
 ## Provider-neutral event
 

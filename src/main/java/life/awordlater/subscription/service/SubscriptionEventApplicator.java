@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -45,6 +44,7 @@ public class SubscriptionEventApplicator {
   private final SubscriptionRepository subscriptions;
   private final SubscriptionTransactionRepository transactions;
   private final SubscriptionHistoryWriter history;
+  private final PaidCoverageReader paidCoverage;
   private final MockPaymentAccess mockPaymentAccess;
   private final Clock clock;
 
@@ -357,10 +357,21 @@ public class SubscriptionEventApplicator {
     if (previous.getStatus() != SubscriptionStatus.SUPERSEDED) {
       return;
     }
-    if (previous.getExpiresAt() == null || !now.isBefore(previous.getExpiresAt())) {
+    List<PaymentCoverage> remaining = paidCoverage.remainingCoverages(previous.getId());
+    if (!PaymentCoveragePolicy.hasUnendedCoverage(remaining, now)) {
       return;
     }
+    PaymentCoveragePolicy.CoverageEnvelope envelope =
+        PaymentCoveragePolicy.envelope(remaining, now);
     previous.restoreAfterLifetimeRefund(now);
+    previous.realignCoverageEnvelope(
+        envelope.plan(),
+        envelope.startedAt(),
+        envelope.expiresAt(),
+        envelope.currentPeriodStart(),
+        envelope.pendingPlan(),
+        envelope.pendingPlanEffectiveAt(),
+        envelope.pendingPlanConfirmed());
     subscriptions.saveAndFlush(previous);
     history.internal(
         ownerId,
@@ -406,28 +417,30 @@ public class SubscriptionEventApplicator {
         subscriptions
             .findByIdAndOwnerId(original.getSubscriptionId(), ownerId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
-    if (subscription.getStatus() == SubscriptionStatus.REVOKED) {
+    if (subscription.getStatus() == SubscriptionStatus.REVOKED
+        || subscription.getStatus() == SubscriptionStatus.EXPIRED
+        || subscription.getStatus() == SubscriptionStatus.SUPERSEDED) {
       return;
     }
-    if (original.getEventType() == SubscriptionEventType.LIFETIME_ACTIVATED
-        || coverageIncomplete(subscription.getId())) {
-      if (original.getEventType() != SubscriptionEventType.LIFETIME_ACTIVATED
-          && !isCurrentPeriodPayment(subscription, original)) {
-        return;
-      }
+    if (original.getEventType() == SubscriptionEventType.LIFETIME_ACTIVATED) {
       if (subscription.getStatus() != SubscriptionStatus.REFUNDED) {
         subscription.refundIncludingSuperseded(now);
         subscriptions.saveAndFlush(subscription);
       }
-      if (subscription.isLifetime() && subscription.getReplacesSubscriptionId() != null) {
+      if (subscription.getReplacesSubscriptionId() != null) {
         restorePrevious(ownerId, subscription, now);
       }
       return;
     }
-    PaymentCoveragePolicy.CoverageWindow window =
-        PaymentCoveragePolicy.remainingWindow(remainingCoverages(subscription.getId()), now);
-    if (!window.present()) {
-      if (subscription.getStatus() != SubscriptionStatus.REFUNDED) {
+    List<PaymentCoverage> remaining = paidCoverage.remainingCoverages(subscription.getId());
+    PaymentCoveragePolicy.CoverageEnvelope envelope =
+        PaymentCoveragePolicy.envelope(remaining, now);
+    if (!envelope.present()) {
+      if (preserveGraceAfterUnrelatedRefund(subscription, original, now)) {
+        return;
+      }
+      if (subscription.getStatus() != SubscriptionStatus.REFUNDED
+          && subscription.occupiesEntitlementSlot()) {
         subscription.refundIncludingSuperseded(now);
         subscriptions.saveAndFlush(subscription);
       }
@@ -437,60 +450,44 @@ public class SubscriptionEventApplicator {
         subscription.getPendingPlan() != null && !subscription.isPendingPlanConfirmed()
             ? subscription.getPendingPlan()
             : null;
-    subscription.alignPaidCoverage(
-        window.plan(),
-        window.startedAt(),
-        window.expiresAt(),
-        window.currentPeriodStart(),
-        window.pendingPlan(),
-        window.pendingPlanEffectiveAt(),
-        window.pendingPlanConfirmed(),
-        window.coverageGapStartAt(),
-        window.coverageGapEndAt());
-    if (unpaidPlan != null && window.pendingPlan() == null && subscription.getExpiresAt() != null) {
+    if (subscription.getStatus() == SubscriptionStatus.GRACE_PERIOD
+        && preserveGraceAfterUnrelatedRefund(subscription, original, now)) {
+      subscription.realignCoverageEnvelope(
+          envelope.plan(),
+          envelope.startedAt(),
+          envelope.expiresAt(),
+          envelope.currentPeriodStart(),
+          envelope.pendingPlan(),
+          envelope.pendingPlanEffectiveAt(),
+          envelope.pendingPlanConfirmed());
+    } else {
+      subscription.alignPaidCoverage(
+          envelope.plan(),
+          envelope.startedAt(),
+          envelope.expiresAt(),
+          envelope.currentPeriodStart(),
+          envelope.pendingPlan(),
+          envelope.pendingPlanEffectiveAt(),
+          envelope.pendingPlanConfirmed());
+    }
+    if (unpaidPlan != null
+        && envelope.pendingPlan() == null
+        && subscription.getExpiresAt() != null) {
       subscription.schedulePlanChange(unpaidPlan, subscription.getExpiresAt());
     }
     subscriptions.saveAndFlush(subscription);
   }
 
-  private boolean coverageIncomplete(UUID subscriptionId) {
-    return transactions
-        .findBySubscriptionIdAndStatusAndEventTypeIn(
-            subscriptionId, SubscriptionTransactionStatus.APPLIED, PAYMENT_EVENTS)
-        .stream()
-        .anyMatch(
-            payment ->
-                payment.getEventType() != SubscriptionEventType.LIFETIME_ACTIVATED
-                    && (payment.getCoverageStartAt() == null
-                        || payment.getCoverageEndAt() == null
-                        || payment.getPurchasedPlan() == null));
-  }
-
-  private List<PaymentCoverage> remainingCoverages(UUID subscriptionId) {
-    List<SubscriptionTransactionEntity> payments =
-        transactions.findBySubscriptionIdAndStatusAndEventTypeIn(
-            subscriptionId, SubscriptionTransactionStatus.APPLIED, PAYMENT_EVENTS);
-    List<PaymentCoverage> coverages = new ArrayList<>();
-    for (SubscriptionTransactionEntity payment : payments) {
-      Instant start = payment.getCoverageStartAt();
-      SubscriptionPlan plan = payment.getPurchasedPlan();
-      if (start == null && payment.getEventType() == SubscriptionEventType.LIFETIME_ACTIVATED) {
-        start = payment.getOccurredAt();
-        plan = SubscriptionPlan.LIFETIME;
-      }
-      if (start == null || plan == null) {
-        continue;
-      }
-      boolean fullyRefunded =
-          payment.getAmount() != null
-              && RefundAccountingPolicy.remaining(payment.getAmount(), refundedAmount(payment))
-                      .signum()
-                  <= 0;
-      coverages.add(
-          new PaymentCoverage(
-              payment.getId(), start, payment.getCoverageEndAt(), plan, fullyRefunded));
+  private boolean preserveGraceAfterUnrelatedRefund(
+      SubscriptionEntity subscription, SubscriptionTransactionEntity original, Instant now) {
+    if (subscription.getStatus() != SubscriptionStatus.GRACE_PERIOD
+        || !subscription.grantsGraceAt(now)) {
+      return false;
     }
-    return coverages;
+    Instant coverageEnd = original.getCoverageEndAt();
+    return coverageEnd == null
+        || subscription.getExpiresAt() == null
+        || !coverageEnd.equals(subscription.getExpiresAt());
   }
 
   private EventProcessingResult revoke(UUID ownerId, VerifiedPaymentEvent event, Instant now) {
@@ -570,17 +567,6 @@ public class SubscriptionEventApplicator {
                     SubscriptionEventType.RENEWAL_SUCCEEDED,
                     SubscriptionTransactionStatus.APPLIED))
         .orElse(null);
-  }
-
-  private boolean isCurrentPeriodPayment(
-      SubscriptionEntity subscription, SubscriptionTransactionEntity original) {
-    boolean latest =
-        transactions
-            .findFirstBySubscriptionIdAndStatusAndEventTypeInOrderByOccurredAtDescRecordedAtDescIdDesc(
-                subscription.getId(), SubscriptionTransactionStatus.APPLIED, PAYMENT_EVENTS)
-            .map(candidate -> candidate.getId().equals(original.getId()))
-            .orElse(true);
-    return latest;
   }
 
   private BigDecimal refundedAmount(SubscriptionTransactionEntity original) {

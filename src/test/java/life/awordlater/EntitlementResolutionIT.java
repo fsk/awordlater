@@ -274,6 +274,14 @@ class EntitlementResolutionIT {
   }
 
   private UUID persist(SubscriptionEntity entity) {
-    return transactions.execute(status -> subscriptions.saveAndFlush(entity).getId());
+    UUID id = transactions.execute(status -> subscriptions.saveAndFlush(entity).getId());
+    SubscriptionPersistenceSupport.insertPaidCoverage(
+        jdbc,
+        entity.getOwnerId(),
+        id,
+        entity.getPlan(),
+        entity.getStartedAt(),
+        entity.getExpiresAt());
+    return id;
   }
 }

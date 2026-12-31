@@ -91,6 +91,14 @@ class SubscriptionLifecycleQueryCountIT {
                 statement ->
                     statement.startsWith("select ") && statement.contains(" from subscriptions "))
             .count();
+    long entitlementCoverageSelects =
+        capture.statements().stream()
+            .map(SqlStatementCapture::normalize)
+            .filter(
+                statement ->
+                    statement.startsWith("select ")
+                        && statement.contains(" from subscription_transactions "))
+            .count();
 
     SubscriptionEntity occupying =
         transactions.execute(
@@ -144,7 +152,8 @@ class SubscriptionLifecycleQueryCountIT {
     assertThat(rejectedPurchaseStatements).isPositive();
     assertThat(replayStatements).isLessThan(purchaseStatements);
     assertThat(entitlementSubscriptionSelects).isEqualTo(1);
-    assertThat(entitlementStatements).isEqualTo(1);
+    assertThat(entitlementCoverageSelects).isEqualTo(1);
+    assertThat(entitlementStatements).isEqualTo(2);
     assertThat(graceStatements).isPositive();
     assertThat(renewalStatements).isPositive();
     assertThat(cancellationStatements).isPositive();

@@ -315,6 +315,112 @@ class FinancialEquivalencePolicyTest {
                     null,
                     null)))
         .isFalse();
+    assertThat(
+            FinancialEquivalencePolicy.missingMandatoryPaymentIdentity(
+                new VerifiedPaymentEvent(
+                    SubscriptionProvider.MOCK,
+                    "life-ok",
+                    "ps",
+                    "txn",
+                    null,
+                    SubscriptionEventType.LIFETIME_ACTIVATED,
+                    SubscriptionPlan.LIFETIME,
+                    START,
+                    START,
+                    null,
+                    new BigDecimal("199.9900"),
+                    "USD")))
+        .isFalse();
+    assertThat(
+            FinancialEquivalencePolicy.missingMandatoryPaymentIdentity(
+                new VerifiedPaymentEvent(
+                    SubscriptionProvider.MOCK,
+                    "life-start",
+                    "ps",
+                    "txn",
+                    null,
+                    SubscriptionEventType.LIFETIME_ACTIVATED,
+                    SubscriptionPlan.LIFETIME,
+                    START,
+                    null,
+                    null,
+                    new BigDecimal("199.9900"),
+                    "USD")))
+        .isTrue();
+    assertThat(
+            FinancialEquivalencePolicy.missingMandatoryPaymentIdentity(
+                new VerifiedPaymentEvent(
+                    SubscriptionProvider.MOCK,
+                    "life-end",
+                    "ps",
+                    "txn",
+                    null,
+                    SubscriptionEventType.LIFETIME_ACTIVATED,
+                    SubscriptionPlan.LIFETIME,
+                    START,
+                    START,
+                    END,
+                    new BigDecimal("199.9900"),
+                    "USD")))
+        .isTrue();
+    assertThat(
+            FinancialEquivalencePolicy.missingMandatoryPaymentIdentity(
+                new VerifiedPaymentEvent(
+                    SubscriptionProvider.MOCK,
+                    "refund-ok",
+                    "ps",
+                    "rftx",
+                    "txn",
+                    SubscriptionEventType.REFUND_PARTIAL,
+                    null,
+                    START,
+                    null,
+                    null,
+                    new BigDecimal("1.0000"),
+                    "USD")))
+        .isFalse();
+  }
+
+  @Test
+  void equivalentTreatsMatchingNullAmountsAndRejectsSingleNullAmount() {
+    SubscriptionTransactionEntity stored = storedRefund();
+    VerifiedPaymentEvent bothMissing =
+        new VerifiedPaymentEvent(
+            SubscriptionProvider.MOCK,
+            "refund-null",
+            "ps",
+            "rftx",
+            "txn-1",
+            SubscriptionEventType.REFUND_FULL,
+            null,
+            START,
+            null,
+            null,
+            null,
+            null);
+    assertThat(FinancialEquivalencePolicy.equivalent(stored, bothMissing)).isTrue();
+    SubscriptionTransactionEntity missingAmount =
+        SubscriptionTransactionEntity.builder()
+            .ownerId(OWNER)
+            .subscriptionId(SUBSCRIPTION)
+            .provider(SubscriptionProvider.MOCK)
+            .providerEventId("evt-1")
+            .providerTransactionId("txn-1")
+            .eventFingerprint(storedPayment(new BigDecimal("9.9900")).getEventFingerprint())
+            .eventOrigin(SubscriptionEventOrigin.PROVIDER)
+            .eventType(SubscriptionEventType.PURCHASE_SUCCEEDED)
+            .status(SubscriptionTransactionStatus.APPLIED)
+            .occurredAt(START)
+            .recordedAt(START)
+            .coverageStartAt(START)
+            .coverageEndAt(END)
+            .purchasedPlan(SubscriptionPlan.MONTHLY)
+            .providerSubscriptionId("ps")
+            .build();
+    assertThat(
+            FinancialEquivalencePolicy.equivalent(
+                missingAmount, payment(new BigDecimal("9.9900"), START, END)))
+        .isFalse();
   }
 
   private static SubscriptionTransactionEntity storedPayment(BigDecimal amount) {

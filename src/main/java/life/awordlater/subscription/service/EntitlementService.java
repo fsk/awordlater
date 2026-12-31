@@ -5,7 +5,9 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import life.awordlater.subscription.model.MembershipSnapshot;
+import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
+import life.awordlater.subscription.repository.CoveringPeriodProjection;
 import life.awordlater.subscription.repository.SubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ public class EntitlementService {
   private final SubscriptionRepository subscriptions;
   private final MembershipPolicy membershipPolicy;
   private final MockPaymentAccess mockPaymentAccess;
+  private final PaidCoverageReader paidCoverage;
   private final Clock clock;
 
   public MembershipSnapshot resolve(UUID ownerId) {
@@ -27,8 +30,28 @@ public class EntitlementService {
     return subscriptions
         .findOccupyingByOwnerId(ownerId)
         .filter(subscription -> grantsInThisEnvironment(subscription.getProvider()))
-        .filter(subscription -> subscription.grantsPremiumAt(evaluatedAt))
-        .map(subscription -> membershipPolicy.premiumSnapshot(subscription, evaluatedAt))
+        .flatMap(
+            subscription -> {
+              CoveringPeriodProjection covering =
+                  paidCoverage.coveringPeriod(subscription.getId(), evaluatedAt);
+              if (covering != null) {
+                return java.util.Optional.of(
+                    membershipPolicy.premiumSnapshot(
+                        subscription,
+                        evaluatedAt,
+                        SubscriptionPlan.valueOf(covering.getPlan()),
+                        covering.getCoverageEndAt()));
+              }
+              if (subscription.grantsGraceAt(evaluatedAt)) {
+                return java.util.Optional.of(
+                    membershipPolicy.premiumSnapshot(
+                        subscription,
+                        evaluatedAt,
+                        subscription.effectivePlanAt(evaluatedAt),
+                        subscription.getGracePeriodUntil()));
+              }
+              return java.util.Optional.empty();
+            })
         .orElseGet(membershipPolicy::freeSnapshot);
   }
 

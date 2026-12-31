@@ -181,8 +181,10 @@ class SubscriptionTransactionPersistenceIT {
                 """
                 insert into subscription_transactions(
                     id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-                    event_origin, event_type, status, occurred_at, recorded_at)
-                values (?, ?, ?, 'APPLE', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                    event_origin, event_type, status, occurred_at, recorded_at,
+                    coverage_start_at, coverage_end_at, purchased_plan)
+                values (?, ?, ?, 'APPLE', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?,
+                        ?, ?, 'MONTHLY')
                 """,
                 UUID.randomUUID(),
                 ownerId,
@@ -190,7 +192,9 @@ class SubscriptionTransactionPersistenceIT {
                 "bad-provider-" + ownerId,
                 "a".repeat(64),
                 java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END)),
         "23514",
         "ck_subscription_transactions_provider");
     assertConstraint(
@@ -226,15 +230,19 @@ class SubscriptionTransactionPersistenceIT {
                 """
                 insert into subscription_transactions(
                     id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-                    event_origin, event_type, status, occurred_at, recorded_at)
-                values (?, ?, null, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                    event_origin, event_type, status, occurred_at, recorded_at,
+                    coverage_start_at, coverage_end_at, purchased_plan)
+                values (?, ?, null, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?,
+                        ?, ?, 'MONTHLY')
                 """,
                 UUID.randomUUID(),
                 ownerId,
                 "need-sub-" + ownerId,
                 "f".repeat(64),
                 java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END)),
         "23514",
         "ck_subscription_transactions_subscription_required");
   }
@@ -253,8 +261,10 @@ class SubscriptionTransactionPersistenceIT {
         """
         insert into subscription_transactions(
             id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-            event_origin, event_type, status, amount, currency, occurred_at, recorded_at)
-        values (?, ?, ?, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', 1.23456, 'USD', ?, ?)
+            event_origin, event_type, status, amount, currency, occurred_at, recorded_at,
+            coverage_start_at, coverage_end_at, purchased_plan)
+        values (?, ?, ?, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', 1.23456, 'USD', ?, ?,
+                ?, ?, 'MONTHLY')
         """,
         UUID.randomUUID(),
         ownerId,
@@ -262,7 +272,9 @@ class SubscriptionTransactionPersistenceIT {
         "scale-" + ownerId,
         "1".repeat(64),
         java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START));
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END));
     BigDecimal stored =
         jdbc.queryForObject(
             "select amount from subscription_transactions where provider_event_id = ?",
@@ -350,15 +362,19 @@ class SubscriptionTransactionPersistenceIT {
                 """
                 insert into subscription_transactions(
                     id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-                    event_origin, event_type, status, occurred_at, recorded_at)
-                values (?, ?, ?, 'MOCK', ' padded', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                    event_origin, event_type, status, occurred_at, recorded_at,
+                    coverage_start_at, coverage_end_at, purchased_plan)
+                values (?, ?, ?, 'MOCK', ' padded', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?,
+                        ?, ?, 'MONTHLY')
                 """,
                 UUID.randomUUID(),
                 ownerId,
                 subscriptionId,
                 "a".repeat(64),
                 java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END)),
         "23514",
         "ck_subscription_transactions_provider_event");
     assertConstraint(
@@ -368,8 +384,9 @@ class SubscriptionTransactionPersistenceIT {
                 insert into subscription_transactions(
                     id, owner_id, subscription_id, provider, provider_event_id,
                     provider_transaction_id, event_fingerprint, event_origin, event_type, status,
-                    occurred_at, recorded_at)
-                values (?, ?, ?, 'MOCK', ?, 'txn ', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                    occurred_at, recorded_at, coverage_start_at, coverage_end_at, purchased_plan)
+                values (?, ?, ?, 'MOCK', ?, 'txn ', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?,
+                        ?, ?, 'MONTHLY')
                 """,
                 UUID.randomUUID(),
                 ownerId,
@@ -377,7 +394,9 @@ class SubscriptionTransactionPersistenceIT {
                 "trail-" + ownerId,
                 "b".repeat(64),
                 java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END)),
         "23514",
         "ck_subscription_transactions_provider_transaction_id");
 
@@ -397,6 +416,9 @@ class SubscriptionTransactionPersistenceIT {
                     .currency("USD")
                     .occurredAt(SubscriptionPersistenceSupport.START)
                     .recordedAt(SubscriptionPersistenceSupport.START)
+                    .coverageStartAt(SubscriptionPersistenceSupport.START)
+                    .coverageEndAt(SubscriptionPersistenceSupport.MONTH_END)
+                    .purchasedPlan(life.awordlater.subscription.model.SubscriptionPlan.MONTHLY)
                     .build()));
     BigDecimal stored =
         jdbc.queryForObject(
@@ -426,15 +448,19 @@ class SubscriptionTransactionPersistenceIT {
                 """
                 insert into subscription_transactions(
                     id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-                    event_origin, event_type, status, occurred_at, recorded_at)
-                values (?, ?, ?, 'MOCK', 'same-event', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?)
+                    event_origin, event_type, status, occurred_at, recorded_at,
+                    coverage_start_at, coverage_end_at, purchased_plan)
+                values (?, ?, ?, 'MOCK', 'same-event', ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?, ?,
+                        ?, ?, 'MONTHLY')
                 """,
                 UUID.randomUUID(),
                 ownerId,
                 subscriptionId,
                 "9".repeat(64),
                 java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START)),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+                java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END)),
         "23505",
         "uq_subscription_transactions_provider_event");
 
@@ -457,8 +483,10 @@ class SubscriptionTransactionPersistenceIT {
         """
         insert into subscription_transactions(
             id, owner_id, subscription_id, provider, provider_event_id, event_fingerprint,
-            event_origin, event_type, status, amount, currency, occurred_at, recorded_at)
-        values (?, ?, ?, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?::numeric, ?, ?, ?)
+            event_origin, event_type, status, amount, currency, occurred_at, recorded_at,
+            coverage_start_at, coverage_end_at, purchased_plan)
+        values (?, ?, ?, 'MOCK', ?, ?, 'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', ?::numeric, ?, ?, ?,
+                ?, ?, 'MONTHLY')
         """,
         UUID.randomUUID(),
         ownerId,
@@ -468,7 +496,9 @@ class SubscriptionTransactionPersistenceIT {
         amount,
         currency,
         java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
-        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START));
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.START),
+        java.sql.Timestamp.from(SubscriptionPersistenceSupport.MONTH_END));
   }
 
   private void assertConstraint(Runnable action, String sqlState, String constraint) {

@@ -30,16 +30,16 @@ public record MembershipSnapshot(
 }
 ```
 
-`plan` and `validUntil` are null for FREE. Lifetime `validUntil` is null. Recurring Premium `validUntil` is `expiresAt`, or `gracePeriodUntil` during grace.
+`plan` and `validUntil` are null for FREE. Lifetime `validUntil` is null. Recurring Premium `validUntil` is the covering paid-period end, or `gracePeriodUntil` during grace.
 
 The snapshot is immutable and valid only for the current operation. Do not store it on `AccountPrincipal` or in the session row.
 
 ## Resolution algorithm
 
-1. Load occupying subscription rows for `ownerId`. One query is enough.
-2. Evaluate each row against `clock.instant()`.
-3. A grant is effective when `SubscriptionEntity.grantsPremiumAt(now)` is true. ACTIVE uses the paid half-open interval. GRACE_PERIOD also accepts the exclusive grace window.
-4. Ignore PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED, and stale ACTIVE rows past their boundary.
+1. Load the occupying `ACTIVE` or `GRACE_PERIOD` subscription for `ownerId`.
+2. Load at most one covering paid period from applied payment coverage. The interval is half-open: `coverage_start_at <= now < coverage_end_at`. Lifetime coverage has no end.
+3. A grant is effective when a remaining paid period covers `now`, or when the occupying row is inside a valid 72-hour renewal-failure grace window. Lifecycle status alone does not grant access during an unpaid gap.
+4. Ignore PENDING, EXPIRED, REVOKED, REFUNDED, SUPERSEDED, and periods that do not cover `now`.
 5. If any effective grant exists, tier is PREMIUM. If several exist, PREMIUM still applies; overlapping grants are OD-021 / OD-030.
 6. Offline window uses the effective plan: MONTHLY 7 days, YEARLY 30 days, LIFETIME 90 days, and must not exceed remaining entitlement validity (OFF-002, OFF-003).
 7. If no effective grant exists, tier is FREE.

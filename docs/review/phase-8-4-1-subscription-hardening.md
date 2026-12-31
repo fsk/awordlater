@@ -77,7 +77,7 @@ V15 adds:
 - `uq_subscription_transactions_applied_refund`
 - pending-plan check relaxed so a confirmed future period may extend `expires_at` past `pending_plan_effective_at`
 
-V1–V14 were not edited. `accounts.premium` remains. The future drop is V17.
+V1–V14 were not edited. `accounts.premium` remains. The future drop is V18.
 
 ## SQL measurements
 

@@ -31,7 +31,7 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | SUB-010 | Repeated failures do not extend original grace | APPROVED | IMPLEMENTED | 8 | `SubscriptionEntity.enterGracePeriod` | Entity and lifecycle tests |
 | SUB-011 | Voluntary non-renewal does not start grace | APPROVED | IMPLEMENTED | 8 | `auto_renew_enabled` guard | Entity and lifecycle tests |
 | SUB-012 | Lifetime does not use grace | APPROVED | IMPLEMENTED | 8 | `ck_subscriptions_lifetime` | Persistence and lifecycle tests |
-| SUB-013 | Support legally required and provider-approved refunds | APPROVED | PARTIAL | 8 | mock refunds preserve original currency and remaining amount; cumulative equality applies full-refund entitlement consequences; refunds use explicit payment coverage rather than timestamp order; legal review remains OPEN | Refund tests |
+| SUB-013 | Support legally required and provider-approved refunds | APPROVED | PARTIAL | 8 | mock refunds preserve original currency and remaining amount; cumulative equality applies full-refund entitlement consequences; refunds use explicit payment coverage; expired and superseded refunds do not reactivate unrelated grants; legal review remains OPEN | Refund tests |
 | SUB-014 | Preserve vocabulary and history on refund | APPROVED | IMPLEMENTED | 8 | refund does not delete words | Refund ITs |
 | SUB-015 | Recalculate entitlements from remaining valid grants | APPROVED | IMPLEMENTED | 8 | `EntitlementService` after lifecycle commit | Entitlement tests |
 | SUB-016 | Subscriptions are paid-rights source of truth | APPROVED | PARTIAL | 8 | `EntitlementService` reads subscriptions; public API still uses `accounts.premium` | Architecture review |

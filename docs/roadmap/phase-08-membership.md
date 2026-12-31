@@ -49,7 +49,7 @@ APPROVED recommendation:
 
 The clean transition removes legacy compatibility mechanisms. It must not create an intentionally broken intermediate commit.
 
-Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. Phase 8.4 added `V14__subscription_lifecycle_integrity.sql`. Phase 8.4.1 added `V15__strengthen_subscription_financial_integrity.sql`. Phase 8.4.2 added `V16__associate_payment_coverage_and_purchase_attempts.sql`. The future `accounts.premium` drop is V17. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
+Phase 8.2 added `V10__create_subscriptions.sql`, `V11__create_subscription_transactions.sql`, and `V12__create_subscription_indexes.sql`. Phase 8.3 added `V13__strengthen_subscription_integrity.sql`. Phase 8.4 added `V14__subscription_lifecycle_integrity.sql`. Phase 8.4.1 added `V15__strengthen_subscription_financial_integrity.sql`. Phase 8.4.2 added `V16__associate_payment_coverage_and_purchase_attempts.sql`. Phase 8.4.3 added `V17__derive_coverage_from_payment_periods.sql`. The future `accounts.premium` drop is V18. See [../design/subscription/02-database-design.md](../design/subscription/02-database-design.md).
 
 ## Expected database impact
 

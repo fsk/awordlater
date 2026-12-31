@@ -70,7 +70,46 @@ public final class SubscriptionPersistenceSupport {
         .currency("USD")
         .occurredAt(START)
         .recordedAt(recordedAt)
+        .coverageStartAt(START)
+        .coverageEndAt(MONTH_END)
+        .purchasedPlan(SubscriptionPlan.MONTHLY)
+        .providerSubscriptionId("provider-sub")
         .build();
+  }
+
+  public static void insertPaidCoverage(
+      JdbcTemplate jdbc,
+      UUID ownerId,
+      UUID subscriptionId,
+      SubscriptionPlan plan,
+      Instant start,
+      Instant end) {
+    UUID id = UUID.randomUUID();
+    String eventType =
+        plan == SubscriptionPlan.LIFETIME ? "LIFETIME_ACTIVATED" : "PURCHASE_SUCCEEDED";
+    jdbc.update(
+        """
+        insert into subscription_transactions(
+            id, owner_id, subscription_id, provider, provider_event_id, provider_transaction_id,
+            event_fingerprint, event_origin, event_type, status, amount, currency,
+            occurred_at, recorded_at, coverage_start_at, coverage_end_at, purchased_plan,
+            provider_subscription_id)
+        values (?, ?, ?, 'MOCK', ?, ?, ?, 'PROVIDER', ?, 'APPLIED', 9.9900, 'USD',
+                ?, ?, ?, ?, ?, ?)
+        """,
+        id,
+        ownerId,
+        subscriptionId,
+        "pe-" + id,
+        "pt-" + id,
+        "a".repeat(64),
+        eventType,
+        java.sql.Timestamp.from(start),
+        java.sql.Timestamp.from(start),
+        java.sql.Timestamp.from(start),
+        end == null ? null : java.sql.Timestamp.from(end),
+        plan.name(),
+        "ps-" + subscriptionId);
   }
 
   public static void insertAccount(JdbcTemplate jdbc, UUID accountId) {

@@ -139,11 +139,22 @@ class EntitlementQueryCountIT {
                               && statement.contains(" from subscriptions "))
                   .toList();
           assertThat(subscriptionSelects).hasSize(1);
+          List<String> coverageSelects =
+              statements.stream()
+                  .filter(
+                      statement ->
+                          statement.startsWith("select ")
+                              && statement.contains(" from subscription_transactions "))
+                  .toList();
+          if (premium || occupyingPresent(ownerId)) {
+            assertThat(coverageSelects).hasSize(1);
+          } else {
+            assertThat(coverageSelects).isEmpty();
+          }
           assertThat(statements)
               .noneMatch(
                   statement ->
                       statement.contains(" from accounts ")
-                          || statement.contains(" from subscription_transactions ")
                           || statement.startsWith("insert ")
                           || statement.startsWith("update ")
                           || statement.startsWith("delete ")
@@ -164,8 +175,27 @@ class EntitlementQueryCountIT {
     return ownerId;
   }
 
+  private boolean occupyingPresent(UUID ownerId) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*) from subscriptions
+            where owner_id = ? and status in ('ACTIVE', 'GRACE_PERIOD')
+            """,
+            Integer.class,
+            ownerId);
+    return count != null && count > 0;
+  }
+
   private void persist(SubscriptionEntity entity) {
-    transactions.executeWithoutResult(status -> subscriptions.saveAndFlush(entity));
+    UUID id = transactions.execute(status -> subscriptions.saveAndFlush(entity).getId());
+    SubscriptionPersistenceSupport.insertPaidCoverage(
+        jdbc,
+        entity.getOwnerId(),
+        id,
+        entity.getPlan(),
+        entity.getStartedAt(),
+        entity.getExpiresAt());
   }
 
   private SqlStatementCapture sql() {

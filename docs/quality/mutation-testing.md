@@ -37,6 +37,8 @@ Mutated production classes:
 - `PurchaseEligibilityPolicy`
 - `RefundAccountingPolicy`
 - `PaymentCoveragePolicy`
+- `PaymentCoverage`
+- `PaidCoverageReader`
 - `FinancialEquivalencePolicy`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
@@ -125,6 +127,25 @@ PIT counts the timed-out mutant as killed in the headline score. The timeout is 
 The previous `08xxx` connection survivors disappeared after classification started using structured SQLSTATE before generic wrappers. ReminderPlanner shuffle mutants were killed by deterministic seeded order assertions.
 
 No production code was excluded to raise the mutation score.
+
+## Phase 8.4.3 result
+
+Official Phase 8.4.3 run on 2026-12-31 after payment-period coverage changes:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 647 |
+| Killed | 627 (97%, including 1 timeout) |
+| Survived | 20 |
+| No coverage | 0 |
+| Timed out | 1 |
+| Line coverage of mutated classes | 1132/1205 (94%) |
+| Tests examined | 104 |
+| Test strength | 97% |
+
+`PaidCoverageReader` was added. Existing targets were preserved. Orchestration classes remain outside PIT because their transactional guarantees are verified by Testcontainers integration tests.
+
+Remaining survivors are the previous PersistenceExceptionClassifier, UsageService, UsageLimit, and MockBillingCalendar cases, plus equivalent coverage-policy ordering and short-circuit branches. No production method was excluded to raise the score.
 
 ## Phase 8.4.2 result
 

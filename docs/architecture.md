@@ -90,8 +90,6 @@ erDiagram
     }
     subscriptions {
         boolean pending_plan_confirmed
-        timestamptz coverage_gap_start_at
-        timestamptz coverage_gap_end_at
         uuid id PK
         uuid owner_id FK
         varchar plan
@@ -178,6 +176,7 @@ Fresh databases apply:
 14. `V14__subscription_lifecycle_integrity.sql`
 15. `V15__strengthen_subscription_financial_integrity.sql`
 16. `V16__associate_payment_coverage_and_purchase_attempts.sql`
+17. `V17__derive_coverage_from_payment_periods.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` remains until Phase 8.5.
 

@@ -68,7 +68,7 @@ V14: `V14__subscription_lifecycle_integrity.sql`.
 - `PREVIOUS_SUBSCRIPTION_RESTORED`
 - `subscription_purchase_requests`
 
-The future `accounts.premium` drop is V17 in Phase 8.5.
+The future `accounts.premium` drop is V18 in Phase 8.5.
 
 ## Measured SQL counts
 

@@ -100,7 +100,7 @@ public class SubscriptionEntity extends VersionedEntity {
 }
 ```
 
-`isWithinPaidPeriod` and `isWithinGrace` are private helpers. Occupying the uniqueness slot is not Premium proof.
+`isWithinPaidPeriod` and `isWithinGrace` are private helpers. Occupying the uniqueness slot is not Premium proof. `EntitlementService` grants Premium from a covering applied payment period, or from a valid grace window. Lifecycle envelope timestamps do not grant access during an unpaid gap.
 
 No public setters. No `@Data`. Protected JPA constructor. Controlled builder. Constructor injection in services.
 

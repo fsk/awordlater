@@ -73,6 +73,7 @@ class MockPaymentProviderTest {
 
     assertThat(yearly.periodEnd()).isEqualTo(Instant.parse("2027-01-15T12:00:00Z"));
     assertThat(lifetime.eventType()).isEqualTo(SubscriptionEventType.LIFETIME_ACTIVATED);
+    assertThat(lifetime.periodStart()).isEqualTo(NOW);
     assertThat(lifetime.periodEnd()).isNull();
     assertThat(provider.chargeCount()).isEqualTo(2);
   }

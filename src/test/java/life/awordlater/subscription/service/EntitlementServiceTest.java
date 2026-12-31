@@ -1,6 +1,7 @@
 package life.awordlater.subscription.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,8 +17,10 @@ import life.awordlater.subscription.config.PaymentProperties;
 import life.awordlater.subscription.entity.SubscriptionEntity;
 import life.awordlater.subscription.model.Feature;
 import life.awordlater.subscription.model.MembershipSnapshot;
+import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.model.SubscriptionStatus;
+import life.awordlater.subscription.repository.CoveringPeriodProjection;
 import life.awordlater.subscription.repository.SubscriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,7 @@ class EntitlementServiceTest {
   private static final Instant NOW = Instant.parse("2026-01-15T12:00:00Z");
 
   @Mock SubscriptionRepository subscriptions;
+  @Mock PaidCoverageReader paidCoverage;
 
   private EntitlementService service;
   private MembershipPolicy policy;
@@ -44,7 +48,11 @@ class EntitlementServiceTest {
     policy = new MembershipPolicy(approvedProperties());
     service =
         new EntitlementService(
-            subscriptions, policy, mockAccess(true, "test"), Clock.fixed(NOW, ZoneOffset.UTC));
+            subscriptions,
+            policy,
+            mockAccess(true, "test"),
+            paidCoverage,
+            Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test
@@ -63,6 +71,7 @@ class EntitlementServiceTest {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
     when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
+    when(paidCoverage.coveringPeriod(monthly.getId(), NOW)).thenReturn(coveringMonthly());
 
     MembershipSnapshot snapshot = service.resolve(OWNER);
 
@@ -77,15 +86,48 @@ class EntitlementServiceTest {
     SubscriptionEntity monthly =
         SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
     when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
+    when(paidCoverage.coveringPeriod(monthly.getId(), MONTH_END)).thenReturn(null);
     EntitlementService expiredClock =
         new EntitlementService(
             subscriptions,
             policy,
             mockAccess(true, "test"),
+            paidCoverage,
             Clock.fixed(MONTH_END, ZoneOffset.UTC));
 
     assertThat(expiredClock.resolve(OWNER).isPremium()).isFalse();
     assertThat(monthly.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+  }
+
+  @Test
+  void occupyingGrantWithoutCoveringPeriodDoesNotGrantPremium() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-m", START, MONTH_END);
+    when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
+    when(paidCoverage.coveringPeriod(monthly.getId(), NOW)).thenReturn(null);
+
+    assertThat(service.resolve(OWNER).isPremium()).isFalse();
+  }
+
+  @Test
+  void validGraceGrantsPremiumWhenNoPaidPeriodCoversNow() {
+    SubscriptionEntity monthly =
+        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-g", START, MONTH_END);
+    monthly.enterGracePeriod(Instant.parse("2026-02-04T12:00:00Z"));
+    EntitlementService graceClock =
+        new EntitlementService(
+            subscriptions,
+            policy,
+            mockAccess(true, "test"),
+            paidCoverage,
+            Clock.fixed(MONTH_END, ZoneOffset.UTC));
+    when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
+    when(paidCoverage.coveringPeriod(monthly.getId(), MONTH_END)).thenReturn(null);
+
+    MembershipSnapshot snapshot = graceClock.resolve(OWNER);
+
+    assertThat(snapshot.isPremium()).isTrue();
+    assertThat(snapshot.validUntil()).isEqualTo(Instant.parse("2026-02-04T12:00:00Z"));
   }
 
   @Test
@@ -95,9 +137,33 @@ class EntitlementServiceTest {
     when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.of(monthly));
     EntitlementService production =
         new EntitlementService(
-            subscriptions, policy, mockAccess(true, "prod"), Clock.fixed(NOW, ZoneOffset.UTC));
+            subscriptions,
+            policy,
+            mockAccess(true, "prod"),
+            paidCoverage,
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertThat(production.resolve(OWNER).isPremium()).isFalse();
+    verify(paidCoverage, never()).coveringPeriod(monthly.getId(), NOW);
+  }
+
+  private static CoveringPeriodProjection coveringMonthly() {
+    return new CoveringPeriodProjection() {
+      @Override
+      public String getPlan() {
+        return SubscriptionPlan.MONTHLY.name();
+      }
+
+      @Override
+      public Instant getCoverageStartAt() {
+        return START;
+      }
+
+      @Override
+      public Instant getCoverageEndAt() {
+        return MONTH_END;
+      }
+    };
   }
 
   static MembershipProperties approvedProperties() {

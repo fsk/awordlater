@@ -1,12 +1,14 @@
 package life.awordlater;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -137,14 +139,15 @@ class SubscriptionCoverageMigrationIT {
           """);
     }
 
-    Flyway latest =
+    Flyway toSixteen =
         Flyway.configure()
             .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
             .locations("classpath:db/migration")
+            .target("16")
             .load();
-    latest.migrate();
-    latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("16");
+    toSixteen.migrate();
+    toSixteen.validate();
+    assertThat(toSixteen.info().current().getVersion().getVersion()).isEqualTo("16");
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
@@ -182,6 +185,92 @@ class SubscriptionCoverageMigrationIT {
               "select count(*) from subscription_purchase_requests where attempt_id is null")) {
         assertThat(attempts.next()).isTrue();
         assertThat(attempts.getInt(1)).isZero();
+      }
+    }
+
+    Flyway latest =
+        Flyway.configure()
+            .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+            .locations("classpath:db/migration")
+            .load();
+    assertThatThrownBy(latest::migrate)
+        .isInstanceOf(FlywayException.class)
+        .hasMessageContaining("V17 cannot reconstruct coverage");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("16");
+  }
+
+  @Test
+  void upgradesCompleteCoverageAndDropsObsoleteGapColumns() throws Exception {
+    try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")) {
+      postgres.start();
+      Flyway toSixteen =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .target("16")
+              .load();
+      toSixteen.migrate();
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        statement.executeUpdate(
+            """
+            insert into accounts(
+                id, email, password_hash, time_zone, premium, created_at, updated_at, version)
+            values (
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ok@example.org', 'hash', 'UTC', false,
+                timestamptz '2026-01-01 00:00:00+00', timestamptz '2026-01-01 00:00:00+00', 0)
+            """);
+        insertSubscription(
+            statement,
+            UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            "MONTHLY",
+            "ACTIVE",
+            "ps-ok",
+            "2026-01-01 00:00:00+00",
+            "2026-02-01 00:00:00+00",
+            true,
+            null,
+            null);
+        statement.executeUpdate(
+            """
+            insert into subscription_transactions(
+                id, owner_id, subscription_id, provider, provider_event_id, provider_transaction_id,
+                event_fingerprint, event_origin, event_type, status, amount, currency,
+                occurred_at, recorded_at, coverage_start_at, coverage_end_at, purchased_plan,
+                provider_subscription_id)
+            values (
+                '11111111-1111-1111-1111-111111111111',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'MOCK', 'pe-ok', 'pt-ok',
+                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                'PROVIDER', 'PURCHASE_SUCCEEDED', 'APPLIED', 9.9900, 'USD',
+                timestamptz '2026-01-01 00:00:00+00', timestamptz '2026-01-01 00:00:00+00',
+                timestamptz '2026-01-01 00:00:00+00', timestamptz '2026-02-01 00:00:00+00',
+                'MONTHLY', 'ps-ok')
+            """);
+      }
+      Flyway latest =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .load();
+      latest.migrate();
+      latest.validate();
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("17");
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        try (ResultSet columns =
+            statement.executeQuery(
+                """
+                select count(*) from information_schema.columns
+                where table_name = 'subscriptions'
+                  and column_name in ('coverage_gap_start_at', 'coverage_gap_end_at')
+                """)) {
+          assertThat(columns.next()).isTrue();
+          assertThat(columns.getInt(1)).isZero();
+        }
       }
     }
   }

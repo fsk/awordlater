@@ -58,6 +58,13 @@ class EntitlementConcurrencyIT {
                 subscriptions
                     .saveAndFlush(SubscriptionPersistenceSupport.monthly(ownerId, "act-" + ownerId))
                     .getId());
+    SubscriptionPersistenceSupport.insertPaidCoverage(
+        jdbc,
+        ownerId,
+        subscriptionId,
+        life.awordlater.subscription.model.SubscriptionPlan.MONTHLY,
+        SubscriptionPersistenceSupport.START,
+        SubscriptionPersistenceSupport.MONTH_END);
     assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
 
     transactions.executeWithoutResult(
@@ -82,8 +89,16 @@ class EntitlementConcurrencyIT {
                 TransactionTemplate writerTx = new TransactionTemplate(transactionManager);
                 writerTx.executeWithoutResult(
                     status -> {
-                      subscriptions.saveAndFlush(
-                          SubscriptionPersistenceSupport.monthly(ownerId, "unc-" + ownerId));
+                      var saved =
+                          subscriptions.saveAndFlush(
+                              SubscriptionPersistenceSupport.monthly(ownerId, "unc-" + ownerId));
+                      SubscriptionPersistenceSupport.insertPaidCoverage(
+                          jdbc,
+                          ownerId,
+                          saved.getId(),
+                          life.awordlater.subscription.model.SubscriptionPlan.MONTHLY,
+                          SubscriptionPersistenceSupport.START,
+                          SubscriptionPersistenceSupport.MONTH_END);
                       inserted.countDown();
                       await(release);
                       status.setRollbackOnly();
@@ -108,10 +123,20 @@ class EntitlementConcurrencyIT {
   @Test
   void concurrentReadersDoNotMutateSubscriptionState() throws Exception {
     UUID ownerId = SubscriptionPersistenceSupport.createAccount(transactions, accounts);
-    transactions.executeWithoutResult(
-        status ->
-            subscriptions.saveAndFlush(
-                SubscriptionPersistenceSupport.monthly(ownerId, "read-" + ownerId)));
+    UUID readId =
+        transactions.execute(
+            status ->
+                subscriptions
+                    .saveAndFlush(
+                        SubscriptionPersistenceSupport.monthly(ownerId, "read-" + ownerId))
+                    .getId());
+    SubscriptionPersistenceSupport.insertPaidCoverage(
+        jdbc,
+        ownerId,
+        readId,
+        life.awordlater.subscription.model.SubscriptionPlan.MONTHLY,
+        SubscriptionPersistenceSupport.START,
+        SubscriptionPersistenceSupport.MONTH_END);
     ExecutorService pool = Executors.newFixedThreadPool(6);
     CountDownLatch start = new CountDownLatch(1);
     List<Future<Boolean>> futures = new ArrayList<>();
@@ -155,12 +180,20 @@ class EntitlementConcurrencyIT {
           SubscriptionEntity monthly = subscriptions.findById(monthlyId).orElseThrow();
           monthly.markSuperseded();
           subscriptions.saveAndFlush(monthly);
-          subscriptions.saveAndFlush(
-              SubscriptionEntity.lifetime(
-                  ownerId,
-                  SubscriptionProvider.MOCK,
-                  "sup-l-" + ownerId,
-                  EntitlementClockConfiguration.NOW));
+          var lifetime =
+              subscriptions.saveAndFlush(
+                  SubscriptionEntity.lifetime(
+                      ownerId,
+                      SubscriptionProvider.MOCK,
+                      "sup-l-" + ownerId,
+                      EntitlementClockConfiguration.NOW));
+          SubscriptionPersistenceSupport.insertPaidCoverage(
+              jdbc,
+              ownerId,
+              lifetime.getId(),
+              life.awordlater.subscription.model.SubscriptionPlan.LIFETIME,
+              EntitlementClockConfiguration.NOW,
+              null);
         });
     assertThat(entitlements.resolve(ownerId).isPremium()).isTrue();
     transactions.executeWithoutResult(
