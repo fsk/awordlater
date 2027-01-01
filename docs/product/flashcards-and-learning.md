@@ -2,9 +2,16 @@
 
 ## Current implementation
 
-IMPLEMENTED: native sample screens can display word, meanings, and synonyms from `GET /v1/words`. There is no learning history, learned flag, spaced repetition, or backend flashcard API.
+IMPLEMENTED: backend flashcard selection, assessment, history, learned-word management, Free/Premium random practice, and Premium spaced repetition. See [../design/learning-architecture.md](../design/learning-architecture.md).
 
-Current plan generation shuffles the owner's word IDs and cycles them. That is not the target non-repeating study selection model.
+Daily Challenge scoring is not implemented. Flashcard self-assessment writes learning history and does not increment a challenge counter.
+
+Working assumptions for previously OPEN items:
+
+- OD-002: algorithm version `1` with intervals 1, 3, 7, 14, 30, 60, 90 days. Failed recall resets to level 0 and retries after 10 minutes. Early practice does not advance the level.
+- OD-003: flashcard Remembered does not count toward the five-day suggestion.
+- Newly added eligible words join the current random cycle.
+- Reactivating a learned word restores eligibility without deleting history.
 
 ## Flashcards
 
@@ -34,7 +41,7 @@ FREE (APPROVED):
 
 Eligibility effects to document in implementation:
 
-- Additions enter the current or next cycle according to the chosen algorithm. Exact insertion rule is OPEN if not decided in Phase 12.
+- Additions enter the current random cycle. This is the implemented working rule.
 - Deletions and recycle-bin entries leave the eligible pool.
 - Restored words re-enter the eligible pool.
 - Learned words are excluded from active study selection.
@@ -49,7 +56,7 @@ PREMIUM (APPROVED):
 - Words remembered unsuccessfully should generally appear more often.
 - The backend owns the learning algorithm.
 
-OPEN (OD-002): specific algorithm, interval formula, and scoring model.
+The initial interval formula is a working implementation decision recorded in ADR-022. It is not claimed to be scientifically optimized.
 
 ## Learned words
 
@@ -67,7 +74,7 @@ Learned vocabulary:
 - Can be displayed using a learned vocabulary filter.
 - Can be returned to the active study pool.
 
-Distinguish objectively correct answers from flashcard self-assessment. OPEN (OD-003): whether flashcard "Remembered" counts toward the five-day suggestion. Do not invent that counting rule here.
+Flashcard self-assessment does not count toward the five-day suggestion. Trusted objective outcomes are recorded internally for future Daily Challenge use.
 
 ## Multiple-choice questions
 

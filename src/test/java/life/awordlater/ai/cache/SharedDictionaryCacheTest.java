@@ -62,7 +62,9 @@ class SharedDictionaryCacheTest {
         Duration.ofSeconds(30),
         Duration.ofSeconds(8),
         Duration.ofMillis(40),
-        20);
+        20,
+        4,
+        8);
   }
 
   private static ApprovedDictionaryContent content(long freshness) {
@@ -83,7 +85,8 @@ class SharedDictionaryCacheTest {
                 List.of(),
                 List.of(),
                 List.of(new DictionaryExample("They left.", "Gittiler.")))),
-        freshness);
+        freshness,
+        life.awordlater.ai.model.ContentOrigin.MOCK);
   }
 
   private static final class FakeTicker implements Ticker {

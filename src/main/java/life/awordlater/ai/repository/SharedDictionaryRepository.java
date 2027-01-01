@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import life.awordlater.ai.model.ApprovedDictionaryContent;
+import life.awordlater.ai.model.ContentOrigin;
 import life.awordlater.ai.model.DictionaryExample;
 import life.awordlater.ai.model.DictionaryKey;
 import life.awordlater.ai.model.DictionaryMeaning;
@@ -24,12 +25,13 @@ public class SharedDictionaryRepository {
     this.jdbc = jdbc;
   }
 
-  public Optional<ApprovedDictionaryContent> findApproved(DictionaryKey key) {
+  public Optional<ApprovedDictionaryContent> findApproved(DictionaryKey key, boolean mockAllowed) {
     List<Header> rows =
         jdbc.query(
             """
-            select e.id as entry_id, e.status as entry_status, e.updated_at,
-                   v.id as version_id, v.version_number, v.display_word, v.entry_type, v.status as version_status
+            select e.id as entry_id, e.status as entry_status, e.content_revision,
+                   v.id as version_id, v.version_number, v.display_word, v.entry_type,
+                   v.status as version_status, v.content_origin
             from shared_dictionary_entries e
             join shared_dictionary_versions v on v.id = e.current_version_id
             where e.normalized_word = ? and e.source_language = ? and e.target_language = ?
@@ -38,12 +40,13 @@ public class SharedDictionaryRepository {
                 new Header(
                     rs.getObject("entry_id", UUID.class),
                     rs.getString("entry_status"),
-                    rs.getTimestamp("updated_at").toInstant(),
+                    rs.getLong("content_revision"),
                     rs.getObject("version_id", UUID.class),
                     rs.getInt("version_number"),
                     rs.getString("display_word"),
                     rs.getString("entry_type"),
-                    rs.getString("version_status")),
+                    rs.getString("version_status"),
+                    rs.getString("content_origin")),
             key.normalizedWord(),
             key.sourceLanguage(),
             key.targetLanguage());
@@ -54,17 +57,21 @@ public class SharedDictionaryRepository {
     if (!"APPROVED".equals(header.entryStatus()) || !"APPROVED".equals(header.versionStatus())) {
       return Optional.empty();
     }
-    return Optional.of(load(header, key));
+    ContentOrigin origin = ContentOrigin.valueOf(header.contentOrigin());
+    if (!mockAllowed && origin.mock()) {
+      return Optional.empty();
+    }
+    return Optional.of(load(header, key, origin));
   }
 
   public long freshnessToken(DictionaryKey key) {
     List<Long> tokens =
         jdbc.query(
             """
-            select updated_at from shared_dictionary_entries
+            select content_revision from shared_dictionary_entries
             where normalized_word = ? and source_language = ? and target_language = ?
             """,
-            (rs, row) -> rs.getTimestamp("updated_at").toInstant().toEpochMilli(),
+            (rs, row) -> rs.getLong("content_revision"),
             key.normalizedWord(),
             key.sourceLanguage(),
             key.targetLanguage());
@@ -78,6 +85,7 @@ public class SharedDictionaryRepository {
       List<DictionaryMeaning> meanings,
       String generator,
       String validator,
+      ContentOrigin origin,
       Instant now) {
     UUID entryId =
         jdbc
@@ -108,8 +116,8 @@ public class SharedDictionaryRepository {
         insert into shared_dictionary_versions(
             id, dictionary_entry_id, version_number, display_word, entry_type,
             generator_provider, validator_provider, generation_policy_version,
-            validation_policy_version, status, created_at)
-        values (?, ?, ?, ?, ?, ?, ?, '1', '1', 'APPROVED', ?)
+            validation_policy_version, status, content_origin, created_at)
+        values (?, ?, ?, ?, ?, ?, ?, '1', '1', 'APPROVED', ?, ?)
         """,
         versionId,
         entryId,
@@ -118,6 +126,7 @@ public class SharedDictionaryRepository {
         entryType.name(),
         generator,
         validator,
+        origin.name(),
         Timestamp.from(now));
     int position = 0;
     for (DictionaryMeaning meaning : meanings) {
@@ -158,20 +167,21 @@ public class SharedDictionaryRepository {
     jdbc.update(
         """
         update shared_dictionary_entries
-        set current_version_id = ?, status = 'APPROVED', updated_at = ?
+        set current_version_id = ?, status = 'APPROVED',
+            content_revision = content_revision + 1, updated_at = ?
         where id = ?
         """,
         versionId,
         Timestamp.from(now),
         entryId);
-    return findApproved(key).orElseThrow();
+    return findApproved(key, true).orElseThrow();
   }
 
   public void invalidate(UUID entryId, Instant now) {
     jdbc.update(
         """
         update shared_dictionary_entries
-        set status = 'INVALIDATED', updated_at = ?
+        set status = 'INVALIDATED', content_revision = content_revision + 1, updated_at = ?
         where id = ?
         """,
         Timestamp.from(now),
@@ -234,8 +244,9 @@ public class SharedDictionaryRepository {
     jdbc.update(
         """
         insert into shared_dictionary_entries(
-            id, normalized_word, source_language, target_language, status, created_at, updated_at)
-        values (?, ?, ?, ?, 'UNDER_REVIEW', ?, ?)
+            id, normalized_word, source_language, target_language, status,
+            content_revision, created_at, updated_at)
+        values (?, ?, ?, ?, 'UNDER_REVIEW', 0, ?, ?)
         on conflict (normalized_word, source_language, target_language) do nothing
         """,
         id,
@@ -255,7 +266,7 @@ public class SharedDictionaryRepository {
         key.targetLanguage());
   }
 
-  private ApprovedDictionaryContent load(Header header, DictionaryKey key) {
+  private ApprovedDictionaryContent load(Header header, DictionaryKey key, ContentOrigin origin) {
     List<MeaningRow> meaningRows =
         jdbc.query(
             """
@@ -322,7 +333,8 @@ public class SharedDictionaryRepository {
         key.targetLanguage(),
         VocabularyEntryType.valueOf(header.entryType()),
         meanings,
-        header.updatedAt().toEpochMilli());
+        header.contentRevision(),
+        origin);
   }
 
   private static List<String> texts(
@@ -369,12 +381,13 @@ public class SharedDictionaryRepository {
   private record Header(
       UUID entryId,
       String entryStatus,
-      Instant updatedAt,
+      long contentRevision,
       UUID versionId,
       int versionNumber,
       String displayWord,
       String entryType,
-      String versionStatus) {}
+      String versionStatus,
+      String contentOrigin) {}
 
   private record MeaningRow(UUID id, String meaning, String partOfSpeech) {}
 

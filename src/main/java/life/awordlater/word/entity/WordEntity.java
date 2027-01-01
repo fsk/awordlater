@@ -43,6 +43,9 @@ public class WordEntity extends VersionedEntity {
   @Column(name = "source_dictionary_version_id")
   private UUID sourceDictionaryVersionId;
 
+  @Column(name = "learned_at")
+  private Instant learnedAt;
+
   public static WordEntity create(
       UUID ownerId,
       String displayWord,
@@ -87,5 +90,17 @@ public class WordEntity extends VersionedEntity {
 
   public boolean recycled() {
     return deletedAt != null;
+  }
+
+  public boolean learned() {
+    return learnedAt != null;
+  }
+
+  public void markLearned(Instant at) {
+    this.learnedAt = at;
+  }
+
+  public void reactivate() {
+    this.learnedAt = null;
   }
 }

@@ -66,6 +66,9 @@ The project has never been deployed. Development continues on a clean schema.
 | 10.2 Vocabulary and membership corrections | COMPLETED | R82–R88. V24 unknown renewal outcomes. V25 vocabulary content revision. |
 | 11 AI dictionary infrastructure | COMPLETED | Mock generator/validator, shared dictionary, Caffeine, AI quota. V26–V27. Real providers remain deferred. |
 | 11.1 AI reliability verification | COMPLETED | Concurrency, cache, quota, isolation, and mock-quality orchestration tests. |
+| 11.2 AI reliability and consistency hardening | COMPLETED | R89–R100. V28 provenance and content revision. Dedicated provider executor. |
+| 12 Flashcards and learning engine | COMPLETED | V29 learning progress, random cycles, spaced repetition, learned words. |
+| 12.1 Learning reliability and verification | COMPLETED | Concurrency, restart, rollback, security, and measurement suites. |
 
 ## Phase 3.1 review findings
 
@@ -137,3 +140,18 @@ Exception handling now classifies PostgreSQL failures by SQLSTATE and constraint
 - smoke.py passed against an isolated application on port 18080 and disposable PostgreSQL on port 55432
 - localhost:8080 and :5432 were left running
 - Phase 4.3 session, listing warm-up, HEAVY ordinary-only replay, listing-batch warm-up, and concurrent-workload numbers are marked SUPERSEDED
+
+## Phase 11.2 / 12 / 12.1 verification
+
+Isolated `./mvnw clean verify` on 2027-01-02:
+
+- BUILD SUCCESS
+- Surefire: 349 tests, Failsafe: 502 tests
+- Checkstyle: 0
+- SpotBugs: 0
+- Spotless: 446 files clean
+- ArchUnit: 41 tests
+- Flyway current version: 29
+- JaCoCo merged line 5344/5724, branch 2059/2647
+
+Daily Challenge, notifications, offline sync, and real AI providers remain unimplemented.

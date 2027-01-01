@@ -120,7 +120,7 @@ public class LanguagePairService {
     }
   }
 
-  AccessScope accessScope(UUID ownerId, MembershipSnapshot membership) {
+  public AccessScope accessScope(UUID ownerId, MembershipSnapshot membership) {
     if (membership.limits().languagePairs().isUnlimited()) {
       return new AccessScope(true, null, null, false);
     }
@@ -151,7 +151,7 @@ public class LanguagePairService {
     return new AccessScope(false, null, null, false);
   }
 
-  boolean accessible(UUID ownerId, MembershipSnapshot membership, WordEntity word) {
+  public boolean accessible(UUID ownerId, MembershipSnapshot membership, WordEntity word) {
     return accessiblePair(ownerId, membership, word.getSourceLanguage(), word.getTargetLanguage());
   }
 
@@ -189,6 +189,6 @@ public class LanguagePairService {
     }
   }
 
-  record AccessScope(
+  public record AccessScope(
       boolean premium, String sourceLanguage, String targetLanguage, boolean selectionRequired) {}
 }

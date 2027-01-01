@@ -28,6 +28,8 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
             and w.targetLanguage = :targetLanguage
           )
         )
+        and (:learned is null or (:learned = true and w.learnedAt is not null)
+          or (:learned = false and w.learnedAt is null))
       order by w.updatedAt desc
       """)
   List<WordEntity> findAccessible(
@@ -35,6 +37,7 @@ public interface WordRepository extends JpaRepository<WordEntity, UUID> {
       @Param("premium") boolean premium,
       @Param("sourceLanguage") String sourceLanguage,
       @Param("targetLanguage") String targetLanguage,
+      @Param("learned") Boolean learned,
       Pageable pageable);
 
   @Query(

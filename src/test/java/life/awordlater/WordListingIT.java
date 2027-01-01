@@ -65,7 +65,7 @@ class WordListingIT {
     statistics.clear();
     sql().clear();
 
-    VocabularyPageResponse listed = queries.list(owner, 50, 0);
+    VocabularyPageResponse listed = queries.list(owner, 50, 0, null);
 
     assertThat(listed.items())
         .extracting(item -> item.word())

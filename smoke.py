@@ -79,4 +79,21 @@ api('words/'+created['id']+'/permanent',c,method='DELETE',status=204)
 api('logout',a,status=204)
 api('me',a,method='GET',status=401)
 api('ai/dictionary/complete', c, dict(word='abandon', sourceLanguage='en', targetLanguage='tr'), status=403)
-print('PASS: auth, devices, isolation, validation, CRUD, vocabulary, recycle, concurrent quotas, plan replay, logout')
+learn=dict(email=str(uuid.uuid4())+'@example.org',password=str(uuid.uuid4()),zone='UTC',
+           installationId=str(uuid.uuid4()),displayName='Smoke learn',platform='IOS')
+d=api('register',body=learn,status=201)['token']
+api('learning/flashcards/next',d,dict(requestId=str(uuid.uuid4()),mode='RANDOM'))
+empty=api('learning/flashcards/next',d,dict(requestId=str(uuid.uuid4()),mode='RANDOM'))
+assert empty['status']=='EMPTY' and empty['reason']=='NO_VOCABULARY'
+created=api('words',d,vword,status=201)
+card=api('learning/flashcards/next',d,dict(requestId=str(uuid.uuid4()),mode='RANDOM'))
+assert card['status']=='DELIVERED' and card['word']=='abandon'
+assessed=api('learning/flashcards/'+card['interactionId']+'/assessment',d,dict(result='REMEMBERED'))
+assert assessed['rememberedCount']==1 and assessed['learned'] is False
+api('words/'+created['id']+'/learned',d,dict(learned=True),'PUT')
+assert api('words?learned=true',d,method='GET')['items'][0]['learned'] is True
+api('words/'+created['id']+'/learned',d,dict(learned=False),'PUT')
+assert api('learning/progress',d,method='GET')['remainingStudy']==1
+assert len(api('learning/history',d,method='GET')['items'])==1
+api('learning/flashcards/next',d,dict(requestId=str(uuid.uuid4()),mode='SPACED_REPETITION'),status=403)
+print('PASS: auth, devices, isolation, validation, CRUD, vocabulary, recycle, concurrent quotas, plan replay, learning, logout')

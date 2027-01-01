@@ -50,6 +50,10 @@
             <artifactId>caffeine</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
         </dependency>
@@ -494,6 +498,8 @@
                                 <param>life.awordlater.shared.exception.SafeDiagnostics</param>
                                 <param>life.awordlater.ai.policy.AiContentValidationPolicy</param>
                                 <param>life.awordlater.ai.configuration.AiProviderAccess</param>
+                                <param>life.awordlater.learning.policy.SpacedRepetitionPolicy</param>
+                                <param>life.awordlater.learning.policy.LearnedSuggestionPolicy</param>
                                 <param>life.awordlater.subscription.model.MembershipEvaluation</param>
                                 <param>life.awordlater.subscription.entity.SubscriptionRenewalRequestEntity</param>
                             </targetClasses>
@@ -516,6 +522,7 @@
                                 <param>life.awordlater.ai.cache.*</param>
                                 <param>life.awordlater.ai.model.*</param>
                                 <param>life.awordlater.ai.provider.*</param>
+                                <param>life.awordlater.learning.policy.*</param>
                             </targetTests>
                             <excludedTestClasses>
                                 <param>**.*IT</param>

@@ -55,7 +55,7 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | VOC-002 | No decks, folders, categories, or packages | APPROVED | IMPLEMENTED | current | schema | Architecture review |
 | VOC-003 | Arbitrary source/target BCP 47 language pairs | APPROVED | IMPLEMENTED | 10 | `/v1/words` | `VocabularyIT` |
 | VOC-004 | Free: one fixed language pair | APPROVED | IMPLEMENTED | 10 | `account_language_pairs` | `VocabularyIT` |
-| VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | PARTIAL | 10/12 | Premium writes many pairs; study algorithm is Phase 12 | `VocabularyIT` |
+| VOC-005 | Premium: unlimited pairs and mixed study | APPROVED | IMPLEMENTED | 10/12 | Premium writes many pairs; learning selection uses accessible pairs | `VocabularyIT`, `LearningIT` |
 | VOC-006 | Downgrade locks other pairs and preserves data | APPROVED | IMPLEMENTED | 10 | retain pair; locked rows stay stored | `VocabularyIT` |
 | VOC-007 | Required word, source, target, one meaning | APPROVED | IMPLEMENTED | 10 | `/v1/words` validation | `VocabularyIT` |
 | VOC-008 | Optional synonyms, antonyms, examples | APPROVED | IMPLEMENTED | 10 | sense-level relations and examples | `VocabularyIT` |
@@ -80,16 +80,16 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | AI-009 | Shared dictionary excludes personal data | APPROVED | IMPLEMENTED | 11 | shared tables | `AiDictionaryReliabilityIT` |
 | AI-010 | Mock AI provider initially | APPROVED | IMPLEMENTED | 11 | `local`/`test` only | `AiProviderAccessTest` |
 | AI-011 | Do not integrate a paid AI provider in Phase 7.1/11 start | APPROVED | IMPLEMENTED | 11 | no AI SDK | Review |
-| LRN-001 | Unlimited flashcard practice both tiers | APPROVED | PARTIAL | 12 | native samples | Practice tests |
-| LRN-002 | Remembered / Did not remember only | APPROVED | NOT_IMPLEMENTED | 12 | none | API/UI tests |
-| LRN-003 | Self-assessment to history, not challenge counter | APPROVED | NOT_IMPLEMENTED | 12/13 | none | Scoring tests |
-| LRN-004 | Free non-repeating random until pool exhausted | APPROVED | PARTIAL | 12 | `ReminderPlanner` | Selection tests |
-| LRN-005 | Premium spaced repetition | APPROVED | NOT_IMPLEMENTED | 12 | none | Algorithm tests |
-| LRN-006 | Backend owns learning algorithm | APPROVED | NOT_IMPLEMENTED | 12 | none | Architecture review |
-| LRN-007 | Manual learned mark | APPROVED | NOT_IMPLEMENTED | 12 | none | Learning ITs |
-| LRN-008 | Suggest learned after 5 distinct local correct days | APPROVED | NOT_IMPLEMENTED | 12 | none | Suggestion tests |
-| LRN-009 | Suggestion does not auto-change learned state | APPROVED | NOT_IMPLEMENTED | 12 | none | Suggestion tests |
-| LRN-010 | Learned words excluded from active study | APPROVED | NOT_IMPLEMENTED | 12 | none | Selection tests |
+| LRN-001 | Unlimited flashcard practice both tiers | APPROVED | IMPLEMENTED | 12 | `/v1/learning` | `LearningIT` |
+| LRN-002 | Remembered / Did not remember only | APPROVED | IMPLEMENTED | 12 | assessment API | `LearningIT` |
+| LRN-003 | Self-assessment to history, not challenge counter | APPROVED | IMPLEMENTED | 12/13 | history rows; challenge not implemented | `LearningIT` |
+| LRN-004 | Free non-repeating random until pool exhausted | APPROVED | IMPLEMENTED | 12 | random cycle tables | `LearningAlgorithmIT` |
+| LRN-005 | Premium spaced repetition | APPROVED | IMPLEMENTED | 12 | algorithm version 1 | `SpacedRepetitionPolicyTest` |
+| LRN-006 | Backend owns learning algorithm | APPROVED | IMPLEMENTED | 12 | `SpacedRepetitionPolicy` | Architecture review |
+| LRN-007 | Manual learned mark | APPROVED | IMPLEMENTED | 12 | `words.learned_at` | `LearningIT` |
+| LRN-008 | Suggest learned after 5 distinct local correct days | APPROVED | IMPLEMENTED | 12 | `learning_objective_days` | `LearningIT` |
+| LRN-009 | Suggestion does not auto-change learned state | APPROVED | IMPLEMENTED | 12 | suggestion flag only | `LearningIT` |
+| LRN-010 | Learned words excluded from active study | APPROVED | IMPLEMENTED | 12 | eligibility SQL | `LearningIT` |
 | LRN-011 | MCQ: 1 correct + 3 same-pair distractors, no AI | APPROVED | NOT_IMPLEMENTED | 13/14 | none | Question tests |
 | LRN-012 | Backend evaluates answers | APPROVED | NOT_IMPLEMENTED | 13 | none | Answer ITs |
 | LRN-013 | Do not expose correct answer before online submit | APPROVED | NOT_IMPLEMENTED | 13 | none | API contract tests |

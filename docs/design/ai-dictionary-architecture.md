@@ -52,13 +52,16 @@ sequenceDiagram
 
 On failure: release quota reservations. Do not cache invalid provider responses.
 
-## Caching proposal
+## Caching
 
-PROPOSED:
+IMPLEMENTED:
 
 - Caffeine for local in-memory cache
 - PostgreSQL as durable shared dictionary
-- Redis DEFERRED until justified by measured requirements
+- Freshness uses `content_revision`, not millisecond timestamps
+- Cache hits still perform one revision lookup so another instance can invalidate or replace content
+- Mock-origin content is not served or cached when mock providers are not exclusively allowed
+- Redis remains unused
 
 ## Concurrency and reliability
 

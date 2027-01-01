@@ -58,6 +58,11 @@ public class VocabularyQueryService {
   private final Clock clock;
 
   public VocabularyPageResponse list(AccountPrincipal account, Integer limit, Integer offset) {
+    return list(account, limit, offset, null);
+  }
+
+  public VocabularyPageResponse list(
+      AccountPrincipal account, Integer limit, Integer offset, Boolean learned) {
     MembershipSnapshot membership = entitlements.resolve(account.id());
     LanguagePairService.AccessScope scope = languagePairs.accessScope(account.id(), membership);
     List<WordEntity> page =
@@ -66,6 +71,7 @@ public class VocabularyQueryService {
             scope.premium(),
             scope.sourceLanguage(),
             scope.targetLanguage(),
+            learned,
             PageRequest.of(pageIndex(limit, offset), boundLimit(limit)));
     return new VocabularyPageResponse(toResponses(page), boundLimit(limit), boundOffset(offset));
   }
@@ -141,7 +147,7 @@ public class VocabularyQueryService {
         scope.targetLanguage());
   }
 
-  List<VocabularyWordResponse> toResponses(List<WordEntity> page) {
+  public List<VocabularyWordResponse> toResponses(List<WordEntity> page) {
     if (page.isEmpty()) {
       return List.of();
     }

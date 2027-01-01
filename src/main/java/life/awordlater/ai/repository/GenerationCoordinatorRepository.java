@@ -112,13 +112,36 @@ public class GenerationCoordinatorRepository {
             set status = 'COMPLETED', updated_at = ?
             where normalized_word = ? and source_language = ? and target_language = ?
               and attempt_id = ? and fencing_token = ? and status = 'OWNED'
+              and lease_until > ?
             """,
             Timestamp.from(now),
             key.normalizedWord(),
             key.sourceLanguage(),
             key.targetLanguage(),
             attemptId,
-            fencingToken)
+            fencingToken,
+            Timestamp.from(now))
+        == 1;
+  }
+
+  public boolean renew(
+      DictionaryKey key, UUID attemptId, long fencingToken, Instant now, Instant leaseUntil) {
+    return jdbc.update(
+            """
+            update shared_dictionary_generations
+            set lease_until = ?, updated_at = ?
+            where normalized_word = ? and source_language = ? and target_language = ?
+              and attempt_id = ? and fencing_token = ? and status = 'OWNED'
+              and lease_until > ?
+            """,
+            Timestamp.from(leaseUntil),
+            Timestamp.from(now),
+            key.normalizedWord(),
+            key.sourceLanguage(),
+            key.targetLanguage(),
+            attemptId,
+            fencingToken,
+            Timestamp.from(now))
         == 1;
   }
 

@@ -29,6 +29,12 @@ IMPLEMENTED:
 | `ai_usage_daily` | Successful AI generation counters |
 | `ai_quota_reservations` | Durable AI quota reservations |
 | `shared_dictionary_reports` | Version-specific content reports |
+| `learning_progress` | Per-word recall, counters, and next review |
+| `learning_interactions` | Idempotent flashcard delivery and assessment |
+| `learning_history` | Subjective and objective learning outcomes |
+| `learning_random_cycles` | Current account random cycle |
+| `learning_random_cycle_words` | Cycle membership and selection keys |
+| `learning_objective_days` | Distinct local dates of trusted correct answers |
 
 ```mermaid
 erDiagram

@@ -12,9 +12,14 @@ public record ApprovedDictionaryContent(
     String targetLanguage,
     VocabularyEntryType entryType,
     List<DictionaryMeaning> meanings,
-    long freshnessToken) {
+    long freshnessToken,
+    ContentOrigin contentOrigin) {
 
   public ApprovedDictionaryContent {
     meanings = List.copyOf(meanings);
+  }
+
+  public boolean servable(boolean mockAllowed) {
+    return mockAllowed || contentOrigin == null || !contentOrigin.mock();
   }
 }

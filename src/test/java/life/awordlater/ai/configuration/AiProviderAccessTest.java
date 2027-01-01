@@ -16,6 +16,7 @@ class AiProviderAccessTest {
     test.setActiveProfiles("test");
     assertThat(new AiProviderAccess(properties, test).mockGeneratorAllowed()).isTrue();
     assertThat(new AiProviderAccess(properties, test).mockValidatorAllowed()).isTrue();
+    assertThat(new AiProviderAccess(properties, test).mockContentServable()).isTrue();
 
     MockEnvironment local = new MockEnvironment();
     local.setActiveProfiles("local");
@@ -27,6 +28,7 @@ class AiProviderAccessTest {
     AiProviderAccess access = new AiProviderAccess(properties, prod);
     assertThat(access.mockGeneratorAllowed()).isFalse();
     assertThat(access.mockValidatorAllowed()).isFalse();
+    assertThat(access.mockContentServable()).isFalse();
     assertThatThrownBy(access::validateStartup)
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("mock AI providers");
@@ -75,10 +77,12 @@ class AiProviderAccessTest {
         corrections,
         100,
         Duration.ofMinutes(30),
-        Duration.ofSeconds(20),
-        Duration.ofSeconds(30),
+        Duration.ofSeconds(40),
+        Duration.ofSeconds(45),
         Duration.ofSeconds(8),
         Duration.ofMillis(40),
-        20);
+        20,
+        4,
+        8);
   }
 }

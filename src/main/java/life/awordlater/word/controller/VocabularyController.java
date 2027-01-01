@@ -45,8 +45,9 @@ public class VocabularyController {
   VocabularyPageResponse list(
       @AuthenticationPrincipal AccountPrincipal principal,
       @RequestParam(required = false) Integer limit,
-      @RequestParam(required = false) Integer offset) {
-    return queries.list(principal, limit, offset);
+      @RequestParam(required = false) Integer offset,
+      @RequestParam(required = false) Boolean learned) {
+    return queries.list(principal, limit, offset, learned);
   }
 
   @GetMapping("/words/recycle-bin")

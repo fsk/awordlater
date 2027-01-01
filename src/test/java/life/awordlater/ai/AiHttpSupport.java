@@ -64,6 +64,11 @@ public final class AiHttpSupport {
     return read(exchange(path, HttpMethod.POST, body, token, expected));
   }
 
+  public JsonNode put(String path, Object body, String token, HttpStatus expected)
+      throws Exception {
+    return read(exchange(path, HttpMethod.PUT, body, token, expected));
+  }
+
   public ResponseEntity<String> exchange(
       String path, HttpMethod method, Object body, String token, HttpStatus expected) {
     HttpHeaders headers = new HttpHeaders();

@@ -18,6 +18,8 @@ Mutated production classes:
 - `UsageService`
 - `AccountService`
 - `WordEntity`
+- `SpacedRepetitionPolicy`
+- `LearnedSuggestionPolicy`
 - `RecycleRetentionPolicy`
 - `DeviceActivationPolicy`
 - `LanguageTagPolicy`
@@ -260,3 +262,31 @@ Per-class results for the new mutation targets:
 | `WordEntity` | 7 | 7 | 0 | 0 |
 
 The two `AiContentValidationPolicy` survivors replace `supported(...)` with `true`. Every current enum value is accepted, so a null classification is the only rejecting input and the helper is otherwise equivalent. Remaining survivors are the previous PersistenceExceptionClassifier, UsageService, UsageLimit, MockBillingCalendar, PaymentCoveragePolicy, FinancialEquivalencePolicy, DeviceEntity, LanguageTagPolicy, RenewalPaymentAttempt, PaidCoverageReader, and PaymentCoverage cases, plus two `SubscriptionRenewalRequestEntity` mutants. No production method was excluded to raise the score. No mutation threshold was lowered.
+
+## Phase 12.1 result
+
+Official Phase 12.1 run on 2027-01-02 after AI reliability hardening and learning policies:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 933 |
+| Killed | 886 (95%, including 1 timeout) |
+| Survived | 39 |
+| No coverage | 8 |
+| Timed out | 1 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 1548/1682 (92%) |
+| Tests examined | 171 |
+| Test strength | 96% |
+
+`SpacedRepetitionPolicy` and `LearnedSuggestionPolicy` were added. SQL reservation and lease expiration remain outside PIT because those guarantees are verified by Testcontainers integration tests.
+
+| Class | Generated | Killed | Survived | No coverage |
+|---|---|---|---|---|
+| `SpacedRepetitionPolicy` | 14 | 14 | 0 | 0 |
+| `LearnedSuggestionPolicy` | 4 | 4 | 0 | 0 |
+| `WordEntity` | 9 | 9 | 0 | 0 |
+| `AiProviderAccess` | 25 | 21 | 4 | 0 |
+| `AiContentValidationPolicy` | 66 | 64 | 2 | 0 |
+
+The four `AiProviderAccess` survivors are arithmetic and boundary mutants in `validateStartup` lease and reservation duration checks. The two `AiContentValidationPolicy` survivors remain the previous `supported(...)` cases. No production method was excluded to raise the score. No mutation threshold was lowered.

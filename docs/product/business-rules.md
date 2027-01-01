@@ -68,7 +68,15 @@ IMPLEMENTED:
 
 ## Learning, challenge, notifications, offline, restrictions
 
-See the corresponding product documents.
+IMPLEMENTED learning rules:
+
+- Flashcard practice does not consume addition, reminder, or AI quota.
+- Random selection is account-scoped and non-repeating until the eligible pool is exhausted.
+- Premium spaced repetition uses algorithm version `1`.
+- Learned words stay in vocabulary and leave active study.
+- Flashcard Remembered does not count as objective correctness.
+
+See [flashcards-and-learning.md](flashcards-and-learning.md) and the corresponding product documents.
 
 ## API compatibility
 

@@ -198,6 +198,42 @@ When the account exceeds its active-device limit, only these routes remain avail
 - Cache and PostgreSQL hits do not consume AI quota. A Premium account that already used 50 generations may still read approved shared content.
 - Errors: `401`, `403` Free membership, `409` generation in progress, `422` rejected content, `429` daily AI quota, `503` provider unavailable
 
+## POST /v1/learning/flashcards/next
+
+- Authentication: required
+- Request: `{ requestId, mode }` where `mode` is `RANDOM` or `SPACED_REPETITION`
+- Success: `200` delivered card or documented empty/`NO_DUE` state
+- Free `SPACED_REPETITION`: `403`
+- Same `requestId` and mode replay the original interaction
+- Same `requestId` and different mode: `409`
+
+## POST /v1/learning/flashcards/{interactionId}/assessment
+
+- Authentication: required
+- Request: `{ result }` with `REMEMBERED` or `NOT_REMEMBERED`
+- Success: `200` progress snapshot
+- Replay of the same result is idempotent
+- Contradictory replay: `409`
+- Foreign interaction: `404`
+
+## GET /v1/learning/progress
+
+- Authentication: required
+- Success: `200` counts, last studied time, available modes
+
+## GET /v1/learning/history
+
+- Authentication: required
+- Query: `limit`, `offset`
+- Success: `200` `{ items, limit, offset }`
+
+## PUT /v1/words/{wordId}/learned
+
+- Authentication: required
+- Request: `{ learned }`
+- Success: `200` vocabulary response including `learned`
+- Idempotent
+
 ## GET /v1/me/ai-usage
 
 - Authentication: required

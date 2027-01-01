@@ -30,3 +30,10 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-011](ADR-011-device-installation-identity.md) | Device installation identity and limits | PROPOSED |
 | [ADR-012](ADR-012-multilingual-vocabulary-api.md) | Versioned multilingual vocabulary API | SUPERSEDED by ADR-013 |
 | [ADR-013](ADR-013-initial-public-api-consolidation.md) | Initial public API consolidation under /v1 | APPROVED |
+| [ADR-021](ADR-021-durable-non-repeating-random-cycles.md) | Durable non-repeating random cycles | APPROVED |
+| [ADR-022](ADR-022-initial-spaced-repetition-algorithm.md) | Initial spaced repetition algorithm | APPROVED |
+| [ADR-023](ADR-023-learning-interaction-idempotency.md) | Learning interaction idempotency | APPROVED |
+| [ADR-024](ADR-024-learning-progress-and-history.md) | Learning progress and history | APPROVED |
+| [ADR-025](ADR-025-subjective-and-objective-learning-outcomes.md) | Subjective and objective learning outcomes | APPROVED |
+| [ADR-026](ADR-026-cross-device-learning-consistency.md) | Cross-device learning consistency | APPROVED |
+| [ADR-027](ADR-027-learned-word-suggestion-semantics.md) | Learned-word suggestion semantics | APPROVED |

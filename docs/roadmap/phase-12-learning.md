@@ -56,4 +56,4 @@ History is owner-scoped. Do not expose other users' learning data.
 
 ## Outstanding decisions
 
-OD-002 algorithm. OD-003 whether flashcard Remembered counts toward the five-day suggestion. Addition insertion into an active cycle.
+Working implementations are recorded for OD-002, OD-003, and current-cycle insertion. They remain working assumptions, not scientifically validated learning claims.

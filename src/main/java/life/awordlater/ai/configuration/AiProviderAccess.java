@@ -1,5 +1,6 @@
 package life.awordlater.ai.configuration;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Set;
 import org.springframework.core.env.Environment;
@@ -45,5 +46,18 @@ public class AiProviderAccess {
     if (properties.maxCorrectionAttempts() > 1) {
       throw new IllegalStateException("at most one correction cycle is approved");
     }
+    int stages = 2 + (2 * properties.maxCorrectionAttempts());
+    Duration minimumLease = properties.providerTimeout().multipliedBy(stages);
+    if (properties.generationLease().compareTo(minimumLease) < 0) {
+      throw new IllegalStateException(
+          "generation lease must cover generator and validator timeouts");
+    }
+    if (properties.reservationExpiration().compareTo(properties.generationLease()) < 0) {
+      throw new IllegalStateException("reservation expiration must cover the generation lease");
+    }
+  }
+
+  public boolean mockContentServable() {
+    return mockGeneratorAllowed();
   }
 }

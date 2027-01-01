@@ -21,4 +21,6 @@ public record AiProperties(
     @NotNull Duration reservationExpiration,
     @NotNull Duration waitingDeadline,
     @NotNull Duration pollingBackoff,
-    @Min(1) int operationalAttemptLimit) {}
+    @Min(1) int operationalAttemptLimit,
+    @Min(1) int providerMaxConcurrency,
+    @Min(0) int providerQueueCapacity) {}

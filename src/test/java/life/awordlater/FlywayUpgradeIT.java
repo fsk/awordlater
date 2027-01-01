@@ -167,7 +167,7 @@ class FlywayUpgradeIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("27");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("29");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet word =
@@ -194,6 +194,20 @@ class FlywayUpgradeIT {
                 """)) {
           assertThat(legacy.next()).isTrue();
           assertThat(legacy.getInt(1)).isZero();
+        }
+        try (ResultSet learned =
+            statement.executeQuery(
+                """
+                select learned_at from words
+                where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+                """)) {
+          assertThat(learned.next()).isTrue();
+          assertThat(learned.getTimestamp("learned_at")).isNull();
+        }
+        try (ResultSet progress =
+            statement.executeQuery("select count(*) from learning_progress")) {
+          assertThat(progress.next()).isTrue();
+          assertThat(progress.getInt(1)).isZero();
         }
       }
       assertThat(wordId).isNotNull();

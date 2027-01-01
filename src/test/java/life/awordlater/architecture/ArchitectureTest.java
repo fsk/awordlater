@@ -104,7 +104,8 @@ class ArchitectureTest {
               "life.awordlater.usage..",
               "life.awordlater.subscription..",
               "life.awordlater.device..",
-              "life.awordlater.ai..");
+              "life.awordlater.ai..",
+              "life.awordlater.learning..");
 
   @ArchTest
   static final ArchRule productionMappersAreInterfaces =
@@ -359,6 +360,24 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .haveSimpleName("AiDictionaryValidator");
+
+  @ArchTest
+  static final ArchRule learningServicesDoNotInvokeAiProviders =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.learning..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.ai.provider..");
+
+  @ArchTest
+  static final ArchRule spacedRepetitionPolicyDoesNotAccessRepositories =
+      noClasses()
+          .that()
+          .haveSimpleName("SpacedRepetitionPolicy")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..repository..");
 
   @ArchTest
   static final ArchRule entitlementResolutionDoesNotDependOnLegacyPremiumSources =

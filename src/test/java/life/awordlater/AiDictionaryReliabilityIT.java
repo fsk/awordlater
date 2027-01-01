@@ -41,7 +41,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
     properties = {
       "awordlater.payment.mock.enabled=true",
       "awordlater.ai.provider-timeout=400ms",
-      "awordlater.ai.generation-lease=2s",
+      "awordlater.ai.generation-lease=5s",
+      "awordlater.ai.reservation-expiration=6s",
       "awordlater.ai.waiting-deadline=3s"
     })
 class AiDictionaryReliabilityIT {

@@ -74,7 +74,7 @@ class MembershipSqlMeasurementIT {
     assertThat(sql().accountWriteLockCount()).isZero();
 
     sql().clear();
-    queries.list(free, 50, 0);
+    queries.list(free, 50, 0, null);
     assertThat(membershipSelects()).isGreaterThanOrEqualTo(1);
     assertThat(sql().accountSelectCount()).isZero();
 

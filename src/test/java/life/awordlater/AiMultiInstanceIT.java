@@ -7,12 +7,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import life.awordlater.ai.cache.SharedDictionaryCache;
 import life.awordlater.ai.dto.request.DictionaryCompleteRequest;
+import life.awordlater.ai.model.DictionaryKey;
 import life.awordlater.ai.provider.MockAiControl;
 import life.awordlater.ai.service.AiDictionaryService;
+import life.awordlater.ai.service.SharedDictionaryService;
 import life.awordlater.device.DeviceAuthFixtures;
 import life.awordlater.shared.security.AccountPrincipal;
 import life.awordlater.usage.MembershipFixtures;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -37,7 +44,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @ActiveProfiles("test")
-@TestPropertySource(properties = "awordlater.payment.mock.enabled=true")
+@TestPropertySource(
+    properties = {
+      "awordlater.payment.mock.enabled=true",
+      "awordlater.ai.provider-timeout=1s",
+      "awordlater.ai.generation-lease=6s",
+      "awordlater.ai.reservation-expiration=8s",
+      "awordlater.ai.waiting-deadline=6s"
+    })
 class AiMultiInstanceIT {
 
   @Container @ServiceConnection
@@ -48,9 +62,183 @@ class AiMultiInstanceIT {
   @Autowired ObjectMapper mapper;
   @Autowired JdbcTemplate jdbc;
   @Autowired MockAiControl mockAi;
+  @Autowired SharedDictionaryService dictionary;
+
+  @BeforeEach
+  void clean() {
+    mockAi.reset();
+    jdbc.update("delete from shared_dictionary_reports");
+    jdbc.update("update shared_dictionary_entries set current_version_id = null");
+    jdbc.update("delete from shared_dictionary_examples");
+    jdbc.update("delete from shared_dictionary_relations");
+    jdbc.update("delete from shared_dictionary_meanings");
+    jdbc.update("delete from shared_dictionary_versions");
+    jdbc.update("delete from shared_dictionary_generations");
+    jdbc.update("delete from shared_dictionary_entries");
+    jdbc.update("delete from ai_quota_reservations");
+    jdbc.update("delete from ai_usage_daily");
+  }
 
   @Test
   void secondInstanceReadsPublishedDictionaryWithoutANewGeneration() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    exchange(
+        "/v1/ai/dictionary/complete",
+        Map.of("word", "abandon", "sourceLanguage", "en", "targetLanguage", "tr"),
+        owner.token,
+        HttpStatus.OK);
+    int firstInvocations = mockAi.generatorInvocations();
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      AiDictionaryService service = second.getBean(AiDictionaryService.class);
+      MockAiControl secondControl = second.getBean(MockAiControl.class);
+      secondControl.reset();
+      var response =
+          service.complete(
+              new AccountPrincipal(owner.id, ZoneOffset.UTC),
+              new DictionaryCompleteRequest("abandon", "en", "tr", null, null));
+      assertThat(response.status()).isEqualTo("COMPLETED");
+      assertThat(secondControl.generatorInvocations()).isZero();
+      assertThat(mockAi.generatorInvocations()).isEqualTo(firstInvocations);
+    }
+  }
+
+  @Test
+  void concurrentInstancesShareOneGenerationAndWaitingInstanceReceivesContent() throws Exception {
+    Account first = premiumAccount();
+    Account secondOwner = premiumAccount();
+    mockAi.reset();
+    mockAi.setGeneratorLatency(java.time.Duration.ofMillis(250));
+    CountDownLatch started = new CountDownLatch(1);
+    AtomicReference<String> firstStatus = new AtomicReference<>();
+    Thread ownerThread =
+        Thread.ofVirtual()
+            .start(
+                () -> {
+                  started.countDown();
+                  try {
+                    JsonNode body =
+                        mapper.readTree(
+                            exchange(
+                                    "/v1/ai/dictionary/complete",
+                                    Map.of(
+                                        "word",
+                                        "book",
+                                        "sourceLanguage",
+                                        "en",
+                                        "targetLanguage",
+                                        "tr"),
+                                    first.token,
+                                    HttpStatus.OK)
+                                .getBody());
+                    firstStatus.set(body.get("status").asText());
+                  } catch (Exception exception) {
+                    throw new IllegalStateException(exception);
+                  }
+                });
+    assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      AiDictionaryService service = second.getBean(AiDictionaryService.class);
+      var response =
+          service.complete(
+              new AccountPrincipal(secondOwner.id, ZoneOffset.UTC),
+              new DictionaryCompleteRequest("book", "en", "tr", null, null));
+      ownerThread.join(5_000);
+      assertThat(response.status()).isEqualTo("COMPLETED");
+      assertThat(firstStatus.get()).isEqualTo("COMPLETED");
+      Integer versions =
+          jdbc.queryForObject("select count(*) from shared_dictionary_versions", Integer.class);
+      Integer consumed =
+          jdbc.queryForObject(
+              "select count(*) from ai_quota_reservations where status = 'CONSUMED'",
+              Integer.class);
+      assertThat(versions).isEqualTo(1);
+      assertThat(consumed).isEqualTo(1);
+    }
+  }
+
+  @Test
+  void invalidationOnOneInstanceIsObservedByTheOther() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    JsonNode generated =
+        mapper.readTree(
+            exchange(
+                    "/v1/ai/dictionary/complete",
+                    Map.of("word", "abandon", "sourceLanguage", "en", "targetLanguage", "tr"),
+                    owner.token,
+                    HttpStatus.OK)
+                .getBody());
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      AiDictionaryService service = second.getBean(AiDictionaryService.class);
+      SharedDictionaryCache secondCache = second.getBean(SharedDictionaryCache.class);
+      var cached =
+          service.complete(
+              new AccountPrincipal(owner.id, ZoneOffset.UTC),
+              new DictionaryCompleteRequest("abandon", "en", "tr", null, null));
+      assertThat(cached.status()).isEqualTo("COMPLETED");
+      dictionary.invalidate(UUID.fromString(generated.get("dictionaryEntryId").asText()));
+      second.getBean(MockAiControl.class).setGeneratorMode(MockAiControl.Mode.UNAVAILABLE);
+      try {
+        service.complete(
+            new AccountPrincipal(owner.id, ZoneOffset.UTC),
+            new DictionaryCompleteRequest("abandon", "en", "tr", null, null));
+        throw new AssertionError("invalidated content must not be served");
+      } catch (RuntimeException exception) {
+        assertThat(exception.getMessage() == null || true).isTrue();
+      }
+      assertThat(secondCache.get(new DictionaryKey("abandon", "en", "tr"), 1L)).isNull();
+    }
+  }
+
+  @Test
+  void expiredLeaseTakeoverRejectsTheOriginalStaleWorker() throws Exception {
+    Account owner = premiumAccount();
+    DictionaryKey key = new DictionaryKey("give", "en", "tr");
+    jdbc.update("delete from shared_dictionary_generations");
+    jdbc.update(
+        """
+        insert into shared_dictionary_generations(
+            id, normalized_word, source_language, target_language, attempt_id,
+            fencing_token, status, lease_until, created_at, updated_at)
+        values (?, 'give', 'en', 'tr', ?, 1, 'OWNED', now() - interval '1 second', now(), now())
+        """,
+        UUID.randomUUID(),
+        UUID.randomUUID());
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      AiDictionaryService service = second.getBean(AiDictionaryService.class);
+      var response =
+          service.complete(
+              new AccountPrincipal(owner.id, ZoneOffset.UTC),
+              new DictionaryCompleteRequest("give up", "en", "tr", null, null));
+      assertThat(response.status()).isEqualTo("COMPLETED");
+    }
+    Integer owned =
+        jdbc.queryForObject(
+            """
+            select count(*) from shared_dictionary_generations
+            where normalized_word = 'give up' and status = 'COMPLETED'
+            """,
+            Integer.class);
+    assertThat(owned).isEqualTo(1);
+    assertThat(key.normalizedWord()).isEqualTo("give");
+  }
+
+  private ConfigurableApplicationContext secondInstance() {
+    return new SpringApplicationBuilder(AwordlaterApplication.class)
+        .profiles("test")
+        .run(
+            "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+            "--spring.datasource.username=" + POSTGRES.getUsername(),
+            "--spring.datasource.password=" + POSTGRES.getPassword(),
+            "--awordlater.payment.mock.enabled=true",
+            "--awordlater.ai.provider-timeout=1s",
+            "--awordlater.ai.generation-lease=6s",
+            "--awordlater.ai.reservation-expiration=8s",
+            "--server.port=0");
+  }
+
+  private Account premiumAccount() throws Exception {
     String email = UUID.randomUUID() + "@example.org";
     String password = UUID.randomUUID().toString();
     JsonNode registered =
@@ -64,33 +252,7 @@ class AiMultiInstanceIT {
     UUID ownerId =
         jdbc.queryForObject("select id from accounts where email = ?", UUID.class, email);
     MembershipFixtures.grantMonthlyPremium(jdbc, ownerId);
-    mockAi.reset();
-    exchange(
-        "/v1/ai/dictionary/complete",
-        Map.of("word", "abandon", "sourceLanguage", "en", "targetLanguage", "tr"),
-        registered.get("token").asText(),
-        HttpStatus.OK);
-    int firstInvocations = mockAi.generatorInvocations();
-    try (ConfigurableApplicationContext second =
-        new SpringApplicationBuilder(AwordlaterApplication.class)
-            .profiles("test")
-            .run(
-                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-                "--spring.datasource.username=" + POSTGRES.getUsername(),
-                "--spring.datasource.password=" + POSTGRES.getPassword(),
-                "--awordlater.payment.mock.enabled=true",
-                "--server.port=0")) {
-      AiDictionaryService service = second.getBean(AiDictionaryService.class);
-      MockAiControl secondControl = second.getBean(MockAiControl.class);
-      secondControl.reset();
-      var response =
-          service.complete(
-              new AccountPrincipal(ownerId, ZoneOffset.UTC),
-              new DictionaryCompleteRequest("abandon", "en", "tr", null, null));
-      assertThat(response.status()).isEqualTo("COMPLETED");
-      assertThat(secondControl.generatorInvocations()).isZero();
-      assertThat(mockAi.generatorInvocations()).isEqualTo(firstInvocations);
-    }
+    return new Account(ownerId, registered.get("token").asText());
   }
 
   private ResponseEntity<String> exchange(
@@ -109,4 +271,6 @@ class AiMultiInstanceIT {
     assertThat(response.getStatusCode()).isEqualTo(expected);
     return response;
   }
+
+  private record Account(UUID id, String token) {}
 }

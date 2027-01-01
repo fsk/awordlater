@@ -51,4 +51,18 @@ class WordEntityTest {
     assertThat(entity.getEntryType()).isEqualTo("IDIOM");
     assertThat(entity.getSourceDictionaryVersionId()).isEqualTo(versionId);
   }
+
+  @Test
+  void learnedStateCanBeMarkedAndReactivatedWithoutChangingIdentity() {
+    WordEntity entity = WordEntity.create(UUID.randomUUID(), "abandon", "abandon", "en", "tr");
+    Instant learnedAt = Instant.parse("2026-06-01T08:00:00Z");
+
+    entity.markLearned(learnedAt);
+    assertThat(entity.learned()).isTrue();
+    assertThat(entity.getLearnedAt()).isEqualTo(learnedAt);
+
+    entity.reactivate();
+    assertThat(entity.learned()).isFalse();
+    assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
+  }
 }

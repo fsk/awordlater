@@ -11,7 +11,8 @@ public record VocabularyWordResponse(
     String targetLanguage,
     List<SenseResponse> meanings,
     Instant deletedAt,
-    String entryType) {
+    String entryType,
+    boolean learned) {
 
   public VocabularyWordResponse(
       UUID id,
@@ -20,6 +21,6 @@ public record VocabularyWordResponse(
       String targetLanguage,
       List<SenseResponse> meanings,
       Instant deletedAt) {
-    this(id, word, sourceLanguage, targetLanguage, meanings, deletedAt, null);
+    this(id, word, sourceLanguage, targetLanguage, meanings, deletedAt, null, false);
   }
 }

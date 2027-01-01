@@ -24,5 +24,6 @@ public interface VocabularyMapper {
   @Mapping(target = "deletedAt", source = "word.deletedAt")
   @Mapping(target = "meanings", source = "meanings")
   @Mapping(target = "entryType", source = "word.entryType")
+  @Mapping(target = "learned", expression = "java(word.learned())")
   VocabularyWordResponse toResponse(WordEntity word, List<SenseResponse> meanings);
 }

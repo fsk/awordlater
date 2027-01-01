@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import life.awordlater.account.service.AccountLockService;
 import life.awordlater.ai.configuration.AiProperties;
+import life.awordlater.ai.metrics.AiMetrics;
 import life.awordlater.ai.model.AiUsageSnapshot;
 import life.awordlater.ai.repository.AiQuotaRepository;
 import life.awordlater.shared.exception.BusinessException;
@@ -24,6 +25,7 @@ public class AiQuotaService {
   private final EntitlementService entitlements;
   private final AiQuotaRepository quotas;
   private final AiProperties properties;
+  private final AiMetrics metrics;
   private final Clock clock;
 
   public AiQuotaService(
@@ -31,11 +33,13 @@ public class AiQuotaService {
       EntitlementService entitlements,
       AiQuotaRepository quotas,
       AiProperties properties,
+      AiMetrics metrics,
       Clock clock) {
     this.accountLocks = accountLocks;
     this.entitlements = entitlements;
     this.quotas = quotas;
     this.properties = properties;
+    this.metrics = metrics;
     this.clock = clock;
   }
 
@@ -46,7 +50,7 @@ public class AiQuotaService {
     LocalDate day = LocalDate.ofInstant(now, account.zone());
     int limit = finiteLimit(evaluation);
     int used = quotas.successfulCount(account.id(), day);
-    int reserved = quotas.activeReservations(account.id(), day);
+    int reserved = quotas.activeReservations(account.id(), day, now);
     int remaining = Math.max(0, limit - used - reserved);
     return new AiUsageSnapshot(day, account.zone().getId(), limit, used, remaining, reserved);
   }
@@ -62,8 +66,9 @@ public class AiQuotaService {
     quotas.expireStale(account.id(), now);
     int limit = finiteLimit(evaluation);
     int used = quotas.successfulCount(account.id(), day);
-    int reserved = quotas.activeReservations(account.id(), day);
+    int reserved = quotas.activeReservations(account.id(), day, now);
     if (used + reserved >= limit) {
+      metrics.quotaExhausted();
       throw new BusinessException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
     }
     if (quotas.failedAttempts(account.id(), day) >= properties.operationalAttemptLimit()) {
@@ -72,20 +77,35 @@ public class AiQuotaService {
     UUID reservationId =
         quotas.reserve(
             account.id(), day, attemptId, now, now.plus(properties.reservationExpiration()));
+    metrics.quotaReserved();
     return new Reservation(reservationId, attemptId, day);
   }
 
   @Transactional
   public void consume(AccountPrincipal account, Reservation reservation) {
     accountLocks.lockRequired(account.id());
-    if (!quotas.consume(reservation.id(), account.id(), reservation.attemptId(), clock.instant())) {
+    Instant now = clock.instant();
+    if (!quotas.consume(reservation.id(), account.id(), reservation.attemptId(), now)) {
       throw new BusinessException(ErrorCode.CONFLICT);
     }
+    metrics.quotaConsumed();
+  }
+
+  @Transactional
+  public boolean renew(AccountPrincipal account, Reservation reservation) {
+    Instant now = clock.instant();
+    return quotas.extend(
+        reservation.id(),
+        account.id(),
+        reservation.attemptId(),
+        now,
+        now.plus(properties.reservationExpiration()));
   }
 
   @Transactional
   public void release(AccountPrincipal account, Reservation reservation) {
     quotas.release(reservation.id(), account.id(), reservation.attemptId(), clock.instant());
+    metrics.quotaReleased();
   }
 
   private void requirePremium(MembershipEvaluation evaluation) {

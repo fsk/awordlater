@@ -137,7 +137,7 @@ class DeviceVocabularySqlMeasurementIT {
     int restore = sql().preparedStatements();
 
     sql().clear();
-    queries.list(account, 50, 0);
+    queries.list(account, 50, 0, null);
     int listWords = sql().preparedStatements();
 
     recycleBin.recycle(account, recycled);
@@ -185,7 +185,7 @@ class DeviceVocabularySqlMeasurementIT {
           owner.id(),
           size);
       sql().clear();
-      queries.list(owner, 50, 0);
+      queries.list(owner, 50, 0, null);
       int prepared = sql().preparedStatements();
       System.out.printf("VOCAB_LIST size=%d prepared=%d%n", size, prepared);
       assertThat(prepared).isLessThanOrEqualTo(12);

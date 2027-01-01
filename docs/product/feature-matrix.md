@@ -6,7 +6,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 
 | Feature | FREE | PREMIUM | Current implementation |
 |---|---|---|---|
-| Flashcard practice | Unlimited | Unlimited | Native sample screens only; backend lists words |
+| Flashcard practice | Unlimited | Unlimited | IMPLEMENTED: `/v1/learning/flashcards/next` |
 | Daily word additions | 10 | Unlimited | IMPLEMENTED: `UsageService` charges from `MembershipSnapshot` limits. Free is 10/day. Premium is unlimited and still records usage. |
 | Daily vocabulary questions | 10 | Unlimited | IMPLEMENTED as 10 reminder charges/day, not questions |
 | Personal vocabulary | Single | Single | IMPLEMENTED |
@@ -16,12 +16,12 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Configurable challenge target | No | Yes | Not implemented |
 | Application restriction limit | 1 | 3 | Not implemented |
 | AI-assisted word completion | No | 50/day | IMPLEMENTED with mock providers in local/test. Real providers are not integrated. |
-| Spaced repetition | No | Yes | Not implemented |
-| Non-repeating random selection | Yes | Yes | Partial: plan shuffle cycles current word IDs |
+| Spaced repetition | No | Yes | IMPLEMENTED: Premium `SPACED_REPETITION` mode |
+| Non-repeating random selection | Yes | Yes | IMPLEMENTED: durable account cycle |
 | Persistent notifications | No | Yes | Not implemented |
 | Offline learning | No | Yes | Not implemented |
 | Pronunciation | Yes | Yes | Not implemented; native TTS planned |
-| Learned word management | Yes | Yes | Not implemented |
+| Learned word management | Yes | Yes | IMPLEMENTED: `PUT /v1/words/{id}/learned` and `GET /v1/words?learned=` |
 | Recycle bin | Yes | Yes | IMPLEMENTED: 30-day recycle, restore, permanent delete, and scheduled cleanup |
 | Advertisements | No | No | IMPLEMENTED as absence of ads |
 

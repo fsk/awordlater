@@ -36,7 +36,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @TestPropertySource(
     properties = {
       "awordlater.payment.mock.enabled=true",
-      "awordlater.ai.generation-lease=4s",
+      "awordlater.ai.provider-timeout=1s",
+      "awordlater.ai.generation-lease=6s",
+      "awordlater.ai.reservation-expiration=8s",
       "awordlater.ai.waiting-deadline=6s",
       "awordlater.ai.polling-backoff=20ms"
     })

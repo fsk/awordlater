@@ -56,16 +56,17 @@ public class AiQuotaRepository {
     return count == null ? 0 : count;
   }
 
-  public int activeReservations(UUID ownerId, LocalDate day) {
+  public int activeReservations(UUID ownerId, LocalDate day, Instant now) {
     Integer count =
         jdbc.queryForObject(
             """
             select count(*) from ai_quota_reservations
-            where owner_id = ? and usage_date = ? and status = 'RESERVED'
+            where owner_id = ? and usage_date = ? and status = 'RESERVED' and expires_at > ?
             """,
             Integer.class,
             ownerId,
-            day);
+            day,
+            Timestamp.from(now));
     return count == null ? 0 : count;
   }
 
@@ -103,11 +104,13 @@ public class AiQuotaRepository {
             update ai_quota_reservations
             set status = 'CONSUMED', finalized_at = ?
             where id = ? and owner_id = ? and attempt_id = ? and status = 'RESERVED'
+              and expires_at > ?
             """,
             Timestamp.from(now),
             reservationId,
             ownerId,
-            attemptId);
+            attemptId,
+            Timestamp.from(now));
     if (updated != 1) {
       return false;
     }
@@ -125,6 +128,23 @@ public class AiQuotaRepository {
         reservationId,
         reservationId);
     return true;
+  }
+
+  public boolean extend(
+      UUID reservationId, UUID ownerId, UUID attemptId, Instant now, Instant expiresAt) {
+    return jdbc.update(
+            """
+            update ai_quota_reservations
+            set expires_at = ?
+            where id = ? and owner_id = ? and attempt_id = ? and status = 'RESERVED'
+              and expires_at > ?
+            """,
+            Timestamp.from(expiresAt),
+            reservationId,
+            ownerId,
+            attemptId,
+            Timestamp.from(now))
+        == 1;
   }
 
   public void release(UUID reservationId, UUID ownerId, UUID attemptId, Instant now) {

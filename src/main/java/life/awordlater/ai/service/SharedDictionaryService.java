@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import life.awordlater.ai.cache.SharedDictionaryCache;
+import life.awordlater.ai.configuration.AiProviderAccess;
+import life.awordlater.ai.metrics.AiMetrics;
 import life.awordlater.ai.model.ApprovedDictionaryContent;
+import life.awordlater.ai.model.ContentOrigin;
 import life.awordlater.ai.model.DictionaryKey;
 import life.awordlater.ai.model.DictionaryMeaning;
 import life.awordlater.ai.model.VocabularyEntryType;
@@ -20,24 +23,39 @@ public class SharedDictionaryService {
 
   private final SharedDictionaryRepository dictionary;
   private final SharedDictionaryCache cache;
+  private final AiProviderAccess access;
+  private final AiMetrics metrics;
   private final Clock clock;
 
   public SharedDictionaryService(
-      SharedDictionaryRepository dictionary, SharedDictionaryCache cache, Clock clock) {
+      SharedDictionaryRepository dictionary,
+      SharedDictionaryCache cache,
+      AiProviderAccess access,
+      AiMetrics metrics,
+      Clock clock) {
     this.dictionary = dictionary;
     this.cache = cache;
+    this.access = access;
+    this.metrics = metrics;
     this.clock = clock;
   }
 
   @Transactional(readOnly = true)
   public Optional<ApprovedDictionaryContent> lookup(DictionaryKey key) {
+    boolean mockAllowed = access.mockContentServable();
     long freshness = dictionary.freshnessToken(key);
     ApprovedDictionaryContent cached = cache.get(key, freshness);
-    if (cached != null) {
+    if (cached != null && cached.servable(mockAllowed)) {
+      metrics.cacheHit();
       return Optional.of(cached);
     }
-    Optional<ApprovedDictionaryContent> stored = dictionary.findApproved(key);
-    stored.ifPresent(content -> cache.put(key, content));
+    metrics.cacheMiss();
+    Optional<ApprovedDictionaryContent> stored = dictionary.findApproved(key, mockAllowed);
+    stored.ifPresent(
+        content -> {
+          metrics.dictionaryHit();
+          cache.put(key, content);
+        });
     return stored;
   }
 
@@ -49,15 +67,18 @@ public class SharedDictionaryService {
       List<DictionaryMeaning> meanings,
       String generator,
       String validator) {
+    ContentOrigin origin = ContentOrigin.fromProvider(generator);
     ApprovedDictionaryContent published =
         dictionary.publish(
-            key, displayWord, entryType, meanings, generator, validator, clock.instant());
+            key, displayWord, entryType, meanings, generator, validator, origin, clock.instant());
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
             cache.invalidate(key);
-            cache.put(key, published);
+            if (published.servable(access.mockContentServable())) {
+              cache.put(key, published);
+            }
           }
         });
     return published;

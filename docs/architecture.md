@@ -14,7 +14,8 @@ life.awordlater
 ├── usage/{controller,service,repository,entity,mapper,dto}
 ├── subscription/{entity,repository,model,service,provider,config}
 ├── device/{controller,service,repository,entity,mapper,dto,security,model,policy}
-├── ai/{controller,service,repository,dto,mapper,provider,policy,cache,configuration,model}
+├── ai/{controller,service,repository,dto,mapper,provider,policy,cache,configuration,metrics,model}
+├── learning/{controller,service,repository,dto,policy,metrics,model}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -38,6 +39,12 @@ erDiagram
     words ||--o{ word_senses : has
     word_senses ||--o{ word_lexical_relations : has
     word_senses ||--o{ word_examples : has
+    accounts ||--o{ learning_interactions : studies
+    accounts ||--o{ learning_history : records
+    words ||--o| learning_progress : tracks
+    accounts ||--o| learning_random_cycles : cycles
+    learning_random_cycles ||--o{ learning_random_cycle_words : contains
+    words ||--o{ learning_objective_days : succeeds
     subscriptions ||--o{ subscription_renewal_requests : renews
     plans ||--o{ plan_events : has
     accounts {
@@ -217,6 +224,8 @@ Fresh databases apply:
 25. `V25__vocabulary_content_revision.sql`
 26. `V26__ai_shared_dictionary.sql`
 27. `V27__dictionary_current_version_ownership.sql`
+28. `V28__ai_reliability_provenance_and_revision.sql`
+29. `V29__learning_progress_and_flashcards.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`. `V22` drops legacy vocabulary tables only after every remaining word is classified.
 
