@@ -23,5 +23,6 @@ public interface VocabularyMapper {
   @Mapping(target = "targetLanguage", source = "word.targetLanguage")
   @Mapping(target = "deletedAt", source = "word.deletedAt")
   @Mapping(target = "meanings", source = "meanings")
+  @Mapping(target = "entryType", source = "word.entryType")
   VocabularyWordResponse toResponse(WordEntity word, List<SenseResponse> meanings);
 }

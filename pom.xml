@@ -42,6 +42,14 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
         </dependency>
@@ -484,6 +492,10 @@
                                 <param>life.awordlater.shared.exception.PersistenceExceptionClassifier</param>
                                 <param>life.awordlater.shared.exception.PersistenceErrorTranslator</param>
                                 <param>life.awordlater.shared.exception.SafeDiagnostics</param>
+                                <param>life.awordlater.ai.policy.AiContentValidationPolicy</param>
+                                <param>life.awordlater.ai.configuration.AiProviderAccess</param>
+                                <param>life.awordlater.subscription.model.MembershipEvaluation</param>
+                                <param>life.awordlater.subscription.entity.SubscriptionRenewalRequestEntity</param>
                             </targetClasses>
                             <targetTests>
                                 <param>life.awordlater.plan.service.*</param>
@@ -499,6 +511,11 @@
                                 <param>life.awordlater.subscription.model.*</param>
                                 <param>life.awordlater.subscription.service.*</param>
                                 <param>life.awordlater.shared.exception.*</param>
+                                <param>life.awordlater.ai.policy.*</param>
+                                <param>life.awordlater.ai.configuration.*</param>
+                                <param>life.awordlater.ai.cache.*</param>
+                                <param>life.awordlater.ai.model.*</param>
+                                <param>life.awordlater.ai.provider.*</param>
                             </targetTests>
                             <excludedTestClasses>
                                 <param>**.*IT</param>

@@ -14,7 +14,14 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-002](ADR-002-centralized-entitlement-resolution.md) | Centralized entitlement resolution | APPROVED |
 | [ADR-003](ADR-003-subscription-lifecycle-and-history.md) | Subscription lifecycle and transaction history | APPROVED |
 | [ADR-004](ADR-004-multilingual-vocabulary-modeling.md) | Multilingual vocabulary modeling | APPROVED |
-| [ADR-005](ADR-005-shared-ai-dictionary-and-caching.md) | Shared AI dictionary and caching | APPROVED with PROPOSED cache |
+| [ADR-005](ADR-005-shared-ai-dictionary-and-caching.md) | Shared AI dictionary and caching | APPROVED |
+| [ADR-014](ADR-014-provider-independent-ai-generation.md) | Provider-independent AI generation | APPROVED |
+| [ADR-015](ADR-015-independent-semantic-validation.md) | Independent semantic validation | APPROVED |
+| [ADR-016](ADR-016-shared-dictionary-content-versioning.md) | Shared dictionary content versioning | APPROVED |
+| [ADR-017](ADR-017-postgresql-generation-coordination.md) | PostgreSQL generation coordination | APPROVED |
+| [ADR-018](ADR-018-ai-quota-reservation.md) | AI quota reservation | APPROVED |
+| [ADR-019](ADR-019-personal-vocabulary-isolation.md) | Personal vocabulary isolation | APPROVED |
+| [ADR-020](ADR-020-ai-content-quality-reporting.md) | AI content quality reporting | APPROVED |
 | [ADR-006](ADR-006-postgresql-notification-scheduling.md) | PostgreSQL-backed notification scheduling | APPROVED |
 | [ADR-007](ADR-007-offline-entitlement-architecture.md) | Offline entitlement architecture | APPROVED |
 | [ADR-008](ADR-008-clean-premium-transition.md) | Clean transition from `accounts.premium` | APPROVED |

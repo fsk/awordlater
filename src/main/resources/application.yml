@@ -64,6 +64,19 @@ awordlater:
     mock:
       enabled: false
       reservation-timeout: 15m
+  ai:
+    enabled: true
+    generator-provider: unavailable
+    validator-provider: unavailable
+    provider-timeout: 8s
+    max-correction-attempts: 1
+    cache-maximum-size: 10000
+    cache-expiration: 30m
+    generation-lease: 20s
+    reservation-expiration: 30s
+    waiting-deadline: 8s
+    polling-backoff: 40ms
+    operational-attempt-limit: 20
   recycle:
     enabled: true
     batch-size: 100

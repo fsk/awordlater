@@ -54,6 +54,7 @@ class SubscriptionRenewalRecoveryIT {
   @Autowired MutableClockConfiguration.MutableClock clock;
   @Autowired TransactionTemplate transactions;
   @Autowired JdbcTemplate jdbc;
+  @Autowired life.awordlater.subscription.service.SubscriptionRenewalRequestService renewalRequests;
 
   @BeforeEach
   void reset() {
@@ -99,13 +100,60 @@ class SubscriptionRenewalRecoveryIT {
               String.class,
               ownerId,
               command.commandId());
-      assertThat(status).isEqualTo(RenewalRequestStatus.RECONCILIATION_REQUIRED.name());
+      assertThat(status).isEqualTo(RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN.name());
       release.countDown();
       assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo("APPLIED");
       assertThat(renewalPaymentCount(ownerId)).isEqualTo(1);
     } finally {
       pool.shutdownNow();
     }
+  }
+
+  @Test
+  void unknownOutcomeDoesNotCreateASyntheticPayment() {
+    UUID ownerId = purchasedMonthly();
+    clock.setInstant(occupying(ownerId).getExpiresAt());
+    RenewalCommand command = subscriptions.captureRenewal(ownerId);
+    mockPayments.setIdempotentRenewalReplay(false);
+    var reserved = renewalRequests.reserve(command);
+    renewalRequests.claim(ownerId, command.commandId(), reserved.getAttemptId());
+    renewalRequests.markProviderOutcomeUnknown(
+        ownerId, command.commandId(), reserved.getAttemptId());
+    assertThatThrownBy(() -> subscriptions.renew(command))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).errorCode())
+        .isEqualTo(ErrorCode.SUBSCRIPTION_CONFLICT);
+    assertThat(renewalPaymentCount(ownerId)).isZero();
+    Integer charged =
+        jdbc.queryForObject(
+            """
+            select count(*) from subscription_renewal_requests
+            where owner_id = ? and provider_event_id is not null
+            """,
+            Integer.class,
+            ownerId);
+    assertThat(charged).isZero();
+  }
+
+  @Test
+  void restartFinalizesAPersistedChargeWithoutASecondProviderCall() {
+    UUID ownerId = purchasedMonthly();
+    clock.setInstant(occupying(ownerId).getExpiresAt());
+    RenewalCommand command = subscriptions.captureRenewal(ownerId);
+    int before = mockPayments.renewInvocations();
+    assertThat(subscriptions.renew(command).outcome()).isEqualTo(EventProcessingOutcome.APPLIED);
+    jdbc.update(
+        """
+        update subscription_renewal_requests
+        set status = 'CHARGED'
+        where owner_id = ? and command_id = ?
+        """,
+        ownerId,
+        command.commandId());
+    assertThat(subscriptions.renew(command).outcome())
+        .isIn(EventProcessingOutcome.APPLIED, EventProcessingOutcome.REPLAYED);
+    assertThat(mockPayments.renewInvocations()).isEqualTo(before + 1);
+    assertThat(renewalPaymentCount(ownerId)).isEqualTo(1);
   }
 
   @Test

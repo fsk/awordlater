@@ -35,14 +35,16 @@ public class SubscriptionRenewalRequestService {
       EnumSet.of(
           RenewalRequestStatus.ACCEPTED,
           RenewalRequestStatus.CHARGED,
-          RenewalRequestStatus.RECONCILIATION_REQUIRED);
+          RenewalRequestStatus.RECONCILIATION_REQUIRED,
+          RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN);
 
   private static final EnumSet<RenewalRequestStatus> AUTHORIZED =
       EnumSet.of(
           RenewalRequestStatus.ACCEPTED,
           RenewalRequestStatus.CHARGED,
           RenewalRequestStatus.COMPLETED,
-          RenewalRequestStatus.RECONCILIATION_REQUIRED);
+          RenewalRequestStatus.RECONCILIATION_REQUIRED,
+          RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN);
 
   private final AccountLockService accountLocks;
   private final SubscriptionRenewalRequestRepository renewalRequests;
@@ -107,10 +109,16 @@ public class SubscriptionRenewalRequestService {
       UUID ownerId, String commandId, UUID attemptId, VerifiedPaymentEvent event) {
     accountLocks.lockRequired(ownerId);
     SubscriptionRenewalRequestEntity stored = requireLocked(ownerId, commandId);
-    if (stored.getStatus() == RenewalRequestStatus.ACCEPTED) {
-      stored.markCharged(attemptId, event);
-      renewalRequests.save(stored);
-    }
+    stored.markCharged(attemptId, event);
+    renewalRequests.save(stored);
+  }
+
+  @Transactional
+  public void markProviderOutcomeUnknown(UUID ownerId, String commandId, UUID attemptId) {
+    accountLocks.lockRequired(ownerId);
+    SubscriptionRenewalRequestEntity stored = requireLocked(ownerId, commandId);
+    stored.markProviderOutcomeUnknown(attemptId);
+    renewalRequests.save(stored);
   }
 
   @Transactional

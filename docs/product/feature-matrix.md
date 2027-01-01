@@ -15,7 +15,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Daily challenge default target | 10 | 10 | Not implemented |
 | Configurable challenge target | No | Yes | Not implemented |
 | Application restriction limit | 1 | 3 | Not implemented |
-| AI-assisted word completion | No | 50/day | Not implemented |
+| AI-assisted word completion | No | 50/day | IMPLEMENTED with mock providers in local/test. Real providers are not integrated. |
 | Spaced repetition | No | Yes | Not implemented |
 | Non-repeating random selection | Yes | Yes | Partial: plan shuffle cycles current word IDs |
 | Persistent notifications | No | Yes | Not implemented |

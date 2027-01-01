@@ -8,6 +8,7 @@ import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.model.MembershipEvaluation;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.usage.service.UsageService;
@@ -43,7 +44,8 @@ public class VocabularyService {
   public VocabularyWordResponse add(AccountPrincipal account, VocabularyWordRequest request) {
     accountLocks.lockRequired(account.id());
     Instant now = clock.instant();
-    MembershipSnapshot membership = entitlements.resolve(account.id(), now);
+    MembershipEvaluation evaluation = entitlements.evaluate(account.id(), now);
+    MembershipSnapshot membership = evaluation.membership();
     String source = LanguageTagPolicy.canonicalize(request.sourceLanguage());
     String target = LanguageTagPolicy.canonicalize(request.targetLanguage());
     languagePairs.requirePairAllowed(account.id(), membership, source, target, now);
@@ -52,8 +54,11 @@ public class VocabularyService {
     rejectOrPurgeDuplicate(account.id(), normalized, source, target, now);
     WordEntity entity =
         words.saveAndFlush(WordEntity.create(account.id(), display, normalized, source, target));
+    entity.replaceClassification(
+        content.normalizedEntryType(request.entryType()), request.sourceDictionaryVersionId());
+    words.saveAndFlush(entity);
     content.createSenses(entity.getId(), request.meanings());
-    usage.chargeWordAddition(account);
+    usage.chargeWordAddition(account, evaluation);
     languagePairs.selectFreePairIfNeeded(account.id(), membership, source, target, now);
     return queries.toResponses(List.of(entity)).getFirst();
   }
@@ -87,8 +92,11 @@ public class VocabularyService {
               throwDuplicate(existing);
             });
     entity.replaceIdentity(display, normalized, source, target);
+    entity.replaceClassification(content.normalizedEntryType(request.entryType()), null);
     words.saveAndFlush(entity);
     content.updateSenses(entity.getId(), request.meanings());
+    entity.recordContentChange();
+    words.saveAndFlush(entity);
     return queries.toResponses(List.of(entity)).getFirst();
   }
 

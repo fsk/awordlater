@@ -1,6 +1,6 @@
 # ADR-005: Shared AI dictionary and caching
 
-- Status: APPROVED for shared dictionary and mock provider; PROPOSED for Caffeine; DEFERRED for Redis
+- Status: APPROVED for shared dictionary, mock provider, and Caffeine; DEFERRED for Redis
 - Date: 2026-12-30
 
 ## Context

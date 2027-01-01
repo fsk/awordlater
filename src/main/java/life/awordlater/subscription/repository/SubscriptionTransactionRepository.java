@@ -147,6 +147,39 @@ public interface SubscriptionTransactionRepository
       @org.springframework.data.repository.query.Param("subscriptionId") UUID subscriptionId,
       @org.springframework.data.repository.query.Param("at") java.time.Instant at);
 
+  @org.springframework.data.jpa.repository.Query(
+      value =
+          """
+          select exists (
+            select 1
+            from subscription_transactions payment
+            where payment.owner_id = :ownerId
+              and payment.status = 'APPLIED'
+              and payment.event_type in (
+                  'PURCHASE_SUCCEEDED', 'RENEWAL_SUCCEEDED', 'LIFETIME_ACTIVATED')
+              and payment.coverage_start_at is not null
+              and payment.coverage_start_at > :after
+              and payment.coverage_start_at <= :now
+              and (:allowMock = true or payment.provider <> 'MOCK')
+              and (
+                  payment.amount is null
+                  or coalesce((
+                      select sum(refund.amount)
+                      from subscription_transactions refund
+                      where refund.original_transaction_id = payment.id
+                        and refund.status = 'APPLIED'
+                        and refund.event_type in ('REFUND_FULL', 'REFUND_PARTIAL')
+                  ), 0) < payment.amount
+              )
+          )
+          """,
+      nativeQuery = true)
+  boolean existsEffectivePremiumStartedAfter(
+      @org.springframework.data.repository.query.Param("ownerId") UUID ownerId,
+      @org.springframework.data.repository.query.Param("after") java.time.Instant after,
+      @org.springframework.data.repository.query.Param("now") java.time.Instant now,
+      @org.springframework.data.repository.query.Param("allowMock") boolean allowMock);
+
   Optional<SubscriptionTransactionEntity> findFirstByProviderAndProviderTransactionIdAndStatus(
       SubscriptionProvider provider,
       String providerTransactionId,

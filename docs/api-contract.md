@@ -189,6 +189,28 @@ When the account exceeds its active-device limit, only these routes remain avail
 - `POST /v1/me/language-pair`
 - `GET /v1/words/recycle-bin`
 
+## POST /v1/ai/dictionary/complete
+
+- Authentication: required session and device access
+- Membership: effective Premium
+- Request: `{ word, sourceLanguage, targetLanguage, confirmSpelling?, confirmedWord? }`
+- Success: `200` completed suggestion or spelling suggestion. Does not create a personal word.
+- Cache and PostgreSQL hits do not consume AI quota. A Premium account that already used 50 generations may still read approved shared content.
+- Errors: `401`, `403` Free membership, `409` generation in progress, `422` rejected content, `429` daily AI quota, `503` provider unavailable
+
+## GET /v1/me/ai-usage
+
+- Authentication: required
+- Success: `200` `{ date, timeZone, limit, used, remaining, reserved }`
+- `remaining` subtracts successful generations and active reservations.
+
+## POST /v1/ai/dictionary/{dictionaryEntryId}/reports
+
+- Authentication: required
+- Request: `{ version, category, description? }`
+- Success: `204`
+- A report does not invalidate shared content.
+
 ## Error statuses
 
 | Status | Typical cause | Body |

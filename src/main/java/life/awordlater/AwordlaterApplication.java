@@ -1,5 +1,6 @@
 package life.awordlater;
 
+import life.awordlater.ai.configuration.AiProperties;
 import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.configuration.properties.SecurityProperties;
 import life.awordlater.shared.configuration.properties.SessionProperties;
@@ -18,7 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
   PlanProperties.class,
   SecurityProperties.class,
   MembershipProperties.class,
-  PaymentProperties.class
+  PaymentProperties.class,
+  AiProperties.class
 })
 public class AwordlaterApplication {
 

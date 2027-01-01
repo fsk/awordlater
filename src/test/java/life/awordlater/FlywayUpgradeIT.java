@@ -167,7 +167,7 @@ class FlywayUpgradeIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("23");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("27");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet word =

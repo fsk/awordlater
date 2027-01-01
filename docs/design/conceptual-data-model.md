@@ -20,6 +20,15 @@ IMPLEMENTED:
 | `plans` | Client-created one-shot reminder plans |
 | `plan_events` | Scheduled word IDs without FK to `words` |
 | `usage_daily` | Local-date addition and reminder counters |
+| `shared_dictionary_entries` | Shared AI dictionary identity |
+| `shared_dictionary_versions` | Immutable published dictionary revisions |
+| `shared_dictionary_meanings` | Ordered shared meanings |
+| `shared_dictionary_relations` | Shared synonyms and antonyms |
+| `shared_dictionary_examples` | Shared example sentences |
+| `shared_dictionary_generations` | PostgreSQL generation leases |
+| `ai_usage_daily` | Successful AI generation counters |
+| `ai_quota_reservations` | Durable AI quota reservations |
+| `shared_dictionary_reports` | Version-specific content reports |
 
 ```mermaid
 erDiagram

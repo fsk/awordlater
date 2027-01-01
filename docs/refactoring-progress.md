@@ -63,6 +63,9 @@ The project has never been deployed. Development continues on a clean schema.
 | 9 Device and session management | COMPLETED | V20 devices, installation credentials, Free 1 / Premium 3 limits, v2 login, selection tokens, and downgrade retain. |
 | 10 Multilingual vocabulary | COMPLETED | V21 senses, lexical relations, examples, BCP 47 pairs, recycle bin, and `/v2/words`. |
 | 10.1 API consolidation | COMPLETED | OPTION C. Supported application APIs moved to `/v1`. V22 drops unclassified vocabulary storage. V23 locks a completed Free language pair. |
+| 10.2 Vocabulary and membership corrections | COMPLETED | R82–R88. V24 unknown renewal outcomes. V25 vocabulary content revision. |
+| 11 AI dictionary infrastructure | COMPLETED | Mock generator/validator, shared dictionary, Caffeine, AI quota. V26–V27. Real providers remain deferred. |
+| 11.1 AI reliability verification | COMPLETED | Concurrency, cache, quota, isolation, and mock-quality orchestration tests. |
 
 ## Phase 3.1 review findings
 

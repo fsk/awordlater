@@ -1,6 +1,6 @@
 # AI assistant
 
-Status: APPROVED target. Not implemented.
+Status: APPROVED. Mock generation and shared dictionary infrastructure are IMPLEMENTED. Real AI providers remain DEFERRED.
 
 ## Scope
 
@@ -52,4 +52,4 @@ Lookup flow and concurrency: [../design/ai-dictionary-architecture.md](../design
 
 APPROVED: initially use a mock AI provider during development. Do not choose or integrate a paid AI provider in this documentation phase (DF-004).
 
-Caffeine is PROPOSED. Redis is DEFERRED.
+Caffeine is APPROVED for local approved-content caching. Redis is DEFERRED. Mock providers run only in exclusive `local` or `test` profiles. Production without a real provider fails closed and does not serve mock dictionary content.

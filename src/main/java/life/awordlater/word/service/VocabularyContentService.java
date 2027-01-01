@@ -37,6 +37,8 @@ class VocabularyContentService {
     for (SenseRequest request : requests) {
       WordSenseEntity sense =
           senses.save(WordSenseEntity.create(wordId, request.meaning().trim(), position++));
+      sense.replacePartOfSpeech(normalizedPartOfSpeech(request.partOfSpeech()));
+      senses.save(sense);
       replaceChildren(
           sense.getId(),
           request.sourceSynonyms(),
@@ -89,8 +91,9 @@ class VocabularyContentService {
         sense = byId.get(request.id());
         sense.replaceMeaning(request.meaning().trim());
         sense.changePosition(position);
-        senses.save(sense);
       }
+      sense.replacePartOfSpeech(normalizedPartOfSpeech(request.partOfSpeech()));
+      senses.save(sense);
       replaceChildren(
           sense.getId(),
           request.sourceSynonyms(),
@@ -113,6 +116,36 @@ class VocabularyContentService {
     relations.flush();
     examples.flush();
     senses.flush();
+  }
+
+  String normalizedEntryType(String entryType) {
+    if (entryType == null || entryType.isBlank()) {
+      return null;
+    }
+    return switch (entryType.trim()) {
+      case "WORD", "PHRASAL_VERB", "IDIOM", "EXPRESSION" -> entryType.trim();
+      default -> throw new BusinessException(ErrorCode.VALIDATION_ERROR);
+    };
+  }
+
+  private String normalizedPartOfSpeech(String partOfSpeech) {
+    if (partOfSpeech == null || partOfSpeech.isBlank()) {
+      return null;
+    }
+    return switch (partOfSpeech.trim()) {
+      case "NOUN",
+          "VERB",
+          "ADJECTIVE",
+          "ADVERB",
+          "PRONOUN",
+          "PREPOSITION",
+          "CONJUNCTION",
+          "INTERJECTION",
+          "DETERMINER",
+          "OTHER" ->
+          partOfSpeech.trim();
+      default -> throw new BusinessException(ErrorCode.VALIDATION_ERROR);
+    };
   }
 
   private void deleteSense(WordSenseEntity sense) {

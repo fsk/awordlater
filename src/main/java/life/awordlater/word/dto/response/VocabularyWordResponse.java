@@ -10,4 +10,16 @@ public record VocabularyWordResponse(
     String sourceLanguage,
     String targetLanguage,
     List<SenseResponse> meanings,
-    Instant deletedAt) {}
+    Instant deletedAt,
+    String entryType) {
+
+  public VocabularyWordResponse(
+      UUID id,
+      String word,
+      String sourceLanguage,
+      String targetLanguage,
+      List<SenseResponse> meanings,
+      Instant deletedAt) {
+    this(id, word, sourceLanguage, targetLanguage, meanings, deletedAt, null);
+  }
+}

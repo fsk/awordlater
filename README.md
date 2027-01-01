@@ -7,7 +7,7 @@ test -f .env || echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up --build
 ```
 
-Boş bir veritabanında Flyway `V1`–`V23` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir. Desteklenen uygulama API'si yalnızca `/v1` altındadır. Kayıt ve giriş cihaz bilgisi ister.
+Boş bir veritabanında Flyway `V1`–`V27` dosyalarını sırayla uygular ve nihai ilişkisel şemayı oluşturur. Hibernate şemayı yalnızca doğrular. `GET /v1/me.premium` etkin üyelik çözümlemesinden türetilir. Desteklenen uygulama API'si yalnızca `/v1` altındadır. Kayıt ve giriş cihaz bilgisi ister.
 
 Servis başladıktan sonra ayrı terminalde `python3 smoke.py` çalıştırın. Test iki yeni hesap ve örnek kelimeler bırakır. Sadece test ortamında kullanın. Harici PostgreSQL ile çalışırken DB_URL, DB_USER ve DB_PASSWORD vererek `./mvnw spring-boot:run` kullanabilirsiniz. Otomatik doğrulama için `./mvnw clean verify` Testcontainers ile PostgreSQL 17 ayağa kaldırır. Birleşik JaCoCo raporu `target/site/jacoco-merged/` altındadır. CI ve kalite kapıları `docs/quality/` içindedir. Ayrıntılar `docs/architecture.md` içindedir.
 
@@ -23,7 +23,10 @@ Kök adres http://127.0.0.1:8080. JSON kullanılır. Kayıt ve giriş dışında
 | POST /v1/login | email, password, installationId, deviceCredential, displayName, platform |
 | POST /v1/login/replace | selectionToken ve deviceId. Limit dolunca mevcut cihazı değiştirir |
 | GET /v1/me/devices | Cihaz listesi. Sır, özet veya başka hesabın cihazı dönmez |
-| POST /v1/words | word, sourceLanguage, targetLanguage, meanings |
+| POST /v1/words | word, sourceLanguage, targetLanguage, meanings; isteğe bağlı entryType ve partOfSpeech |
+| POST /v1/ai/dictionary/complete | Premium AI sözlük tamamlama. Kişisel kelime oluşturmaz |
+| GET /v1/me/ai-usage | Günlük AI üretim kotası |
+| POST /v1/ai/dictionary/{id}/reports | Yayınlanmış sözlük sürümü için içerik bildirimi |
 | POST /v1/logout | Mevcut oturumu kapatır |
 | GET /v1/me | Hesabın yerel tarihi, saat dilimi, premium durumu ve günlük kullanım |
 | GET /v1/words | Sayfalanmış kelime listesi |

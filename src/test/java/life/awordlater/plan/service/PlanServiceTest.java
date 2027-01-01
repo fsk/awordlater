@@ -28,6 +28,7 @@ import life.awordlater.shared.configuration.properties.PlanProperties;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.model.MembershipEvaluation;
 import life.awordlater.subscription.model.MembershipLimits;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.model.UsageLimit;
@@ -135,7 +136,7 @@ class PlanServiceTest {
 
     assertThat(events).containsExactly(new ReminderEventResponse(NOW.plusSeconds(60), WORD_ID));
     verify(accountLocks).lockRequired(ACCOUNT_ID);
-    verify(usage).chargeReminders(eq(account), any());
+    verify(usage).chargeReminders(eq(account), any(), any());
     verify(plans).saveAndFlush(any());
   }
 
@@ -143,7 +144,8 @@ class PlanServiceTest {
   void emptyDictionaryIsRejectedAfterScheduleValidation() {
     when(plans.findByOwnerIdAndClientPlanId(ACCOUNT_ID, CLIENT_PLAN_ID))
         .thenReturn(Optional.empty());
-    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
+    when(entitlements.evaluate(eq(ACCOUNT_ID), any()))
+        .thenReturn(new MembershipEvaluation(ACCOUNT_ID, NOW, freeSnapshot()));
     when(vocabulary.eligiblePlanWordIds(eq(ACCOUNT_ID), any())).thenReturn(List.of());
 
     assertThatThrownBy(
@@ -153,7 +155,7 @@ class PlanServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.EMPTY_DICTIONARY);
-    verify(usage, never()).chargeReminders(any(), any());
+    verify(usage, never()).chargeReminders(any(), any(), any());
   }
 
   @Test
@@ -177,7 +179,7 @@ class PlanServiceTest {
         service.createOrReplay(account, CLIENT_PLAN_ID, new PlanRequest(start, 12, 1));
 
     assertThat(events).containsExactly(new ReminderEventResponse(start, WORD_ID));
-    verify(usage, never()).chargeReminders(any(), any());
+    verify(usage, never()).chargeReminders(any(), any(), any());
     verify(vocabulary, never()).eligiblePlanWordIds(any(), any());
   }
 
@@ -198,7 +200,7 @@ class PlanServiceTest {
 
     service.createOrReplay(account, CLIENT_PLAN_ID, new PlanRequest(storedStart, 12, 1));
 
-    verify(usage, never()).chargeReminders(any(), any());
+    verify(usage, never()).chargeReminders(any(), any(), any());
   }
 
   @Test
@@ -240,12 +242,13 @@ class PlanServiceTest {
 
     service.createOrReplay(account, CLIENT_PLAN_ID, new PlanRequest(requestStart, 12, 1));
 
-    verify(usage, never()).chargeReminders(any(), any());
+    verify(usage, never()).chargeReminders(any(), any(), any());
   }
 
   private void stubSuccessfulCreate() {
     when(plans.findByOwnerIdAndClientPlanId(eq(ACCOUNT_ID), any())).thenReturn(Optional.empty());
-    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
+    when(entitlements.evaluate(eq(ACCOUNT_ID), any()))
+        .thenReturn(new MembershipEvaluation(ACCOUNT_ID, NOW, freeSnapshot()));
     when(vocabulary.eligiblePlanWordIds(eq(ACCOUNT_ID), any())).thenReturn(List.of(WORD_ID));
     when(planner.plan(any(), anyInt(), anyInt(), any(), any()))
         .thenReturn(
@@ -293,6 +296,6 @@ class PlanServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(exception -> ((BusinessException) exception).errorCode())
         .isEqualTo(ErrorCode.VALIDATION_ERROR);
-    verify(usage, never()).chargeReminders(any(), any());
+    verify(usage, never()).chargeReminders(any(), any(), any());
   }
 }

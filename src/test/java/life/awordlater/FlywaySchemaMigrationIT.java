@@ -211,12 +211,12 @@ class FlywaySchemaMigrationIT {
   @Test
   void emptyDatabaseAppliesTwentyOneSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(23);
+    assertThat(applied).hasSize(27);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-            "17", "18", "19", "20", "21", "22", "23");
+            "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -242,7 +242,11 @@ class FlywaySchemaMigrationIT {
             "V20__create_devices_and_bind_sessions.sql",
             "V21__multilingual_vocabulary_and_recycle_bin.sql",
             "V22__consolidate_vocabulary_schema.sql",
-            "V23__lock_free_language_pair_selection.sql");
+            "V23__lock_free_language_pair_selection.sql",
+            "V24__distinguish_unknown_renewal_outcomes.sql",
+            "V25__vocabulary_content_revision.sql",
+            "V26__ai_shared_dictionary.sql",
+            "V27__dictionary_current_version_ownership.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -336,7 +340,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("23");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("27");
   }
 
   @Test
@@ -352,7 +356,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(23);
+      assertThat(restartedFlyway.info().applied()).hasSize(27);
     }
   }
 

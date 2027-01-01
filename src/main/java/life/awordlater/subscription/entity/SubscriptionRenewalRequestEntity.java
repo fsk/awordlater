@@ -131,7 +131,8 @@ public class SubscriptionRenewalRequestEntity extends VersionedEntity {
   public boolean inFlight() {
     return status == RenewalRequestStatus.ACCEPTED
         || status == RenewalRequestStatus.CHARGED
-        || status == RenewalRequestStatus.RECONCILIATION_REQUIRED;
+        || status == RenewalRequestStatus.RECONCILIATION_REQUIRED
+        || status == RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN;
   }
 
   public boolean unclaimedExpired(Instant at) {
@@ -146,7 +147,8 @@ public class SubscriptionRenewalRequestEntity extends VersionedEntity {
         && (status == RenewalRequestStatus.ACCEPTED
             || status == RenewalRequestStatus.CHARGED
             || status == RenewalRequestStatus.COMPLETED
-            || status == RenewalRequestStatus.RECONCILIATION_REQUIRED);
+            || status == RenewalRequestStatus.RECONCILIATION_REQUIRED
+            || (status == RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN && hasChargedMetadata()));
   }
 
   public boolean matchesPeriod(Instant periodStart, Instant periodEnd) {
@@ -176,27 +178,38 @@ public class SubscriptionRenewalRequestEntity extends VersionedEntity {
     if (!attemptId.equals(this.attemptId)) {
       throw new IllegalStateException("stale renewal attempt cannot record a charge");
     }
-    if (status == RenewalRequestStatus.CHARGED
-        || status == RenewalRequestStatus.RECONCILIATION_REQUIRED
-        || status == RenewalRequestStatus.COMPLETED) {
+    if (hasChargedMetadata()
+        && (status == RenewalRequestStatus.CHARGED
+            || status == RenewalRequestStatus.RECONCILIATION_REQUIRED
+            || status == RenewalRequestStatus.COMPLETED)) {
       return;
     }
-    if (status != RenewalRequestStatus.ACCEPTED) {
-      throw new IllegalStateException("only an accepted renewal request can be charged");
+    if (status != RenewalRequestStatus.ACCEPTED
+        && status != RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN) {
+      throw new IllegalStateException("only an open renewal attempt can record a charge");
     }
     this.providerEventId = ProviderIdentifier.require(event.providerEventId(), "provider event id");
     this.providerTransactionId =
         ProviderIdentifier.require(event.providerTransactionId(), "provider transaction id");
     this.occurredAt = Objects.requireNonNull(event.occurredAt(), "occurredAt");
     this.amount = SubscriptionMoney.normalize(event.amount());
-    this.currency = event.currency();
+    this.currency = Objects.requireNonNull(event.currency(), "currency");
     this.status = RenewalRequestStatus.CHARGED;
   }
 
+  public boolean hasChargedMetadata() {
+    return providerEventId != null
+        && providerTransactionId != null
+        && occurredAt != null
+        && amount != null
+        && currency != null;
+  }
+
   public VerifiedPaymentEvent chargedEvent() {
-    if (status != RenewalRequestStatus.CHARGED
-        && status != RenewalRequestStatus.COMPLETED
-        && status != RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+    if (!hasChargedMetadata()
+        || (status != RenewalRequestStatus.CHARGED
+            && status != RenewalRequestStatus.COMPLETED
+            && status != RenewalRequestStatus.RECONCILIATION_REQUIRED)) {
       throw new IllegalStateException("renewal request has no charged provider event");
     }
     return new VerifiedPaymentEvent(
@@ -250,15 +263,29 @@ public class SubscriptionRenewalRequestEntity extends VersionedEntity {
   }
 
   public void markReconciliationRequired() {
-    if (status == RenewalRequestStatus.COMPLETED) {
-      throw new IllegalStateException("completed renewal request cannot require reconciliation");
+    if (status == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+      return;
     }
-    if (status != RenewalRequestStatus.ACCEPTED
-        && status != RenewalRequestStatus.CHARGED
-        && status != RenewalRequestStatus.RECONCILIATION_REQUIRED) {
-      throw new IllegalStateException(
-          "only an unresolved renewal request can require reconciliation");
+    if (status != RenewalRequestStatus.CHARGED || !hasChargedMetadata()) {
+      throw new IllegalStateException("reconciliation requires a confirmed provider charge");
     }
     this.status = RenewalRequestStatus.RECONCILIATION_REQUIRED;
+  }
+
+  public void markProviderOutcomeUnknown(UUID attemptId) {
+    Objects.requireNonNull(attemptId, "attemptId");
+    if (!attemptId.equals(this.attemptId)) {
+      throw new IllegalStateException("stale renewal attempt cannot mark an unknown outcome");
+    }
+    if (status == RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN
+        || status == RenewalRequestStatus.CHARGED
+        || status == RenewalRequestStatus.COMPLETED
+        || status == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+      return;
+    }
+    if (status != RenewalRequestStatus.ACCEPTED || claimedAt == null || hasChargedMetadata()) {
+      throw new IllegalStateException("only a claimed renewal without a charge can be unknown");
+    }
+    this.status = RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN;
   }
 }

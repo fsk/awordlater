@@ -38,6 +38,7 @@ class EntitlementServiceTest {
   private static final Instant NOW = Instant.parse("2026-01-15T12:00:00Z");
 
   @Mock SubscriptionRepository subscriptions;
+  @Mock life.awordlater.subscription.repository.SubscriptionTransactionRepository transactions;
   @Mock PaidCoverageReader paidCoverage;
 
   private EntitlementService service;
@@ -49,6 +50,7 @@ class EntitlementServiceTest {
     service =
         new EntitlementService(
             subscriptions,
+            transactions,
             policy,
             mockAccess(true, "test"),
             paidCoverage,
@@ -90,6 +92,7 @@ class EntitlementServiceTest {
     EntitlementService expiredClock =
         new EntitlementService(
             subscriptions,
+            transactions,
             policy,
             mockAccess(true, "test"),
             paidCoverage,
@@ -117,6 +120,7 @@ class EntitlementServiceTest {
     EntitlementService graceClock =
         new EntitlementService(
             subscriptions,
+            transactions,
             policy,
             mockAccess(true, "test"),
             paidCoverage,
@@ -139,28 +143,26 @@ class EntitlementServiceTest {
     assertThat(service.premiumAccessAfter(OWNER, START)).isTrue();
 
     when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.empty());
-    when(subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(OWNER)).thenReturn(List.of(monthly));
-    when(paidCoverage.remainingCoverages(monthly.getId()))
-        .thenReturn(
-            List.of(
-                new PaymentCoverage(
-                    UUID.randomUUID(), START, MONTH_END, SubscriptionPlan.MONTHLY, false)));
+    when(transactions.existsEffectivePremiumStartedAfter(OWNER, START, NOW, true)).thenReturn(true);
+    when(transactions.existsEffectivePremiumStartedAfter(OWNER, MONTH_END, NOW, true))
+        .thenReturn(false);
+    when(subscriptions.existsGraceStartedAfter(OWNER, MONTH_END, NOW, true)).thenReturn(false);
     assertThat(service.premiumAccessAfter(OWNER, START)).isTrue();
     assertThat(service.premiumAccessAfter(OWNER, MONTH_END)).isFalse();
   }
 
   @Test
   void premiumAccessAfterIgnoresRefundedCoverageAndHonorsGrace() {
-    SubscriptionEntity monthly =
-        SubscriptionEntity.monthly(OWNER, SubscriptionProvider.MOCK, "sub-g", START, MONTH_END);
-    monthly.enterGracePeriod(Instant.parse("2026-02-04T12:00:00Z"));
     when(subscriptions.findOccupyingByOwnerId(OWNER)).thenReturn(Optional.empty());
-    when(subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(OWNER)).thenReturn(List.of(monthly));
-    when(paidCoverage.remainingCoverages(monthly.getId()))
-        .thenReturn(
-            List.of(
-                new PaymentCoverage(
-                    UUID.randomUUID(), START, MONTH_END, SubscriptionPlan.MONTHLY, true)));
+    when(transactions.existsEffectivePremiumStartedAfter(OWNER, MONTH_END, NOW, true))
+        .thenReturn(false);
+    when(subscriptions.existsGraceStartedAfter(OWNER, MONTH_END, NOW, true)).thenReturn(true);
+    when(subscriptions.existsGraceStartedAfter(
+            OWNER, Instant.parse("2026-02-04T12:00:00Z"), NOW, true))
+        .thenReturn(false);
+    when(transactions.existsEffectivePremiumStartedAfter(
+            OWNER, Instant.parse("2026-02-04T12:00:00Z"), NOW, true))
+        .thenReturn(false);
     assertThat(service.premiumAccessAfter(OWNER, MONTH_END)).isTrue();
     assertThat(service.premiumAccessAfter(OWNER, Instant.parse("2026-02-04T12:00:00Z"))).isFalse();
   }
@@ -173,6 +175,7 @@ class EntitlementServiceTest {
     EntitlementService production =
         new EntitlementService(
             subscriptions,
+            transactions,
             policy,
             mockAccess(true, "prod"),
             paidCoverage,

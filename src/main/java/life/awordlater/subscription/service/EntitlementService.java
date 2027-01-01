@@ -4,11 +4,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import life.awordlater.subscription.model.MembershipEvaluation;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.model.SubscriptionPlan;
 import life.awordlater.subscription.model.SubscriptionProvider;
 import life.awordlater.subscription.repository.CoveringPeriodProjection;
 import life.awordlater.subscription.repository.SubscriptionRepository;
+import life.awordlater.subscription.repository.SubscriptionTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EntitlementService {
 
   private final SubscriptionRepository subscriptions;
+  private final SubscriptionTransactionRepository transactions;
   private final MembershipPolicy membershipPolicy;
   private final MockPaymentAccess mockPaymentAccess;
   private final PaidCoverageReader paidCoverage;
@@ -27,6 +30,10 @@ public class EntitlementService {
   public MembershipSnapshot resolve(UUID ownerId) {
     Objects.requireNonNull(ownerId, "ownerId");
     return resolve(ownerId, clock.instant());
+  }
+
+  public MembershipEvaluation evaluate(UUID ownerId, Instant evaluatedAt) {
+    return new MembershipEvaluation(ownerId, evaluatedAt, resolve(ownerId, evaluatedAt));
   }
 
   public MembershipSnapshot resolve(UUID ownerId, Instant evaluatedAt) {
@@ -67,22 +74,9 @@ public class EntitlementService {
     if (resolve(ownerId, now).limits().languagePairs().isUnlimited()) {
       return true;
     }
-    for (var subscription : subscriptions.findByOwnerIdOrderByStartedAtDescIdDesc(ownerId)) {
-      if (!grantsInThisEnvironment(subscription.getProvider())) {
-        continue;
-      }
-      for (PaymentCoverage coverage : paidCoverage.remainingCoverages(subscription.getId())) {
-        if (!coverage.fullyRefunded()
-            && (coverage.end() == null || coverage.end().isAfter(after))) {
-          return true;
-        }
-      }
-      if (subscription.getGracePeriodUntil() != null
-          && subscription.getGracePeriodUntil().isAfter(after)) {
-        return true;
-      }
-    }
-    return false;
+    boolean allowMock = mockPaymentAccess.mockSubscriptionsMayGrant();
+    return transactions.existsEffectivePremiumStartedAfter(ownerId, after, now, allowMock)
+        || subscriptions.existsGraceStartedAfter(ownerId, after, now, allowMock);
   }
 
   private boolean grantsInThisEnvironment(SubscriptionProvider provider) {

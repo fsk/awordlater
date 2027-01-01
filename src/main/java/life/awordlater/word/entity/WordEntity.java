@@ -34,6 +34,15 @@ public class WordEntity extends VersionedEntity {
   @Column(name = "deleted_at")
   private Instant deletedAt;
 
+  @Column(name = "content_revision", nullable = false)
+  private long contentRevision;
+
+  @Column(name = "entry_type", length = 32)
+  private String entryType;
+
+  @Column(name = "source_dictionary_version_id")
+  private UUID sourceDictionaryVersionId;
+
   public static WordEntity create(
       UUID ownerId,
       String displayWord,
@@ -42,8 +51,13 @@ public class WordEntity extends VersionedEntity {
       String targetLanguage) {
     WordEntity entity = new WordEntity();
     entity.ownerId = ownerId;
+    entity.contentRevision = 0;
     entity.replaceIdentity(displayWord, normalizedWord, sourceLanguage, targetLanguage);
     return entity;
+  }
+
+  public void recordContentChange() {
+    this.contentRevision = this.contentRevision + 1;
   }
 
   public void replaceIdentity(
@@ -52,6 +66,13 @@ public class WordEntity extends VersionedEntity {
     this.normalizedWord = normalizedWord;
     this.sourceLanguage = sourceLanguage;
     this.targetLanguage = targetLanguage;
+  }
+
+  public void replaceClassification(String entryType, UUID sourceDictionaryVersionId) {
+    this.entryType = entryType;
+    if (sourceDictionaryVersionId != null) {
+      this.sourceDictionaryVersionId = sourceDictionaryVersionId;
+    }
   }
 
   public void recycle(Instant deletedAt) {

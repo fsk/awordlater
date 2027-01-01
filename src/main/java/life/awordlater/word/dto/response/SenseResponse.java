@@ -10,4 +10,25 @@ public record SenseResponse(
     List<String> targetSynonyms,
     List<String> sourceAntonyms,
     List<String> targetAntonyms,
-    List<ExampleResponse> examples) {}
+    List<ExampleResponse> examples,
+    String partOfSpeech) {
+
+  public SenseResponse(
+      UUID id,
+      String meaning,
+      List<String> sourceSynonyms,
+      List<String> targetSynonyms,
+      List<String> sourceAntonyms,
+      List<String> targetAntonyms,
+      List<ExampleResponse> examples) {
+    this(
+        id,
+        meaning,
+        sourceSynonyms,
+        targetSynonyms,
+        sourceAntonyms,
+        targetAntonyms,
+        examples,
+        null);
+  }
+}

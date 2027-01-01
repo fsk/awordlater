@@ -37,4 +37,18 @@ class WordEntityTest {
     assertThat(entity.recycled()).isFalse();
     assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
   }
+
+  @Test
+  void contentRevisionAndClassificationAreRecordedWithoutClearingProvenance() {
+    WordEntity entity = WordEntity.create(UUID.randomUUID(), "abandon", "abandon", "en", "tr");
+    UUID versionId = UUID.randomUUID();
+    entity.replaceClassification("WORD", versionId);
+    entity.recordContentChange();
+    entity.recordContentChange();
+    entity.replaceClassification("IDIOM", null);
+
+    assertThat(entity.getContentRevision()).isEqualTo(2L);
+    assertThat(entity.getEntryType()).isEqualTo("IDIOM");
+    assertThat(entity.getSourceDictionaryVersionId()).isEqualTo(versionId);
+  }
 }

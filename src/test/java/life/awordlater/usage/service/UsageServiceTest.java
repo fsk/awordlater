@@ -27,6 +27,7 @@ import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.model.MembershipEvaluation;
 import life.awordlater.subscription.model.MembershipLimits;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.model.SubscriptionPlan;
@@ -69,6 +70,11 @@ class UsageServiceTest {
     freeUtc = new AccountPrincipal(ACCOUNT_ID, ZoneId.of("UTC"));
     lenient().when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(freeSnapshot());
     lenient().when(entitlements.resolve(ACCOUNT_ID)).thenReturn(freeSnapshot());
+    lenient()
+        .when(entitlements.evaluate(eq(ACCOUNT_ID), any()))
+        .thenAnswer(
+            invocation ->
+                new MembershipEvaluation(ACCOUNT_ID, invocation.getArgument(1), freeSnapshot()));
   }
 
   @Test
@@ -240,7 +246,10 @@ class UsageServiceTest {
 
   @Test
   void premiumAccountMayExceedFreeLimit() {
-    when(entitlements.resolve(eq(ACCOUNT_ID), any())).thenReturn(premiumSnapshot());
+    when(entitlements.evaluate(eq(ACCOUNT_ID), any()))
+        .thenAnswer(
+            invocation ->
+                new MembershipEvaluation(ACCOUNT_ID, invocation.getArgument(1), premiumSnapshot()));
     when(usage.charge(any(), any(), anyInt(), anyInt(), eq(true), eq(0), eq(true), eq(0), any()))
         .thenReturn(1);
 
@@ -273,7 +282,7 @@ class UsageServiceTest {
             eq(DAILY_LIMIT),
             any());
     verify(accountLocks, times(1)).lockRequired(ACCOUNT_ID);
-    verify(entitlements, times(1)).resolve(eq(ACCOUNT_ID), any());
+    verify(entitlements, times(1)).evaluate(eq(ACCOUNT_ID), any());
     assertThat(days.getAllValues())
         .containsExactly(
             LocalDate.parse("2026-12-27"),

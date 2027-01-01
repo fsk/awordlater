@@ -69,17 +69,17 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | VOC-016 | Restore does not consume addition quota | APPROVED | IMPLEMENTED | 10 | restore path | `VocabularyIT` |
 | VOC-017 | Recycled duplicate offers restore | APPROVED | IMPLEMENTED | 10 | `WORD_IN_RECYCLE_BIN` | `VocabularyIT` |
 | VOC-018 | Permanent delete after 30 days or explicit action | APPROVED | IMPLEMENTED | 10 | cleanup + `/permanent` | `RecycleBinCleanupIT` |
-| AI-001 | AI only for vocabulary completion | APPROVED | NOT_IMPLEMENTED | 11 | none | Architecture review |
-| AI-002 | AI completion is Premium-only | APPROVED | NOT_IMPLEMENTED | 11 | none | Entitlement tests |
-| AI-003 | User reviews generated content before save | APPROVED | NOT_IMPLEMENTED | 11 | none | API tests |
-| AI-004 | 50 successful new AI generations per local day | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
-| AI-005 | Cache and shared dictionary hits skip AI quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
-| AI-006 | Failed AI requests skip AI quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Failure tests |
-| AI-007 | AI quota independent of word-addition quota | APPROVED | NOT_IMPLEMENTED | 11 | none | Quota ITs |
-| AI-008 | Shared dictionary reuse across users | APPROVED | NOT_IMPLEMENTED | 11 | none | Dictionary ITs |
-| AI-009 | Shared dictionary excludes personal data | APPROVED | NOT_IMPLEMENTED | 11 | none | Privacy review |
-| AI-010 | Mock AI provider initially | APPROVED | NOT_IMPLEMENTED | 11 | none | Test profile |
-| AI-011 | Do not integrate a paid AI provider in Phase 7.1/11 start | APPROVED | NOT_IMPLEMENTED | 11 | none | Review |
+| AI-001 | AI only for vocabulary completion | APPROVED | IMPLEMENTED | 11 | `AiDictionaryService` | Architecture review |
+| AI-002 | AI completion is Premium-only | APPROVED | IMPLEMENTED | 11 | `Feature.AI_WORD_COMPLETION` | `AiDictionaryIT` |
+| AI-003 | User reviews generated content before save | APPROVED | IMPLEMENTED | 11 | completion does not insert `words` | `AiDictionaryIT` |
+| AI-004 | 50 successful new AI generations per local day | APPROVED | IMPLEMENTED | 11 | `MembershipProperties` / `AiQuotaService` | `AiDictionaryReliabilityIT` |
+| AI-005 | Cache and shared dictionary hits skip AI quota | APPROVED | IMPLEMENTED | 11 | lookup before reservation | `AiDictionaryIT` |
+| AI-006 | Failed AI requests skip AI quota | APPROVED | IMPLEMENTED | 11 | reservation release | `AiDictionaryReliabilityIT` |
+| AI-007 | AI quota independent of word-addition quota | APPROVED | IMPLEMENTED | 11 | `ai_usage_daily` | `AiDictionaryReliabilityIT` |
+| AI-008 | Shared dictionary reuse across users | APPROVED | IMPLEMENTED | 11 | shared key | `AiDictionaryConcurrencyIT` |
+| AI-009 | Shared dictionary excludes personal data | APPROVED | IMPLEMENTED | 11 | shared tables | `AiDictionaryReliabilityIT` |
+| AI-010 | Mock AI provider initially | APPROVED | IMPLEMENTED | 11 | `local`/`test` only | `AiProviderAccessTest` |
+| AI-011 | Do not integrate a paid AI provider in Phase 7.1/11 start | APPROVED | IMPLEMENTED | 11 | no AI SDK | Review |
 | LRN-001 | Unlimited flashcard practice both tiers | APPROVED | PARTIAL | 12 | native samples | Practice tests |
 | LRN-002 | Remembered / Did not remember only | APPROVED | NOT_IMPLEMENTED | 12 | none | API/UI tests |
 | LRN-003 | Self-assessment to history, not challenge counter | APPROVED | NOT_IMPLEMENTED | 12/13 | none | Scoring tests |

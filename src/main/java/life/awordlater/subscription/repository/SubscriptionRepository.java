@@ -34,4 +34,23 @@ public interface SubscriptionRepository extends JpaRepository<SubscriptionEntity
       UUID ownerId, Collection<SubscriptionStatus> statuses);
 
   List<SubscriptionEntity> findByOwnerIdOrderByStartedAtDescIdDesc(UUID ownerId);
+
+  @Query(
+      """
+      select count(subscription) > 0
+      from SubscriptionEntity subscription
+      where subscription.ownerId = :ownerId
+        and subscription.expiresAt is not null
+        and subscription.expiresAt > :after
+        and subscription.expiresAt <= :now
+        and subscription.gracePeriodUntil is not null
+        and subscription.gracePeriodUntil > :after
+        and (:allowMock = true
+            or subscription.provider <> life.awordlater.subscription.model.SubscriptionProvider.MOCK)
+      """)
+  boolean existsGraceStartedAfter(
+      @Param("ownerId") UUID ownerId,
+      @Param("after") java.time.Instant after,
+      @Param("now") java.time.Instant now,
+      @Param("allowMock") boolean allowMock);
 }

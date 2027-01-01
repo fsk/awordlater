@@ -196,7 +196,12 @@ public class SubscriptionService {
       throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
     }
     VerifiedPaymentEvent event;
-    if (stored.getStatus() == RenewalRequestStatus.CHARGED
+    if (stored.getStatus() == RenewalRequestStatus.PROVIDER_OUTCOME_UNKNOWN) {
+      if (!stored.hasChargedMetadata()) {
+        throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
+      }
+      event = stored.chargedEvent();
+    } else if (stored.getStatus() == RenewalRequestStatus.CHARGED
         || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
       event = stored.chargedEvent();
     } else {
@@ -218,13 +223,15 @@ public class SubscriptionService {
         if (stored.getStatus() == RenewalRequestStatus.COMPLETED) {
           return renewalRequests.completedReplay(stored);
         }
-        if (stored.getStatus() == RenewalRequestStatus.CHARGED
-            || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+        if (stored.hasChargedMetadata()
+            && (stored.getStatus() == RenewalRequestStatus.CHARGED
+                || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED)) {
           event = stored.chargedEvent();
         } else if (stored.getStatus() == RenewalRequestStatus.ACCEPTED
             && stored.getClaimedAt() != null) {
           if (!provider.supportsIdempotentRenewalReplay()) {
-            renewalRequests.requireReconciliation(command.ownerId(), command.commandId());
+            renewalRequests.markProviderOutcomeUnknown(
+                command.ownerId(), command.commandId(), stored.getAttemptId());
             throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
           }
           providerGuard.requireNoActiveTransaction();
@@ -482,9 +489,10 @@ public class SubscriptionService {
         throw new BusinessException(ErrorCode.SUBSCRIPTION_CONFLICT);
       }
       SubscriptionRenewalRequestEntity stored = renewalRequests.awaitCharge(ownerId, commandId);
-      if (stored.getStatus() == RenewalRequestStatus.CHARGED
-          || stored.getStatus() == RenewalRequestStatus.COMPLETED
-          || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED) {
+      if (stored.hasChargedMetadata()
+          && (stored.getStatus() == RenewalRequestStatus.CHARGED
+              || stored.getStatus() == RenewalRequestStatus.COMPLETED
+              || stored.getStatus() == RenewalRequestStatus.RECONCILIATION_REQUIRED)) {
         return stored;
       }
       if (stored.getStatus() != RenewalRequestStatus.ACCEPTED) {

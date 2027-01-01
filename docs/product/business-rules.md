@@ -18,6 +18,7 @@ IMPLEMENTED today:
 - Account `time_zone` is an IANA zone.
 - Daily usage uses one evaluation instant captured after the account lock, then `LocalDate.ofInstant(evaluatedAt, userZone)`.
 - Free limits are 10 additions and 10 reminders per local day.
+- Premium AI completion allows 50 successful new generations per local day. Cache and shared-dictionary hits do not consume that quota.
 - Premium bypasses those caps and still records usage.
 - Lock order is accounts → usage_daily → business rows.
 

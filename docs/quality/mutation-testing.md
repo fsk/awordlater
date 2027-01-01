@@ -47,6 +47,10 @@ Mutated production classes:
 - `PaidCoverageReader`
 - `FinancialEquivalencePolicy`
 - `RenewalPaymentAttempt`
+- `AiContentValidationPolicy`
+- `AiProviderAccess`
+- `MembershipEvaluation`
+- `SubscriptionRenewalRequestEntity`
 
 The run uses focused unit tests. Integration tests, MapStruct implementations, Spring configuration, DTOs without behavior, Lombok-generated methods, and benchmark infrastructure are outside the mutation scope.
 
@@ -226,3 +230,33 @@ Per-class results for the new and critical financial classes:
 | `MembershipPolicy` | 8 | 8 | 0 | 0 |
 
 `RefundAccountingPolicy` survivors were killed by decimal equality, remaining-zero, and null original-amount tests. The Phase 8.4 `MockBillingCalendar` timeout and boundary survivors remain. No mutation threshold was lowered. No production class was excluded to raise the score.
+
+## Phase 11.1 result
+
+Official Phase 11.1 run on 2026-12-31 after AI dictionary infrastructure and expanded unit tests:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 905 |
+| Killed | 862 (95%, including 1 timeout) |
+| Survived | 35 |
+| No coverage | 8 |
+| Timed out | 1 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 1521/1650 (92%) |
+| Tests examined | 162 |
+| Test strength | 96% |
+
+`AiContentValidationPolicy`, `AiProviderAccess`, `MembershipEvaluation`, and `SubscriptionRenewalRequestEntity` were added. Orchestration classes remain outside PIT because their transactional guarantees are verified by Testcontainers integration tests.
+
+Per-class results for the new mutation targets:
+
+| Class | Generated | Killed | Survived | No coverage |
+|---|---|---|---|---|
+| `AiProviderAccess` | 17 | 17 | 0 | 0 |
+| `AiContentValidationPolicy` | 66 | 64 | 2 | 0 |
+| `MembershipEvaluation` | 1 | 1 | 0 | 0 |
+| `SubscriptionRenewalRequestEntity` | 70 | 64 | 2 | 4 |
+| `WordEntity` | 7 | 7 | 0 | 0 |
+
+The two `AiContentValidationPolicy` survivors replace `supported(...)` with `true`. Every current enum value is accepted, so a null classification is the only rejecting input and the helper is otherwise equivalent. Remaining survivors are the previous PersistenceExceptionClassifier, UsageService, UsageLimit, MockBillingCalendar, PaymentCoveragePolicy, FinancialEquivalencePolicy, DeviceEntity, LanguageTagPolicy, RenewalPaymentAttempt, PaidCoverageReader, and PaymentCoverage cases, plus two `SubscriptionRenewalRequestEntity` mutants. No production method was excluded to raise the score. No mutation threshold was lowered.

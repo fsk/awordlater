@@ -18,6 +18,10 @@ Add Premium AI-assisted vocabulary completion with a shared dictionary, mock pro
 
 Paid AI provider selection, AI for challenges or scheduling, automatic save without user confirmation.
 
+## Implementation status
+
+IMPLEMENTED with deterministic mock providers. Real provider integration is not started.
+
 ## Dependencies
 
 Phase 8 Premium entitlement. Phase 10 source/target language model and normalization.

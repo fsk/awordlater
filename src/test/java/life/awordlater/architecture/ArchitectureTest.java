@@ -103,7 +103,8 @@ class ArchitectureTest {
               "life.awordlater.plan..",
               "life.awordlater.usage..",
               "life.awordlater.subscription..",
-              "life.awordlater.device..");
+              "life.awordlater.device..",
+              "life.awordlater.ai..");
 
   @ArchTest
   static final ArchRule productionMappersAreInterfaces =
@@ -312,6 +313,52 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("jakarta.servlet..", "org.springframework.http..");
+
+  @ArchTest
+  static final ArchRule aiControllersDoNotAccessFinancialRepositories =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.ai.controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.subscription.repository..");
+
+  @ArchTest
+  static final ArchRule aiProvidersDoNotAccessPersonalVocabularyRepositories =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.ai.provider..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("life.awordlater.word.repository..");
+
+  @ArchTest
+  static final ArchRule aiProvidersDoNotOwnMembershipDecisions =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.ai.provider..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "life.awordlater.subscription.service..", "life.awordlater.subscription.model..");
+
+  @ArchTest
+  static final ArchRule aiControllersDoNotManageQuotaAccounting =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.ai.controller..")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("AiQuotaRepository");
+
+  @ArchTest
+  static final ArchRule generatorAndValidatorStaySeparate =
+      noClasses()
+          .that()
+          .haveSimpleName("MockAiDictionaryGenerator")
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("AiDictionaryValidator");
 
   @ArchTest
   static final ArchRule entitlementResolutionDoesNotDependOnLegacyPremiumSources =

@@ -102,13 +102,15 @@ public class VocabularyQueryService {
     String normalized =
         WordNormalizationPolicy.normalize(WordNormalizationPolicy.display(word), source);
     Instant now = clock.instant();
+    MembershipSnapshot membership = entitlements.resolve(account.id(), now);
     return words
         .findByOwnerIdAndNormalizedWordAndSourceLanguageAndTargetLanguage(
             account.id(), normalized, source, target)
         .filter(
             existing ->
-                !existing.recycled()
-                    || RecycleRetentionPolicy.restorable(existing.getDeletedAt(), now))
+                languagePairs.accessible(account.id(), membership, existing)
+                    && (!existing.recycled()
+                        || RecycleRetentionPolicy.restorable(existing.getDeletedAt(), now)))
         .map(
             existing ->
                 new DuplicateWordResponse(
@@ -190,7 +192,8 @@ public class VocabularyQueryService {
                   .map(
                       example ->
                           new ExampleResponse(example.getSentence(), example.getTranslation()))
-                  .toList()));
+                  .toList(),
+              sense.getPartOfSpeech()));
     }
     return mapped;
   }

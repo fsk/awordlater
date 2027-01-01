@@ -1,6 +1,6 @@
 # Shared AI dictionary architecture
 
-Status: APPROVED flow. Caffeine is PROPOSED. Redis is DEFERRED. Not implemented.
+Status: APPROVED flow. Caffeine local cache is IMPLEMENTED. Redis is DEFERRED. Mock providers only.
 
 See [../product/ai-assistant.md](../product/ai-assistant.md) and [../adr/ADR-005-shared-ai-dictionary-and-caching.md](../adr/ADR-005-shared-ai-dictionary-and-caching.md).
 

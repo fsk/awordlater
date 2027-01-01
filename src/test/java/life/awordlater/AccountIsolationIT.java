@@ -77,7 +77,7 @@ class AccountIsolationIT {
     assertThat(wordA.fieldNames())
         .toIterable()
         .containsExactlyInAnyOrder(
-            "id", "word", "sourceLanguage", "targetLanguage", "meanings", "deletedAt");
+            "id", "word", "sourceLanguage", "targetLanguage", "meanings", "deletedAt", "entryType");
     assertThat(wordA.has("ownerId")).isFalse();
 
     mvc.perform(

@@ -4,3 +4,6 @@ logging:
 awordlater:
   recycle:
     enabled: false
+  ai:
+    generator-provider: mock
+    validator-provider: mock

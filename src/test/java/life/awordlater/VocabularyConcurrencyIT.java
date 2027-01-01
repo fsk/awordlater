@@ -325,7 +325,9 @@ class VocabularyConcurrencyIT {
                       Map.of("sourceLanguage", "de", "targetLanguage", "fr"),
                       owner.token)
             });
-    assertThat(statuses).allMatch(status -> status == 204);
+    assertThat(statuses).contains(204);
+    assertThat(statuses.stream().filter(status -> status == 204).count()).isEqualTo(1);
+    assertThat(statuses.stream().filter(status -> status == 409).count()).isEqualTo(1);
     String selected =
         jdbc.queryForObject(
             "select source_language || '->' || target_language from account_language_pairs where owner_id = ?",

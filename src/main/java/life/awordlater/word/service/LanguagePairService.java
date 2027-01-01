@@ -133,7 +133,9 @@ public class LanguagePairService {
       if (stored != null
           && stored.isSelectionLocked()
           && !stored.isSelectionRequired()
-          && stored.getSourceLanguage() != null) {
+          && stored.getSourceLanguage() != null
+          && stored.getLockedAt() != null
+          && !entitlements.premiumAccessAfter(ownerId, stored.getLockedAt())) {
         return new AccessScope(
             false, stored.getSourceLanguage(), stored.getTargetLanguage(), false);
       }

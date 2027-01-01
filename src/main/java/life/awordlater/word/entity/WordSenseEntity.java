@@ -24,6 +24,9 @@ public class WordSenseEntity extends BaseEntity {
   @Column(nullable = false)
   private int position;
 
+  @Column(name = "part_of_speech", length = 32)
+  private String partOfSpeech;
+
   public static WordSenseEntity create(UUID wordId, String meaning, int position) {
     WordSenseEntity entity = new WordSenseEntity();
     entity.wordId = wordId;
@@ -34,6 +37,10 @@ public class WordSenseEntity extends BaseEntity {
 
   public void replaceMeaning(String meaning) {
     this.meaning = meaning;
+  }
+
+  public void replacePartOfSpeech(String partOfSpeech) {
+    this.partOfSpeech = partOfSpeech;
   }
 
   public void changePosition(int position) {

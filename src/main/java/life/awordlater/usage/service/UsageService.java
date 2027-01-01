@@ -10,6 +10,7 @@ import life.awordlater.account.service.AccountLockService;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
+import life.awordlater.subscription.model.MembershipEvaluation;
 import life.awordlater.subscription.model.MembershipLimits;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.model.UsageLimit;
@@ -48,10 +49,16 @@ public class UsageService {
 
   @Transactional
   public void chargeWordAddition(AccountPrincipal account) {
-    validateAmounts(WORD_ADDITION_CHARGE, 0);
     accountLocks.lockRequired(account.id());
-    Instant evaluatedAt = clock.instant();
-    MembershipSnapshot membership = entitlements.resolve(account.id(), evaluatedAt);
+    chargeWordAddition(account, entitlements.evaluate(account.id(), clock.instant()));
+  }
+
+  @Transactional
+  public void chargeWordAddition(AccountPrincipal account, MembershipEvaluation evaluation) {
+    evaluation.requireOwner(account.id());
+    validateAmounts(WORD_ADDITION_CHARGE, 0);
+    Instant evaluatedAt = evaluation.evaluatedAt();
+    MembershipSnapshot membership = evaluation.membership();
     validateAgainstLimits(membership.limits(), WORD_ADDITION_CHARGE, 0);
     applyCharge(
         account,
@@ -67,8 +74,26 @@ public class UsageService {
     List<Map.Entry<LocalDate, Integer>> charges = validatedReminderCharges(remindersByDay);
     charges.sort(Map.Entry.comparingByKey());
     accountLocks.lockRequired(account.id());
-    Instant evaluatedAt = clock.instant();
-    MembershipSnapshot membership = entitlements.resolve(account.id(), evaluatedAt);
+    applyReminderCharges(account, entitlements.evaluate(account.id(), clock.instant()), charges);
+  }
+
+  @Transactional
+  public void chargeReminders(
+      AccountPrincipal account,
+      MembershipEvaluation evaluation,
+      Map<LocalDate, Integer> remindersByDay) {
+    List<Map.Entry<LocalDate, Integer>> charges = validatedReminderCharges(remindersByDay);
+    charges.sort(Map.Entry.comparingByKey());
+    applyReminderCharges(account, evaluation, charges);
+  }
+
+  private void applyReminderCharges(
+      AccountPrincipal account,
+      MembershipEvaluation evaluation,
+      List<Map.Entry<LocalDate, Integer>> charges) {
+    evaluation.requireOwner(account.id());
+    Instant evaluatedAt = evaluation.evaluatedAt();
+    MembershipSnapshot membership = evaluation.membership();
     for (Map.Entry<LocalDate, Integer> entry : charges) {
       validateAgainstLimits(membership.limits(), 0, entry.getValue());
       applyCharge(account, membership.limits(), entry.getKey(), 0, entry.getValue(), evaluatedAt);

@@ -50,15 +50,14 @@ public class PlanService {
     if (!isSchedulable(body, evaluatedAt)) {
       throw new BusinessException(ErrorCode.VALIDATION_ERROR);
     }
-    List<UUID> wordIds =
-        vocabulary.eligiblePlanWordIds(
-            account.id(), entitlements.resolve(account.id(), evaluatedAt));
+    var evaluation = entitlements.evaluate(account.id(), evaluatedAt);
+    List<UUID> wordIds = vocabulary.eligiblePlanWordIds(account.id(), evaluation.membership());
     if (wordIds.isEmpty()) {
       throw new BusinessException(ErrorCode.EMPTY_DICTIONARY);
     }
     ReminderPlanner.Schedule schedule =
         planner.plan(startAt, body.minutes(), body.count(), wordIds, account.zone());
-    usage.chargeReminders(account, schedule.remindersByDay());
+    usage.chargeReminders(account, evaluation, schedule.remindersByDay());
     PlanEntity plan = planMapper.toEntity(body, account.id(), clientPlanId, startAt);
     List<ReminderPlanner.ScheduledReminder> events = schedule.events();
     for (int index = 0; index < events.size(); index++) {

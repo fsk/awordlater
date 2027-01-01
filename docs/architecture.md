@@ -14,6 +14,7 @@ life.awordlater
 ├── usage/{controller,service,repository,entity,mapper,dto}
 ├── subscription/{entity,repository,model,service,provider,config}
 ├── device/{controller,service,repository,entity,mapper,dto,security,model,policy}
+├── ai/{controller,service,repository,dto,mapper,provider,policy,cache,configuration,model}
 └── shared/{configuration,exception,mapper,persistence,security,logging}
 ```
 
@@ -212,6 +213,10 @@ Fresh databases apply:
 21. `V21__multilingual_vocabulary_and_recycle_bin.sql`
 22. `V22__consolidate_vocabulary_schema.sql`
 23. `V23__lock_free_language_pair_selection.sql`
+24. `V24__distinguish_unknown_renewal_outcomes.sql`
+25. `V25__vocabulary_content_revision.sql`
+26. `V26__ai_shared_dictionary.sql`
+27. `V27__dictionary_current_version_ownership.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`. `V22` drops legacy vocabulary tables only after every remaining word is classified.
 
