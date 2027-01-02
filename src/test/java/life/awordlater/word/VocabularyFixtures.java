@@ -52,8 +52,9 @@ public final class VocabularyFixtures {
 
   public static WordEntity persist(
       WordRepository words, WordSenseRepository senses, UUID ownerId, String word, String meaning) {
-    WordEntity entity =
-        words.saveAndFlush(WordEntity.create(ownerId, word, word.toLowerCase(), "en", "tr"));
+    WordEntity created = WordEntity.create(ownerId, word, word.toLowerCase(), "en", "tr");
+    created.touchEligibility(java.time.Instant.now());
+    WordEntity entity = words.saveAndFlush(created);
     senses.save(WordSenseEntity.create(entity.getId(), meaning, 0));
     return entity;
   }

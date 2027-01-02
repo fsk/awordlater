@@ -69,6 +69,11 @@ The project has never been deployed. Development continues on a clean schema.
 | 11.2 AI reliability and consistency hardening | COMPLETED | R89–R100. V28 provenance and content revision. Dedicated provider executor. |
 | 12 Flashcards and learning engine | COMPLETED | V29 learning progress, random cycles, spaced repetition, learned words. |
 | 12.1 Learning reliability and verification | COMPLETED | Concurrency, restart, rollback, security, and measurement suites. |
+| 12.2 Learning correctness and integrity | COMPLETED | R101–R110. Durable rounds, snapshots, ownership, stale cards. |
+| 12.3 Adaptive weighted learning | COMPLETED | Selection version 2. Profiles and smooth weighted round-robin. |
+| 12.4 Long-term memory retention | COMPLETED | Premium 30/60/90-day retention checks. |
+| 12.5 Remaining AI reliability | COMPLETED | Cache SQL measurement, monotonic waits, multi-instance and scale checks. |
+| 12.6 Performance, concurrency, durability | COMPLETED | Learning and AI measurement, concurrency, rollback, and security suites. |
 
 ## Phase 3.1 review findings
 
@@ -151,7 +156,25 @@ Isolated `./mvnw clean verify` on 2027-01-02:
 - SpotBugs: 0
 - Spotless: 446 files clean
 - ArchUnit: 41 tests
-- Flyway current version: 29
+- Flyway current version: 35
 - JaCoCo merged line 5344/5724, branch 2059/2647
 
 Daily Challenge, notifications, offline sync, and real AI providers remain unimplemented.
+
+## Phase 12.2–12.6 verification
+
+Isolated `./mvnw -B -ntp clean verify` on 2027-01-02, after the IDE-corrupted workspace `target/` was left untouched:
+
+- BUILD SUCCESS
+- Surefire: 377 tests, Failsafe: 539 tests, total 916
+- Checkstyle: 0
+- SpotBugs: 0
+- Spotless: clean
+- ArchUnit: 42 tests
+- Flyway current version: 35
+- JaCoCo merged line 6,001/6,393 (93.87%), branch 2,222/2,842 (78.18%)
+- PIT: 1,009 mutations, 955 killed (95%), 44 survived, 10 without coverage
+- `LearningConcurrencyIT`: five additional Failsafe runs, 16 tests, 0 failures
+- Isolated `smoke.py` passed on port 18080 against disposable PostgreSQL on 55432
+
+Phase 13 Daily Challenge remains unimplemented.

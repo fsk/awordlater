@@ -199,7 +199,7 @@ class LearningRollbackIT {
     Integer selected =
         jdbc.queryForObject(
             """
-            select count(*) from learning_random_cycle_words
+            select count(*) from learning_study_round_words
             where owner_id = ? and selected_at is not null
             """,
             Integer.class,
@@ -270,7 +270,7 @@ class LearningRollbackIT {
         before insert on learning_objective_days
         for each row execute function learning_objective_fail()
         """);
-    assertThatThrownBy(() -> outcomes.recordCorrect(owner.id(), wordId, ZoneOffset.UTC))
+    assertThatThrownBy(() -> outcomes.recordCorrect(owner.id(), wordId, "TEST", UUID.randomUUID()))
         .isInstanceOf(RuntimeException.class);
     Integer days =
         jdbc.queryForObject(

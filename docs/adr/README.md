@@ -37,3 +37,10 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-025](ADR-025-subjective-and-objective-learning-outcomes.md) | Subjective and objective learning outcomes | APPROVED |
 | [ADR-026](ADR-026-cross-device-learning-consistency.md) | Cross-device learning consistency | APPROVED |
 | [ADR-027](ADR-027-learned-word-suggestion-semantics.md) | Learned-word suggestion semantics | APPROVED |
+| [ADR-028](ADR-028-durable-study-rounds-and-skipped-cards.md) | Durable study rounds and skipped cards | APPROVED |
+| [ADR-029](ADR-029-adaptive-weighted-learning-selection.md) | Adaptive weighted learning selection | APPROVED |
+| [ADR-030](ADR-030-long-term-memory-retention.md) | Long-term memory retention | APPROVED |
+| [ADR-031](ADR-031-assessment-replay-snapshots.md) | Assessment replay snapshots | APPROVED |
+| [ADR-032](ADR-032-stale-interaction-and-content-revision.md) | Stale interaction and content revision | APPROVED |
+| [ADR-033](ADR-033-learning-ownership-integrity.md) | Learning ownership integrity | APPROVED |
+| [ADR-034](ADR-034-learning-algorithm-versioning.md) | Learning algorithm versioning | APPROVED |

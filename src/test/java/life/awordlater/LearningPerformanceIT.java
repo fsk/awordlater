@@ -62,12 +62,17 @@ class LearningPerformanceIT {
     int small = measure(100);
     int medium = measure(1_000);
     int large = measure(10_000);
+    int heavy = measure(100_000);
     assertThat(medium).isLessThanOrEqualTo(small + 4);
     assertThat(large).isLessThanOrEqualTo(small + 4);
+    assertThat(heavy).isLessThanOrEqualTo(small + 4);
     System.out.println("learning.next.prepared.100=" + small);
     System.out.println("learning.next.prepared.1000=" + medium);
     System.out.println("learning.next.prepared.10000=" + large);
+    System.out.println("learning.next.prepared.100000=" + heavy);
     percentiles(100);
+    percentiles(1_000);
+    percentiles(10_000);
   }
 
   private void percentiles(int size) throws Exception {
@@ -78,18 +83,19 @@ class LearningPerformanceIT {
     for (int i = 0; i < 5; i++) {
       flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), "RANDOM"));
     }
-    long[] samples = new long[40];
+    long[] samples = new long[50];
     for (int i = 0; i < samples.length; i++) {
       long started = System.nanoTime();
       flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), "RANDOM"));
       samples[i] = System.nanoTime() - started;
     }
     java.util.Arrays.sort(samples);
-    System.out.println("learning.next.p50Ms." + size + "=" + samples[19] / 1_000_000.0);
-    System.out.println("learning.next.p95Ms." + size + "=" + samples[37] / 1_000_000.0);
-    System.out.println("learning.next.p99Ms." + size + "=" + samples[39] / 1_000_000.0);
+    System.out.println("learning.next.p50Ms." + size + "=" + samples[24] / 1_000_000.0);
+    System.out.println("learning.next.p95Ms." + size + "=" + samples[47] / 1_000_000.0);
+    System.out.println("learning.next.p99Ms." + size + "=" + samples[49] / 1_000_000.0);
+    System.out.println("learning.next.maxMs." + size + "=" + samples[49] / 1_000_000.0);
     System.out.println("learning.next.warmup." + size + "=5");
-    System.out.println("learning.next.samples." + size + "=40");
+    System.out.println("learning.next.samples." + size + "=50");
   }
 
   private int measure(int size) throws Exception {
@@ -109,8 +115,10 @@ class LearningPerformanceIT {
             """
             explain analyze
             select c.word_id
-            from learning_random_cycle_words c
-            where c.cycle_id = (select cycle_id from learning_random_cycles where owner_id = ?)
+            from learning_study_round_words c
+            where c.round_id = (
+              select round_id from learning_study_rounds
+              where owner_id = ? and mode = 'RANDOM')
               and c.selected_at is null
               and exists (
                 select 1 from words w
@@ -143,8 +151,8 @@ class LearningPerformanceIT {
         """
         insert into words(
             id, owner_id, word, normalized_word, source_language, target_language,
-            created_at, updated_at, version, content_revision)
-        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0)
+            created_at, updated_at, version, content_revision, eligibility_changed_at)
+        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now())
         """,
         words);
     jdbc.batchUpdate(

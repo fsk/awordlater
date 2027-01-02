@@ -28,14 +28,14 @@ class AccountsPremiumDropIT {
     Flyway flyway = flyway(EMPTY, null);
     flyway.migrate();
     flyway.validate();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("29");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("35");
     assertThat(flyway.info().pending()).isEmpty();
     try (Connection connection = EMPTY.createConnection("");
         Statement statement = connection.createStatement()) {
       assertPremiumColumnAbsent(statement);
     }
     flyway.migrate();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("29");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("35");
   }
 
   @Test
@@ -280,7 +280,7 @@ class AccountsPremiumDropIT {
     Flyway latest = flyway(UPGRADE, null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("29");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
     assertThat(latest.info().pending()).isEmpty();
 
     try (Connection connection = UPGRADE.createConnection("");

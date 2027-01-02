@@ -7,6 +7,8 @@ import java.util.UUID;
 import life.awordlater.account.service.AccountLockService;
 import life.awordlater.learning.dto.request.LearnedStateRequest;
 import life.awordlater.learning.metrics.LearningMetrics;
+import life.awordlater.learning.policy.RetentionPolicy;
+import life.awordlater.learning.repository.LearningRetentionRepository;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
@@ -28,6 +30,7 @@ public class LearnedWordService {
   private final LanguagePairService languagePairs;
   private final WordRepository words;
   private final VocabularyQueryService queries;
+  private final LearningRetentionRepository retention;
   private final LearningMetrics metrics;
   private final Clock clock;
 
@@ -37,6 +40,7 @@ public class LearnedWordService {
       LanguagePairService languagePairs,
       WordRepository words,
       VocabularyQueryService queries,
+      LearningRetentionRepository retention,
       LearningMetrics metrics,
       Clock clock) {
     this.accountLocks = accountLocks;
@@ -44,6 +48,7 @@ public class LearnedWordService {
     this.languagePairs = languagePairs;
     this.words = words;
     this.queries = queries;
+    this.retention = retention;
     this.metrics = metrics;
     this.clock = clock;
   }
@@ -64,12 +69,20 @@ public class LearnedWordService {
     if (Boolean.TRUE.equals(request.learned())) {
       if (!word.learned()) {
         word.markLearned(now);
-        word.recordContentChange();
+        retention.upsert(
+            word.getId(),
+            account.id(),
+            0,
+            RetentionPolicy.firstCheckAt(now, account.zone()),
+            null,
+            RetentionPolicy.ALGORITHM_VERSION,
+            true,
+            now);
         metrics.learnedMarked();
       }
     } else if (word.learned()) {
-      word.reactivate();
-      word.recordContentChange();
+      word.reactivate(now);
+      retention.deactivate(word.getId(), now);
       metrics.learnedReactivated();
     }
     words.saveAndFlush(word);

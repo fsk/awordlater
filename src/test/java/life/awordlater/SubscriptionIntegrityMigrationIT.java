@@ -122,7 +122,7 @@ class SubscriptionIntegrityMigrationIT {
     Flyway latest = flyway(null);
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("29");
+    assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
 
     try (Connection connection = POSTGRES.createConnection("");
         Statement statement = connection.createStatement()) {
@@ -268,7 +268,7 @@ class SubscriptionIntegrityMigrationIT {
     Flyway repaired = flyway(null);
     repaired.migrate();
     repaired.validate();
-    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("29");
+    assertThat(repaired.info().current().getVersion().getVersion()).isEqualTo("35");
     assertThat(repaired.info().pending()).isEmpty();
   }
 

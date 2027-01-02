@@ -57,7 +57,7 @@ public class RecycleBinService {
     if (!languagePairs.accessible(account.id(), membership, entity)) {
       throw new BusinessException(ErrorCode.LANGUAGE_PAIR_REJECTED);
     }
-    entity.restore();
+    entity.restore(now);
     words.save(entity);
     return queries.toResponses(List.of(entity)).getFirst();
   }

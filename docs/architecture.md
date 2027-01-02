@@ -42,8 +42,10 @@ erDiagram
     accounts ||--o{ learning_interactions : studies
     accounts ||--o{ learning_history : records
     words ||--o| learning_progress : tracks
-    accounts ||--o| learning_random_cycles : cycles
-    learning_random_cycles ||--o{ learning_random_cycle_words : contains
+    accounts ||--o{ learning_study_rounds : rounds
+    learning_study_rounds ||--o{ learning_study_round_words : contains
+    accounts ||--o| learning_selection_state : selects
+    words ||--o| learning_retention : retains
     words ||--o{ learning_objective_days : succeeds
     subscriptions ||--o{ subscription_renewal_requests : renews
     plans ||--o{ plan_events : has
@@ -226,6 +228,12 @@ Fresh databases apply:
 27. `V27__dictionary_current_version_ownership.sql`
 28. `V28__ai_reliability_provenance_and_revision.sql`
 29. `V29__learning_progress_and_flashcards.sql`
+30. `V30__learning_ownership_and_eligibility.sql`
+31. `V31__learning_assessment_replay_and_history.sql`
+32. `V32__durable_spaced_learning_rounds.sql`
+33. `V33__adaptive_learning_selection.sql`
+34. `V34__long_term_memory_retention.sql`
+35. `V35__learning_round_scope_watermark.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`. `V22` drops legacy vocabulary tables only after every remaining word is classified.
 

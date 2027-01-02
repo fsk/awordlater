@@ -1,29 +1,38 @@
 # Learning architecture
 
-Status: IMPLEMENTED for Phase 12 / 12.1. Daily Challenge, notifications, and offline sync remain unimplemented.
+Status: IMPLEMENTED for Phase 12 through 12.6. Daily Challenge, notifications, and offline sync remain unimplemented.
 
 ## Packages
 
-`life.awordlater.learning` owns selection, assessment, progress, history, learned-word updates, and the internal objective recorder. Vocabulary ownership and language access stay in `word`. Membership stays in `EntitlementService`.
+`life.awordlater.learning` owns selection, assessment, progress, history, learned-word updates, retention, and the internal objective recorder. Vocabulary ownership and language access stay in `word`. Membership stays in `EntitlementService`. Pure policies live in `learning.policy` and do not depend on Spring or repositories.
 
 ## Persistence
 
-See V29. Flashcards are derived from `words` and sense tables. Learned state lives on `words.learned_at`.
+See V29 through V35. Flashcards are derived from `words` and sense tables. Learned state lives on `words.learned_at`. Study rounds live in `learning_study_rounds` and `learning_study_round_words`. Adaptive selection state lives in `learning_selection_state`. Premium retention lives in `learning_retention`.
 
-## Random cycle
+## Study rounds
 
-One cycle per account. Eligible words receive a persisted selection key. New eligible words join the current cycle. Recycled, learned, and locked words fail the eligibility join and are not selected. A word already shown in the current cycle stays consumed for that cycle if it later leaves and re-enters eligibility; it becomes selectable again in the next cycle if it is eligible then.
+Each account has one durable round per mode: `RANDOM` and `SPACED_REPETITION`. Delivery consumes a round position. The same `requestId` replays the original interaction. A new `requestId` skips an unassessed card. Skipped cards do not change statistics or schedules and stay consumed while other eligible unshown cards remain. After the round is exhausted, skipped cards may become eligible again. Assessed spaced cards are released so due reviews can return before the remaining new-word pool is exhausted.
 
-## Spaced repetition
+Newly eligible words join the current round when `eligibility_changed_at` is at least the round watermark. Scope changes resynchronize from the epoch watermark.
 
-Algorithm version `1`. See ADR-022.
+## Random selection
 
-Working assumptions:
+Random mode uses the random round only. Learned, recycled, and inaccessible words fail the eligibility join. When at least two eligible words exist, the first card of a new round avoids the previous round's last word. Steady-state next-card selection reads the current round instead of counting the whole vocabulary first.
 
-- OD-002: interval schedule above.
-- OD-003: flashcard Remembered does not count as objective correctness.
-- New words join the current random cycle.
-- Reactivation restores eligibility without deleting history.
+## Adaptive spaced repetition
+
+Scheduling remains algorithm version `1`. Selection is algorithm version `2`. See ADR-022 and ADR-029.
+
+Categories: `FAILED_RETRY`, `DUE_REVIEW`, `NEW_WORD`, `RETENTION_REVIEW`. Future reviews are not selected. Empty categories are skipped. Retention reviews share the due-review budget.
+
+## Retention
+
+Premium learned words receive retention checks. See ADR-030. Free learned words leave the study pool and do not enter retention selection.
+
+## Assessment
+
+Assessment stores an immutable relational snapshot for replay. Content-revision mismatch returns `LEARNING_CONTENT_CHANGED`. A later assessment on the same word returns `LEARNING_INTERACTION_STALE`. Early successful practice preserves `scheduled_kind` and `next_review_at`.
 
 ## Transactions
 
@@ -43,8 +52,4 @@ Next-card, assessment, learned-state, and objective recording lock the account r
 - `PUT /v1/words/{wordId}/learned`
 - `GET /v1/words?learned=true|false`
 
-Next-review timestamps are returned only for Premium membership.
-
-## Query notes
-
-Random pick walks the current cycle by `selection_key` and checks eligibility with a correlated `EXISTS` fenced by `OFFSET 0` so PostgreSQL uses the word primary key instead of a nested-loop join filter. Each next-card request still inserts newly eligible words into the current cycle. Measured prepared-statement count stayed 16 for 100, 1,000, and 10,000 word fixtures.
+Delivered cards and assessments include additive `purpose`: `STANDARD` or `RETENTION`. Next-review timestamps are returned only for Premium membership.

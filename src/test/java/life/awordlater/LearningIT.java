@@ -189,7 +189,7 @@ class LearningIT {
           wordId,
           today.minusDays(day));
     }
-    assertThat(outcomes.recordCorrect(owner.id(), wordId, ZoneOffset.UTC)).isFalse();
+    assertThat(outcomes.recordCorrect(owner.id(), wordId, "TEST", UUID.randomUUID())).isFalse();
     JsonNode progress = http.get("/v1/learning/progress/" + wordId, owner.token(), HttpStatus.OK);
     assertThat(progress.get("learned").asBoolean()).isFalse();
     assertThat(progress.get("learnedSuggested").asBoolean()).isTrue();

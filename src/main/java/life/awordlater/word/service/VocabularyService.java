@@ -52,8 +52,9 @@ public class VocabularyService {
     String display = WordNormalizationPolicy.display(request.word());
     String normalized = WordNormalizationPolicy.normalize(display, source);
     rejectOrPurgeDuplicate(account.id(), normalized, source, target, now);
-    WordEntity entity =
-        words.saveAndFlush(WordEntity.create(account.id(), display, normalized, source, target));
+    WordEntity entity = WordEntity.create(account.id(), display, normalized, source, target);
+    entity.touchEligibility(now);
+    entity = words.saveAndFlush(entity);
     entity.replaceClassification(
         content.normalizedEntryType(request.entryType()), request.sourceDictionaryVersionId());
     words.saveAndFlush(entity);
@@ -92,6 +93,7 @@ public class VocabularyService {
               throwDuplicate(existing);
             });
     entity.replaceIdentity(display, normalized, source, target);
+    entity.touchEligibility(now);
     entity.replaceClassification(content.normalizedEntryType(request.entryType()), null);
     words.saveAndFlush(entity);
     content.updateSenses(entity.getId(), request.meanings());

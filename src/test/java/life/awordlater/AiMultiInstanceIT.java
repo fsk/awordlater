@@ -192,6 +192,98 @@ class AiMultiInstanceIT {
   }
 
   @Test
+  void sameAccountOnTwoInstancesSharesOneGeneration() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    mockAi.setGeneratorLatency(java.time.Duration.ofMillis(200));
+    CountDownLatch started = new CountDownLatch(1);
+    Thread first =
+        Thread.ofVirtual()
+            .start(
+                () -> {
+                  started.countDown();
+                  try {
+                    exchange(
+                        "/v1/ai/dictionary/complete",
+                        Map.of("word", "color", "sourceLanguage", "en", "targetLanguage", "tr"),
+                        owner.token,
+                        HttpStatus.OK);
+                  } catch (Exception exception) {
+                    throw new IllegalStateException(exception);
+                  }
+                });
+    assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      var response =
+          second
+              .getBean(AiDictionaryService.class)
+              .complete(
+                  new AccountPrincipal(owner.id, ZoneOffset.UTC),
+                  new DictionaryCompleteRequest("color", "en", "tr", null, null));
+      first.join(5_000);
+      assertThat(response.status()).isEqualTo("COMPLETED");
+      Integer versions =
+          jdbc.queryForObject("select count(*) from shared_dictionary_versions", Integer.class);
+      assertThat(versions).isEqualTo(1);
+    }
+  }
+
+  @Test
+  void differentLanguagePairsGenerateIndependently() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    exchange(
+        "/v1/ai/dictionary/complete",
+        Map.of("word", "color", "sourceLanguage", "en", "targetLanguage", "tr"),
+        owner.token,
+        HttpStatus.OK);
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      var response =
+          second
+              .getBean(AiDictionaryService.class)
+              .complete(
+                  new AccountPrincipal(owner.id, ZoneOffset.UTC),
+                  new DictionaryCompleteRequest("Haus", "de", "tr", null, null));
+      assertThat(response.status()).isEqualTo("COMPLETED");
+      Integer entries =
+          jdbc.queryForObject("select count(*) from shared_dictionary_entries", Integer.class);
+      assertThat(entries).isEqualTo(2);
+    }
+  }
+
+  @Test
+  void providerFailureOnOneInstanceDoesNotPublishForTheOther() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    mockAi.setGeneratorMode(MockAiControl.Mode.UNAVAILABLE);
+    exchange(
+        "/v1/ai/dictionary/complete",
+        Map.of("word", "book", "sourceLanguage", "en", "targetLanguage", "tr"),
+        owner.token,
+        HttpStatus.SERVICE_UNAVAILABLE);
+    Integer approved =
+        jdbc.queryForObject(
+            "select count(*) from shared_dictionary_entries where status = 'APPROVED'",
+            Integer.class);
+    assertThat(approved).isZero();
+    mockAi.reset();
+    jdbc.update(
+        "update shared_dictionary_generations set lease_until = now() - interval '1 second'");
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      var response =
+          second
+              .getBean(AiDictionaryService.class)
+              .complete(
+                  new AccountPrincipal(owner.id, ZoneOffset.UTC),
+                  new DictionaryCompleteRequest("book", "en", "tr", null, null));
+      assertThat(response.status()).isEqualTo("COMPLETED");
+    }
+    Integer versions =
+        jdbc.queryForObject("select count(*) from shared_dictionary_versions", Integer.class);
+    assertThat(versions).isEqualTo(1);
+  }
+
+  @Test
   void expiredLeaseTakeoverRejectsTheOriginalStaleWorker() throws Exception {
     Account owner = premiumAccount();
     DictionaryKey key = new DictionaryKey("give", "en", "tr");

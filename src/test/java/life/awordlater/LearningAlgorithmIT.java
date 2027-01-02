@@ -156,8 +156,8 @@ class LearningAlgorithmIT {
           """
           insert into words(
               id, owner_id, word, normalized_word, source_language, target_language,
-              created_at, updated_at, version, content_revision)
-          values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0)
+              created_at, updated_at, version, content_revision, eligibility_changed_at)
+          values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now())
           """,
           wordId,
           ownerId,

@@ -42,6 +42,25 @@ class SpacedRepetitionPolicyTest {
             4, now.minusSeconds(60), AssessmentResult.NOT_REMEMBERED, now, ISTANBUL);
     assertThat(schedule.recallLevel()).isZero();
     assertThat(schedule.nextReviewAt()).isEqualTo(now.plusSeconds(600));
+    assertThat(schedule.scheduledKind()).isEqualTo(SpacedRepetitionPolicy.FAILED_RETRY);
+  }
+
+  @Test
+  void earlyRememberedPreservesFailedRetrySchedule() {
+    Instant failedAt = Instant.parse("2026-06-01T10:00:00Z");
+    Instant retryAt = failedAt.plusSeconds(600);
+    Instant early = failedAt.plusSeconds(300);
+    var schedule =
+        SpacedRepetitionPolicy.apply(
+            0,
+            retryAt,
+            SpacedRepetitionPolicy.FAILED_RETRY,
+            AssessmentResult.REMEMBERED,
+            early,
+            ISTANBUL);
+    assertThat(schedule.earlyPractice()).isTrue();
+    assertThat(schedule.nextReviewAt()).isEqualTo(retryAt);
+    assertThat(schedule.scheduledKind()).isEqualTo(SpacedRepetitionPolicy.FAILED_RETRY);
   }
 
   @Test

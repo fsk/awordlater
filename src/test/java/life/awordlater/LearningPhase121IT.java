@@ -225,10 +225,9 @@ class LearningPhase121IT {
     Session owner = register("Europe/Istanbul");
     add(owner, "alpha");
     UUID wordId = wordId(owner, "alpha");
-    assertThat(outcomes.recordCorrect(owner.id, wordId, java.time.ZoneId.of("Europe/Istanbul")))
-        .isTrue();
-    assertThat(outcomes.recordCorrect(owner.id, wordId, java.time.ZoneId.of("Europe/Istanbul")))
-        .isFalse();
+    UUID source = UUID.randomUUID();
+    assertThat(outcomes.recordCorrect(owner.id, wordId, "TEST", source)).isTrue();
+    assertThat(outcomes.recordCorrect(owner.id, wordId, "TEST", source)).isFalse();
     JsonNode one = http.get("/v1/learning/progress/" + wordId, owner.token, HttpStatus.OK);
     assertThat(one.get("learnedSuggested").asBoolean()).isFalse();
     LocalDate today = LocalDate.now(java.time.ZoneId.of("Europe/Istanbul"));

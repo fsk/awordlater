@@ -49,7 +49,11 @@ public final class QuotaFixtures {
   public static void createWord(
       TransactionTemplate transactions, WordRepository words, UUID ownerId) {
     transactions.executeWithoutResult(
-        status -> words.save(WordEntity.create(ownerId, "Eventually", "eventually", "en", "tr")));
+        status -> {
+          var entity = WordEntity.create(ownerId, "Eventually", "eventually", "en", "tr");
+          entity.touchEligibility(java.time.Instant.now());
+          words.save(entity);
+        });
   }
 
   public static void seedUsage(

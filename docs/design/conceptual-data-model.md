@@ -32,9 +32,12 @@ IMPLEMENTED:
 | `learning_progress` | Per-word recall, counters, and next review |
 | `learning_interactions` | Idempotent flashcard delivery and assessment |
 | `learning_history` | Subjective and objective learning outcomes |
-| `learning_random_cycles` | Current account random cycle |
-| `learning_random_cycle_words` | Cycle membership and selection keys |
+| `learning_study_rounds` | Current account round per learning mode |
+| `learning_study_round_words` | Round membership and selection keys |
+| `learning_selection_state` | Durable adaptive selection state |
+| `learning_retention` | Premium retention stage and next check |
 | `learning_objective_days` | Distinct local dates of trusted correct answers |
+| `learning_objective_sources` | Trusted objective outcome identity |
 
 ```mermaid
 erDiagram

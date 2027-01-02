@@ -20,6 +20,9 @@ Mutated production classes:
 - `WordEntity`
 - `SpacedRepetitionPolicy`
 - `LearnedSuggestionPolicy`
+- `RetentionPolicy`
+- `AdaptiveLearningProfilePolicy`
+- `WeightedCategorySelector`
 - `RecycleRetentionPolicy`
 - `DeviceActivationPolicy`
 - `LanguageTagPolicy`
@@ -290,3 +293,29 @@ Official Phase 12.1 run on 2027-01-02 after AI reliability hardening and learnin
 | `AiContentValidationPolicy` | 66 | 64 | 2 | 0 |
 
 The four `AiProviderAccess` survivors are arithmetic and boundary mutants in `validateStartup` lease and reservation duration checks. The two `AiContentValidationPolicy` survivors remain the previous `supported(...)` cases. No production method was excluded to raise the score. No mutation threshold was lowered.
+
+## Phase 12.2–12.6 result
+
+Official run on 2027-01-02 from an isolated source copy after adaptive selection, retention, and the additional policy tests:
+
+| Metric | Result |
+|---|---|
+| Generated mutations | 1,009 |
+| Killed | 955 (95%, including 1 timeout) |
+| Survived | 44 |
+| No coverage | 10 |
+| Timed out | 1 |
+| Runtime errors | 0 |
+| Line coverage of mutated classes | 1,627/1,772 (92%) |
+| Tests examined | 184 |
+| Test strength | 96% |
+
+| Class | Generated | Killed | Survived | No coverage |
+|---|---|---|---|---|
+| `AdaptiveLearningProfilePolicy` | 32 | 32 | 0 | 0 |
+| `WeightedCategorySelector` | 25 | 22 | 3 | 0 |
+| `RetentionPolicy` | 14 | 14 | 0 | 0 |
+| `SpacedRepetitionPolicy` | 15 | 15 | 0 | 0 |
+| `LearnedSuggestionPolicy` | 4 | 4 | 0 | 0 |
+
+The three `WeightedCategorySelector` survivors are equivalent: negating `best == null` still selects the first category because the initial score is `Integer.MIN_VALUE`; changing `<` to `<=` on enum ordinals never distinguishes two categories; returning an empty map from an already empty weight map does not change selection. No production method was excluded to raise the score. No mutation threshold was lowered.

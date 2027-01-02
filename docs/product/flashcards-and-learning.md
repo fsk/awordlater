@@ -2,16 +2,19 @@
 
 ## Current implementation
 
-IMPLEMENTED: backend flashcard selection, assessment, history, learned-word management, Free/Premium random practice, and Premium spaced repetition. See [../design/learning-architecture.md](../design/learning-architecture.md).
+IMPLEMENTED: backend flashcard selection, assessment, history, learned-word management, Free/Premium random practice, Premium adaptive spaced repetition, skipped-card rounds, and Premium retention checks. See [../design/learning-architecture.md](../design/learning-architecture.md).
 
 Daily Challenge scoring is not implemented. Flashcard self-assessment writes learning history and does not increment a challenge counter.
 
 Working assumptions for previously OPEN items:
 
-- OD-002: algorithm version `1` with intervals 1, 3, 7, 14, 30, 60, 90 days. Failed recall resets to level 0 and retries after 10 minutes. Early practice does not advance the level.
+- OD-002: scheduling algorithm version `1` with intervals 1, 3, 7, 14, 30, 60, 90 days. Failed recall resets to level 0 and retries after 10 minutes. Early practice does not advance the level.
 - OD-003: flashcard Remembered does not count toward the five-day suggestion.
-- Newly added eligible words join the current random cycle.
+- Newly added eligible words join the current study round.
 - Reactivating a learned word restores eligibility without deleting history.
+- Users may skip a card. A skip is not remembered or forgotten.
+- Premium selection uses adaptive weights recorded in ADR-029. Thresholds are implementation assumptions.
+- Premium retention uses 30/60/90 local days, then every 90 days. Recurring 90-day checks and Premium resumption are implementation assumptions.
 
 ## Flashcards
 

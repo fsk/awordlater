@@ -167,7 +167,7 @@ class FlywayUpgradeIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("29");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet word =
@@ -211,6 +211,217 @@ class FlywayUpgradeIT {
         }
       }
       assertThat(wordId).isNotNull();
+    } finally {
+      postgres.stop();
+    }
+  }
+
+  @Test
+  void versionTwentyNineLearningStateSurvivesUpgrade() throws Exception {
+    PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17");
+    postgres.start();
+    try {
+      Flyway toTwentyNine =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .target("29")
+              .load();
+      toTwentyNine.migrate();
+      UUID ownerId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+      UUID wordId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+      UUID interactionId = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
+      UUID cycleId = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        statement.executeUpdate(
+            """
+            insert into accounts(
+                id, email, password_hash, time_zone, created_at, updated_at, version)
+            values (
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'learn-upgrade@example.org',
+                'hash',
+                'UTC',
+                timestamptz '2026-01-01 00:00:00+00',
+                timestamptz '2026-01-01 00:00:00+00',
+                0)
+            """);
+        statement.executeUpdate(
+            """
+            insert into words(
+                id, owner_id, word, normalized_word, source_language, target_language,
+                created_at, updated_at, version, content_revision, learned_at)
+            values (
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'abandon',
+                'abandon',
+                'en',
+                'tr',
+                timestamptz '2026-01-01 00:00:00+00',
+                timestamptz '2026-01-01 00:00:00+00',
+                0,
+                1,
+                timestamptz '2026-01-02 00:00:00+00')
+            """);
+        statement.executeUpdate(
+            """
+            insert into word_senses(id, word_id, meaning, position)
+            values (
+                'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'terk etmek',
+                0)
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_progress(
+                word_id, owner_id, recall_level, remembered_count, not_remembered_count,
+                last_studied_at, last_outcome, next_review_at, algorithm_version,
+                created_at, updated_at, version)
+            values (
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                1, 1, 0,
+                timestamptz '2026-01-01 12:00:00+00',
+                'REMEMBERED',
+                timestamptz '2026-01-02 12:00:00+00',
+                '1',
+                timestamptz '2026-01-01 12:00:00+00',
+                timestamptz '2026-01-01 12:00:00+00',
+                0)
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_interactions(
+                id, owner_id, request_id, word_id, mode, delivered_at, assessed_at, assessment)
+            values (
+                'cccccccc-cccc-cccc-cccc-cccccccccccc',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'ffffffff-ffff-ffff-ffff-ffffffffffff',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'RANDOM',
+                timestamptz '2026-01-01 12:00:00+00',
+                timestamptz '2026-01-01 12:01:00+00',
+                'REMEMBERED')
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_history(
+                id, owner_id, word_id, interaction_id, mode, outcome, outcome_source,
+                occurred_at, local_date, content_revision)
+            values (
+                '99999999-9999-9999-9999-999999999999',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'cccccccc-cccc-cccc-cccc-cccccccccccc',
+                'RANDOM',
+                'REMEMBERED',
+                'SELF_ASSESSMENT',
+                timestamptz '2026-01-01 12:01:00+00',
+                date '2026-01-01',
+                1)
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_random_cycles(owner_id, cycle_id, started_at, previous_word_id)
+            values (
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'dddddddd-dddd-dddd-dddd-dddddddddddd',
+                timestamptz '2026-01-01 12:00:00+00',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_random_cycle_words(
+                cycle_id, owner_id, word_id, selection_key, selected_at)
+            values (
+                'dddddddd-dddd-dddd-dddd-dddddddddddd',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                42,
+                timestamptz '2026-01-01 12:00:00+00')
+            """);
+      }
+      Flyway latest =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .load();
+      latest.migrate();
+      latest.validate();
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        try (ResultSet progress =
+            statement.executeQuery(
+                """
+                select remembered_count, scheduled_kind, algorithm_version
+                from learning_progress
+                where word_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+                """)) {
+          assertThat(progress.next()).isTrue();
+          assertThat(progress.getInt("remembered_count")).isEqualTo(1);
+          assertThat(progress.getString("scheduled_kind")).isEqualTo("REVIEW");
+          assertThat(progress.getString("algorithm_version")).isEqualTo("1");
+        }
+        try (ResultSet interaction =
+            statement.executeQuery(
+                """
+                select content_revision, snapshot_remembered_count
+                from learning_interactions
+                where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+                """)) {
+          assertThat(interaction.next()).isTrue();
+          assertThat(interaction.getLong("content_revision")).isEqualTo(1);
+          assertThat(interaction.getObject("snapshot_remembered_count")).isNull();
+        }
+        try (ResultSet history =
+            statement.executeQuery(
+                """
+                select scheduling_algorithm_version
+                from learning_history
+                where id = '99999999-9999-9999-9999-999999999999'
+                """)) {
+          assertThat(history.next()).isTrue();
+          assertThat(history.getString("scheduling_algorithm_version")).isNull();
+        }
+        try (ResultSet round =
+            statement.executeQuery(
+                """
+                select round_id, previous_word_id
+                from learning_study_rounds
+                where owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and mode = 'RANDOM'
+                """)) {
+          assertThat(round.next()).isTrue();
+          assertThat(round.getObject("round_id", UUID.class)).isEqualTo(cycleId);
+        }
+        try (ResultSet retention =
+            statement.executeQuery(
+                """
+                select retention_stage, active
+                from learning_retention
+                where word_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+                """)) {
+          assertThat(retention.next()).isTrue();
+          assertThat(retention.getInt("retention_stage")).isZero();
+          assertThat(retention.getBoolean("active")).isTrue();
+        }
+        try (ResultSet legacy =
+            statement.executeQuery(
+                """
+                select count(*) from information_schema.tables
+                where table_schema = 'public'
+                  and table_name in ('learning_random_cycles', 'learning_random_cycle_words')
+                """)) {
+          assertThat(legacy.next()).isTrue();
+          assertThat(legacy.getInt(1)).isZero();
+        }
+      }
+      assertThat(ownerId).isNotNull();
+      assertThat(wordId).isNotNull();
+      assertThat(interactionId).isNotNull();
     } finally {
       postgres.stop();
     }

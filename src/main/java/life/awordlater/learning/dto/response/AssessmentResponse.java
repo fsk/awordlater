@@ -11,4 +11,5 @@ public record AssessmentResponse(
     int notRememberedCount,
     boolean learned,
     boolean learnedSuggested,
-    Instant nextReviewAt) {}
+    Instant nextReviewAt,
+    String purpose) {}

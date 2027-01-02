@@ -16,4 +16,5 @@ public record FlashcardResponse(
     String targetLanguage,
     String entryType,
     List<SenseResponse> meanings,
-    Instant nextReviewAt) {}
+    Instant nextReviewAt,
+    String purpose) {}

@@ -108,6 +108,31 @@ class LearningRestartIT {
   }
 
   @Test
+  void secondContextContinuesTheSameSpacedRoundWithoutRepeatingASkippedCard() throws Exception {
+    AiHttpSupport.Account owner = http.register();
+    life.awordlater.usage.MembershipFixtures.grantMonthlyPremium(jdbc, owner.id());
+    http.post(
+        "/v1/words", VocabularyFixtures.payload("alpha", "a"), owner.token(), HttpStatus.CREATED);
+    http.post(
+        "/v1/words", VocabularyFixtures.payload("beta", "b"), owner.token(), HttpStatus.CREATED);
+    JsonNode first =
+        http.post(
+            "/v1/learning/flashcards/next",
+            Map.of("requestId", UUID.randomUUID(), "mode", "SPACED_REPETITION"),
+            owner.token(),
+            HttpStatus.OK);
+    try (ConfigurableApplicationContext second = secondInstance()) {
+      FlashcardService flashcards = second.getBean(FlashcardService.class);
+      var next =
+          flashcards.next(
+              new AccountPrincipal(owner.id(), ZoneOffset.UTC),
+              new NextFlashcardRequest(UUID.randomUUID(), "SPACED_REPETITION"));
+      assertThat(next.status()).isEqualTo("DELIVERED");
+      assertThat(next.wordId().toString()).isNotEqualTo(first.get("wordId").asText());
+    }
+  }
+
+  @Test
   void secondContextKeepsRetryRecycleMembershipAndOutstandingInteraction() throws Exception {
     AiHttpSupport.Account owner = http.register();
     http.post(

@@ -46,6 +46,9 @@ public class WordEntity extends VersionedEntity {
   @Column(name = "learned_at")
   private Instant learnedAt;
 
+  @Column(name = "eligibility_changed_at", nullable = false)
+  private Instant eligibilityChangedAt;
+
   public static WordEntity create(
       UUID ownerId,
       String displayWord,
@@ -56,7 +59,12 @@ public class WordEntity extends VersionedEntity {
     entity.ownerId = ownerId;
     entity.contentRevision = 0;
     entity.replaceIdentity(displayWord, normalizedWord, sourceLanguage, targetLanguage);
+    entity.eligibilityChangedAt = Instant.EPOCH;
     return entity;
+  }
+
+  public void touchEligibility(Instant at) {
+    this.eligibilityChangedAt = at;
   }
 
   public void recordContentChange() {
@@ -81,11 +89,17 @@ public class WordEntity extends VersionedEntity {
   public void recycle(Instant deletedAt) {
     if (this.deletedAt == null) {
       this.deletedAt = deletedAt;
+      touchEligibility(deletedAt);
     }
   }
 
   public void restore() {
     this.deletedAt = null;
+  }
+
+  public void restore(Instant at) {
+    this.deletedAt = null;
+    touchEligibility(at);
   }
 
   public boolean recycled() {
@@ -98,9 +112,15 @@ public class WordEntity extends VersionedEntity {
 
   public void markLearned(Instant at) {
     this.learnedAt = at;
+    touchEligibility(at);
   }
 
   public void reactivate() {
     this.learnedAt = null;
+  }
+
+  public void reactivate(Instant at) {
+    this.learnedAt = null;
+    touchEligibility(at);
   }
 }

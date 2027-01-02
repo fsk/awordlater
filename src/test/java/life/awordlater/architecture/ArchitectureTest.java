@@ -375,9 +375,24 @@ class ArchitectureTest {
       noClasses()
           .that()
           .haveSimpleName("SpacedRepetitionPolicy")
+          .or()
+          .haveSimpleName("RetentionPolicy")
+          .or()
+          .haveSimpleName("AdaptiveLearningProfilePolicy")
+          .or()
+          .haveSimpleName("WeightedCategorySelector")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..repository..");
+
+  @ArchTest
+  static final ArchRule learningPoliciesDoNotDependOnSpringOrControllers =
+      noClasses()
+          .that()
+          .resideInAPackage("life.awordlater.learning.policy..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.springframework..", "..controller..", "..repository..");
 
   @ArchTest
   static final ArchRule entitlementResolutionDoesNotDependOnLegacyPremiumSources =

@@ -23,7 +23,7 @@ public class LearningProgressRepository {
         .query(
             """
             select word_id, owner_id, recall_level, remembered_count, not_remembered_count,
-                   last_studied_at, last_outcome, next_review_at, algorithm_version
+                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind
             from learning_progress where word_id = ?
             for update
             """,
@@ -38,7 +38,7 @@ public class LearningProgressRepository {
         .query(
             """
             select word_id, owner_id, recall_level, remembered_count, not_remembered_count,
-                   last_studied_at, last_outcome, next_review_at, algorithm_version
+                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind
             from learning_progress where word_id = ? and owner_id = ?
             """,
             this::map,
@@ -58,14 +58,15 @@ public class LearningProgressRepository {
       String outcome,
       Instant nextReviewAt,
       String algorithmVersion,
+      String scheduledKind,
       Instant now) {
     jdbc.update(
         """
         insert into learning_progress(
             word_id, owner_id, recall_level, remembered_count, not_remembered_count,
-            last_studied_at, last_outcome, next_review_at, algorithm_version,
+            last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind,
             created_at, updated_at, version)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
         on conflict (word_id) do update set
             recall_level = excluded.recall_level,
             remembered_count = excluded.remembered_count,
@@ -74,6 +75,7 @@ public class LearningProgressRepository {
             last_outcome = excluded.last_outcome,
             next_review_at = excluded.next_review_at,
             algorithm_version = excluded.algorithm_version,
+            scheduled_kind = excluded.scheduled_kind,
             updated_at = excluded.updated_at,
             version = learning_progress.version + 1
         """,
@@ -86,6 +88,7 @@ public class LearningProgressRepository {
         outcome,
         nextReviewAt == null ? null : Timestamp.from(nextReviewAt),
         algorithmVersion,
+        scheduledKind,
         Timestamp.from(now),
         Timestamp.from(now));
   }
@@ -101,12 +104,43 @@ public class LearningProgressRepository {
       Instant occurredAt,
       LocalDate localDate,
       Long contentRevision) {
+    insertHistory(
+        id,
+        ownerId,
+        wordId,
+        interactionId,
+        mode,
+        outcome,
+        source,
+        occurredAt,
+        localDate,
+        contentRevision,
+        null,
+        null,
+        null);
+  }
+
+  public void insertHistory(
+      UUID id,
+      UUID ownerId,
+      UUID wordId,
+      UUID interactionId,
+      String mode,
+      String outcome,
+      String source,
+      Instant occurredAt,
+      LocalDate localDate,
+      Long contentRevision,
+      String schedulingVersion,
+      String selectionVersion,
+      String retentionVersion) {
     jdbc.update(
         """
         insert into learning_history(
             id, owner_id, word_id, interaction_id, mode, outcome, outcome_source,
-            occurred_at, local_date, content_revision)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            occurred_at, local_date, content_revision, scheduling_algorithm_version,
+            selection_algorithm_version, retention_algorithm_version)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         id,
         ownerId,
@@ -117,7 +151,10 @@ public class LearningProgressRepository {
         source,
         Timestamp.from(occurredAt),
         localDate,
-        contentRevision);
+        contentRevision,
+        schedulingVersion,
+        selectionVersion,
+        retentionVersion);
   }
 
   public List<HistoryRow> history(UUID ownerId, int limit, int offset) {
@@ -213,7 +250,8 @@ public class LearningProgressRepository {
         studied == null ? null : studied.toInstant(),
         rs.getString("last_outcome"),
         next == null ? null : next.toInstant(),
-        rs.getString("algorithm_version"));
+        rs.getString("algorithm_version"),
+        rs.getString("scheduled_kind"));
   }
 
   public record ProgressRow(
@@ -225,7 +263,8 @@ public class LearningProgressRepository {
       Instant lastStudiedAt,
       String lastOutcome,
       Instant nextReviewAt,
-      String algorithmVersion) {}
+      String algorithmVersion,
+      String scheduledKind) {}
 
   public record HistoryRow(
       UUID id,

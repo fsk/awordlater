@@ -16,8 +16,9 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Configurable challenge target | No | Yes | Not implemented |
 | Application restriction limit | 1 | 3 | Not implemented |
 | AI-assisted word completion | No | 50/day | IMPLEMENTED with mock providers in local/test. Real providers are not integrated. |
-| Spaced repetition | No | Yes | IMPLEMENTED: Premium `SPACED_REPETITION` mode |
-| Non-repeating random selection | Yes | Yes | IMPLEMENTED: durable account cycle |
+| Spaced repetition | No | Yes | IMPLEMENTED: Premium adaptive `SPACED_REPETITION` mode |
+| Non-repeating random selection | Yes | Yes | IMPLEMENTED: durable account study round |
+| Long-term retention checks | No | Yes | IMPLEMENTED: Premium learned-word retention schedule |
 | Persistent notifications | No | Yes | Not implemented |
 | Offline learning | No | Yes | Not implemented |
 | Pronunciation | Yes | Yes | Not implemented; native TTS planned |

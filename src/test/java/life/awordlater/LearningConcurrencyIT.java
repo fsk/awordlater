@@ -65,6 +65,33 @@ class LearningConcurrencyIT {
   }
 
   @Test
+  void concurrentSpacedNextCardsStayDistinctWhenVocabularyAllows() throws Exception {
+    concurrentSpaced(3);
+    concurrentSpaced(10);
+    concurrentSpaced(20);
+  }
+
+  private void concurrentSpaced(int workers) throws Exception {
+    AiHttpSupport.Account owner = http.register();
+    addWords(owner, workers);
+    List<JsonNode> results =
+        race(
+            workers,
+            () ->
+                http.post(
+                    "/v1/learning/flashcards/next",
+                    Map.of("requestId", UUID.randomUUID(), "mode", "SPACED_REPETITION"),
+                    owner.token(),
+                    HttpStatus.OK));
+    Set<String> words = new HashSet<>();
+    for (JsonNode result : results) {
+      assertThat(result.get("status").asText()).isEqualTo("DELIVERED");
+      assertThat(words.add(result.get("wordId").asText())).isTrue();
+    }
+    assertThat(words).hasSize(workers);
+  }
+
+  @Test
   void concurrentIdenticalRequestIdsCreateOneInteraction() throws Exception {
     AiHttpSupport.Account owner = http.register();
     addWords(owner, 5);
@@ -597,7 +624,7 @@ class LearningConcurrencyIT {
     raceStatus(
         8,
         () -> {
-          outcomes.recordCorrect(owner.id(), wordId, java.time.ZoneOffset.UTC);
+          outcomes.recordCorrect(owner.id(), wordId, "TEST", UUID.randomUUID());
           return 200;
         });
     Integer days =

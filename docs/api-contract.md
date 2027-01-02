@@ -203,17 +203,21 @@ When the account exceeds its active-device limit, only these routes remain avail
 - Authentication: required
 - Request: `{ requestId, mode }` where `mode` is `RANDOM` or `SPACED_REPETITION`
 - Success: `200` delivered card or documented empty/`NO_DUE` state
+- Delivered cards include additive `purpose`: `STANDARD` or `RETENTION`
 - Free `SPACED_REPETITION`: `403`
 - Same `requestId` and mode replay the original interaction
 - Same `requestId` and different mode: `409`
+- A new `requestId` skips an unassessed card without changing learning statistics
 
 ## POST /v1/learning/flashcards/{interactionId}/assessment
 
 - Authentication: required
 - Request: `{ result }` with `REMEMBERED` or `NOT_REMEMBERED`
-- Success: `200` progress snapshot
-- Replay of the same result is idempotent
+- Success: `200` progress snapshot, including additive `purpose`
+- Replay of the same result returns the original snapshot
 - Contradictory replay: `409`
+- Unassessed card after educational content change: `409`
+- Stale interaction after a later assessment of the same word: `409`
 - Foreign interaction: `404`
 
 ## GET /v1/learning/progress

@@ -83,8 +83,11 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | LRN-001 | Unlimited flashcard practice both tiers | APPROVED | IMPLEMENTED | 12 | `/v1/learning` | `LearningIT` |
 | LRN-002 | Remembered / Did not remember only | APPROVED | IMPLEMENTED | 12 | assessment API | `LearningIT` |
 | LRN-003 | Self-assessment to history, not challenge counter | APPROVED | IMPLEMENTED | 12/13 | history rows; challenge not implemented | `LearningIT` |
-| LRN-004 | Free non-repeating random until pool exhausted | APPROVED | IMPLEMENTED | 12 | random cycle tables | `LearningAlgorithmIT` |
-| LRN-005 | Premium spaced repetition | APPROVED | IMPLEMENTED | 12 | algorithm version 1 | `SpacedRepetitionPolicyTest` |
+| LRN-004 | Free non-repeating random until pool exhausted | APPROVED | IMPLEMENTED | 12 | study round tables | `LearningAlgorithmIT` |
+| LRN-005 | Premium spaced repetition | APPROVED | IMPLEMENTED | 12/12.3 | scheduling version 1, selection version 2 | `SpacedRepetitionPolicyTest` |
+| LRN-014 | Skipped flashcards do not change statistics or schedule | APPROVED | IMPLEMENTED | 12.2 | durable study rounds | `LearningHardeningIT` |
+| LRN-015 | Premium adaptive weighted selection | APPROVED | IMPLEMENTED | 12.3 | `learning_selection_state` | `WeightedCategorySelectorTest` |
+| LRN-016 | Premium long-term retention checks | APPROVED | IMPLEMENTED | 12.4 | `learning_retention` | `LearningRetentionIT` |
 | LRN-006 | Backend owns learning algorithm | APPROVED | IMPLEMENTED | 12 | `SpacedRepetitionPolicy` | Architecture review |
 | LRN-007 | Manual learned mark | APPROVED | IMPLEMENTED | 12 | `words.learned_at` | `LearningIT` |
 | LRN-008 | Suggest learned after 5 distinct local correct days | APPROVED | IMPLEMENTED | 12 | `learning_objective_days` | `LearningIT` |

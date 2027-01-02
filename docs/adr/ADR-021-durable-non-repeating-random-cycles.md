@@ -8,7 +8,7 @@ Free and Premium flashcard practice requires non-repeating random selection. A w
 
 ## Decision
 
-Each account has one current random cycle in `learning_random_cycles`. Eligible words are inserted into `learning_random_cycle_words` with a persisted `selection_key`. The next card is the unselected eligible row with the lowest key. Newly added eligible words join the current cycle through `INSERT ... ON CONFLICT DO NOTHING`. Exhaustion starts a new cycle and deletes the previous cycle rows. When at least two eligible words exist, the first card of a new cycle avoids the previous cycle's last word.
+Each account has one current random round in `learning_study_rounds`. Eligible words are inserted into `learning_study_round_words` with a persisted `selection_key`. V32 migrated the V29 random-cycle tables into these shared round tables. The next card is the unselected eligible row with the lowest key. Newly added eligible words join the current cycle through `INSERT ... ON CONFLICT DO NOTHING`. Exhaustion starts a new cycle and deletes the previous cycle rows. When at least two eligible words exist, the first card of a new cycle avoids the previous cycle's last word.
 
 Eligibility stays in SQL: owned, not recycled, not learned, and language-pair accessible.
 

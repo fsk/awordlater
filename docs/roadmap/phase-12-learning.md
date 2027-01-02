@@ -1,5 +1,7 @@
 # Phase 12 — Flashcards and learning
 
+Phase 12.2 through 12.6 are implemented in the current backend: skipped-card study rounds, adaptive Premium selection, retention checks, assessment snapshots, and ownership integrity. Phase 13 Daily Challenge remains unimplemented.
+
 ## Objective
 
 Make flashcard practice a backend-supported learning loop with history, selection, and learned-word management.
