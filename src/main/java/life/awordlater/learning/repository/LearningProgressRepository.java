@@ -23,7 +23,8 @@ public class LearningProgressRepository {
         .query(
             """
             select word_id, owner_id, recall_level, remembered_count, not_remembered_count,
-                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind
+                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind,
+                   reactivation_pending
             from learning_progress where word_id = ?
             for update
             """,
@@ -38,7 +39,8 @@ public class LearningProgressRepository {
         .query(
             """
             select word_id, owner_id, recall_level, remembered_count, not_remembered_count,
-                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind
+                   last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind,
+                   reactivation_pending
             from learning_progress where word_id = ? and owner_id = ?
             """,
             this::map,
@@ -60,13 +62,41 @@ public class LearningProgressRepository {
       String algorithmVersion,
       String scheduledKind,
       Instant now) {
+    upsert(
+        wordId,
+        ownerId,
+        recallLevel,
+        remembered,
+        notRemembered,
+        studiedAt,
+        outcome,
+        nextReviewAt,
+        algorithmVersion,
+        scheduledKind,
+        false,
+        now);
+  }
+
+  public void upsert(
+      UUID wordId,
+      UUID ownerId,
+      int recallLevel,
+      int remembered,
+      int notRemembered,
+      Instant studiedAt,
+      String outcome,
+      Instant nextReviewAt,
+      String algorithmVersion,
+      String scheduledKind,
+      boolean reactivationPending,
+      Instant now) {
     jdbc.update(
         """
         insert into learning_progress(
             word_id, owner_id, recall_level, remembered_count, not_remembered_count,
             last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind,
-            created_at, updated_at, version)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            reactivation_pending, created_at, updated_at, version)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
         on conflict (word_id) do update set
             recall_level = excluded.recall_level,
             remembered_count = excluded.remembered_count,
@@ -76,6 +106,7 @@ public class LearningProgressRepository {
             next_review_at = excluded.next_review_at,
             algorithm_version = excluded.algorithm_version,
             scheduled_kind = excluded.scheduled_kind,
+            reactivation_pending = excluded.reactivation_pending,
             updated_at = excluded.updated_at,
             version = learning_progress.version + 1
         """,
@@ -84,11 +115,33 @@ public class LearningProgressRepository {
         recallLevel,
         remembered,
         notRemembered,
-        Timestamp.from(studiedAt),
+        studiedAt == null ? null : Timestamp.from(studiedAt),
         outcome,
         nextReviewAt == null ? null : Timestamp.from(nextReviewAt),
         algorithmVersion,
         scheduledKind,
+        reactivationPending,
+        Timestamp.from(now),
+        Timestamp.from(now));
+  }
+
+  public void markReactivation(UUID wordId, UUID ownerId, Instant now) {
+    jdbc.update(
+        """
+        insert into learning_progress(
+            word_id, owner_id, recall_level, remembered_count, not_remembered_count,
+            last_studied_at, last_outcome, next_review_at, algorithm_version, scheduled_kind,
+            reactivation_pending, created_at, updated_at, version)
+        values (?, ?, 0, 0, 0, null, null, null, '1', 'REACTIVATION', true, ?, ?, 0)
+        on conflict (word_id) do update set
+            scheduled_kind = 'REACTIVATION',
+            reactivation_pending = true,
+            next_review_at = null,
+            updated_at = excluded.updated_at,
+            version = learning_progress.version + 1
+        """,
+        wordId,
+        ownerId,
         Timestamp.from(now),
         Timestamp.from(now));
   }
@@ -251,7 +304,8 @@ public class LearningProgressRepository {
         rs.getString("last_outcome"),
         next == null ? null : next.toInstant(),
         rs.getString("algorithm_version"),
-        rs.getString("scheduled_kind"));
+        rs.getString("scheduled_kind"),
+        rs.getBoolean("reactivation_pending"));
   }
 
   public record ProgressRow(
@@ -264,7 +318,8 @@ public class LearningProgressRepository {
       String lastOutcome,
       Instant nextReviewAt,
       String algorithmVersion,
-      String scheduledKind) {}
+      String scheduledKind,
+      boolean reactivationPending) {}
 
   public record HistoryRow(
       UUID id,

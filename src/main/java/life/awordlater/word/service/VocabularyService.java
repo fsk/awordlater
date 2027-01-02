@@ -20,6 +20,7 @@ import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.model.LanguageTagPolicy;
 import life.awordlater.word.model.WordNormalizationPolicy;
 import life.awordlater.word.policy.RecycleRetentionPolicy;
+import life.awordlater.word.repository.WordEligibilityRepository;
 import life.awordlater.word.repository.WordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class VocabularyService {
   private final VocabularyQueryService queries;
   private final VocabularyContentService content;
   private final RecycleBinService recycleBin;
+  private final WordEligibilityRepository eligibility;
   private final Clock clock;
 
   @Transactional
@@ -53,7 +55,7 @@ public class VocabularyService {
     String normalized = WordNormalizationPolicy.normalize(display, source);
     rejectOrPurgeDuplicate(account.id(), normalized, source, target, now);
     WordEntity entity = WordEntity.create(account.id(), display, normalized, source, target);
-    entity.touchEligibility(now);
+    entity.touchEligibility(now, eligibility.bump(account.id()));
     entity = words.saveAndFlush(entity);
     entity.replaceClassification(
         content.normalizedEntryType(request.entryType()), request.sourceDictionaryVersionId());
@@ -92,12 +94,19 @@ public class VocabularyService {
               }
               throwDuplicate(existing);
             });
+    boolean eligibilityChanged =
+        !entity.getSourceLanguage().equals(source) || !entity.getTargetLanguage().equals(target);
+    String before = content.educationalFingerprint(entity);
     entity.replaceIdentity(display, normalized, source, target);
-    entity.touchEligibility(now);
+    if (eligibilityChanged) {
+      entity.touchEligibility(now, eligibility.bump(account.id()));
+    }
     entity.replaceClassification(content.normalizedEntryType(request.entryType()), null);
     words.saveAndFlush(entity);
     content.updateSenses(entity.getId(), request.meanings());
-    entity.recordContentChange();
+    if (!before.equals(content.educationalFingerprint(entity))) {
+      entity.recordContentChange();
+    }
     words.saveAndFlush(entity);
     return queries.toResponses(List.of(entity)).getFirst();
   }

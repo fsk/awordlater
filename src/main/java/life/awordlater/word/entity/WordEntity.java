@@ -49,6 +49,12 @@ public class WordEntity extends VersionedEntity {
   @Column(name = "eligibility_changed_at", nullable = false)
   private Instant eligibilityChangedAt;
 
+  @Column(name = "learning_revision", nullable = false)
+  private long learningRevision;
+
+  @Column(name = "eligibility_revision", nullable = false)
+  private long eligibilityRevision;
+
   public static WordEntity create(
       UUID ownerId,
       String displayWord,
@@ -60,11 +66,22 @@ public class WordEntity extends VersionedEntity {
     entity.contentRevision = 0;
     entity.replaceIdentity(displayWord, normalizedWord, sourceLanguage, targetLanguage);
     entity.eligibilityChangedAt = Instant.EPOCH;
+    entity.learningRevision = 0;
+    entity.eligibilityRevision = 0;
     return entity;
   }
 
   public void touchEligibility(Instant at) {
     this.eligibilityChangedAt = at;
+  }
+
+  public void touchEligibility(Instant at, long revision) {
+    this.eligibilityChangedAt = at;
+    this.eligibilityRevision = revision;
+  }
+
+  public void bumpLearningRevision() {
+    this.learningRevision = this.learningRevision + 1;
   }
 
   public void recordContentChange() {
@@ -90,6 +107,7 @@ public class WordEntity extends VersionedEntity {
     if (this.deletedAt == null) {
       this.deletedAt = deletedAt;
       touchEligibility(deletedAt);
+      bumpLearningRevision();
     }
   }
 
@@ -100,6 +118,7 @@ public class WordEntity extends VersionedEntity {
   public void restore(Instant at) {
     this.deletedAt = null;
     touchEligibility(at);
+    bumpLearningRevision();
   }
 
   public boolean recycled() {
@@ -113,14 +132,17 @@ public class WordEntity extends VersionedEntity {
   public void markLearned(Instant at) {
     this.learnedAt = at;
     touchEligibility(at);
+    bumpLearningRevision();
   }
 
   public void reactivate() {
     this.learnedAt = null;
+    bumpLearningRevision();
   }
 
   public void reactivate(Instant at) {
     this.learnedAt = null;
     touchEligibility(at);
+    bumpLearningRevision();
   }
 }

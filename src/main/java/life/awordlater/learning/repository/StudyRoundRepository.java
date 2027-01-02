@@ -21,7 +21,8 @@ public class StudyRoundRepository {
         .query(
             """
             select round_id, started_at, synced_at, previous_word_id,
-                   scope_premium, scope_selection_required, scope_source_language, scope_target_language
+                   scope_premium, scope_selection_required, scope_source_language, scope_target_language,
+                   synced_eligibility_revision
             from learning_study_rounds
             where owner_id = ? and mode = ?
             for update
@@ -35,7 +36,8 @@ public class StudyRoundRepository {
                     (Boolean) rs.getObject("scope_premium"),
                     (Boolean) rs.getObject("scope_selection_required"),
                     rs.getString("scope_source_language"),
-                    rs.getString("scope_target_language")),
+                    rs.getString("scope_target_language"),
+                    rs.getLong("synced_eligibility_revision")),
             ownerId,
             mode)
         .stream()
@@ -48,15 +50,16 @@ public class StudyRoundRepository {
     jdbc.update(
         """
         insert into learning_study_rounds(
-            owner_id, mode, round_id, started_at, synced_at, previous_word_id)
-        values (?, ?, ?, ?, ?, null)
+            owner_id, mode, round_id, started_at, synced_at, previous_word_id,
+            synced_eligibility_revision)
+        values (?, ?, ?, ?, ?, null, 0)
         """,
         ownerId,
         mode,
         roundId,
         Timestamp.from(now),
         Timestamp.from(Instant.EPOCH));
-    return new RoundRow(roundId, now, Instant.EPOCH, null, null, null, null, null);
+    return new RoundRow(roundId, now, Instant.EPOCH, null, null, null, null, null, 0);
   }
 
   public void markSynced(
@@ -66,7 +69,8 @@ public class StudyRoundRepository {
       boolean premium,
       boolean selectionRequired,
       String source,
-      String target) {
+      String target,
+      long eligibilityRevision) {
     jdbc.update(
         """
         update learning_study_rounds
@@ -74,7 +78,8 @@ public class StudyRoundRepository {
             scope_premium = ?,
             scope_selection_required = ?,
             scope_source_language = ?,
-            scope_target_language = ?
+            scope_target_language = ?,
+            synced_eligibility_revision = ?
         where owner_id = ? and mode = ?
         """,
         Timestamp.from(now),
@@ -82,6 +87,7 @@ public class StudyRoundRepository {
         selectionRequired,
         source,
         target,
+        eligibilityRevision,
         ownerId,
         mode);
   }
@@ -141,5 +147,6 @@ public class StudyRoundRepository {
       Boolean scopePremium,
       Boolean scopeSelectionRequired,
       String scopeSource,
-      String scopeTarget) {}
+      String scopeTarget,
+      long syncedEligibilityRevision) {}
 }

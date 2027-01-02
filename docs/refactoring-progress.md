@@ -74,6 +74,9 @@ The project has never been deployed. Development continues on a clean schema.
 | 12.4 Long-term memory retention | COMPLETED | Premium 30/60/90-day retention checks. |
 | 12.5 Remaining AI reliability | COMPLETED | Cache SQL measurement, monotonic waits, multi-instance and scale checks. |
 | 12.6 Performance, concurrency, durability | COMPLETED | Learning and AI measurement, concurrency, rollback, and security suites. |
+| 12.7 Learning correctness and lifecycle | COMPLETED | R111–R120. Reactivation, learning revision, delivery snapshots, V36–V39. |
+| 12.8 Performance and FlashcardService refactor | COMPLETED | PK eligibility checks, V40 unselected pick index, and orchestration split. |
+| 12.9 Remaining findings and verification | COMPLETED | Remaining Phase 11/12 findings and lifecycle invariants. Phase 13 is not started. |
 
 ## Phase 3.1 review findings
 

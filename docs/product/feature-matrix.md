@@ -23,6 +23,7 @@ Unlimited membership usage does not prohibit reasonable technical safety limits 
 | Offline learning | No | Yes | Not implemented |
 | Pronunciation | Yes | Yes | Not implemented; native TTS planned |
 | Learned word management | Yes | Yes | IMPLEMENTED: `PUT /v1/words/{id}/learned` and `GET /v1/words?learned=` |
+| Manual learned-word reactivation | Yes | Yes | IMPLEMENTED: unlearn requires a later memory check |
 | Recycle bin | Yes | Yes | IMPLEMENTED: 30-day recycle, restore, permanent delete, and scheduled cleanup |
 | Advertisements | No | No | IMPLEMENTED as absence of ads |
 

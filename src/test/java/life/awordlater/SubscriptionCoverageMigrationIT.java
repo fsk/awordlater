@@ -258,7 +258,7 @@ class SubscriptionCoverageMigrationIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("40");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet columns =

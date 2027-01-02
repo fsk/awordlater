@@ -88,6 +88,8 @@ Approval uses APPROVED, PROPOSED, OPEN, DEFERRED, or SUPERSEDED.
 | LRN-014 | Skipped flashcards do not change statistics or schedule | APPROVED | IMPLEMENTED | 12.2 | durable study rounds | `LearningHardeningIT` |
 | LRN-015 | Premium adaptive weighted selection | APPROVED | IMPLEMENTED | 12.3 | `learning_selection_state` | `WeightedCategorySelectorTest` |
 | LRN-016 | Premium long-term retention checks | APPROVED | IMPLEMENTED | 12.4 | `learning_retention` | `LearningRetentionIT` |
+| LRN-017 | Memory-check reactivation of learned words | APPROVED | IMPLEMENTED | 12.7 | `reactivation_pending` | `LearningLifecycleIT` |
+| LRN-018 | Currently selectable round exhaustion | APPROVED | IMPLEMENTED | 12.7 | due/new/retention/reactivation set | `LearningLifecycleIT` |
 | LRN-006 | Backend owns learning algorithm | APPROVED | IMPLEMENTED | 12 | `SpacedRepetitionPolicy` | Architecture review |
 | LRN-007 | Manual learned mark | APPROVED | IMPLEMENTED | 12 | `words.learned_at` | `LearningIT` |
 | LRN-008 | Suggest learned after 5 distinct local correct days | APPROVED | IMPLEMENTED | 12 | `learning_objective_days` | `LearningIT` |

@@ -529,12 +529,21 @@ class LearningHardeningIT {
         """
         insert into words(
             id, owner_id, word, normalized_word, source_language, target_language,
-            created_at, updated_at, version, content_revision, eligibility_changed_at)
-        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now())
+            created_at, updated_at, version, content_revision, eligibility_changed_at,
+            eligibility_revision)
+        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now(), 1)
         """,
         words);
     jdbc.batchUpdate(
         "insert into word_senses(id, word_id, meaning, position) values (?, ?, ?, 0)", senses);
+    jdbc.update(
+        """
+        insert into word_eligibility_state(owner_id, revision)
+        values (?, 1)
+        on conflict (owner_id) do update
+          set revision = word_eligibility_state.revision + 1
+        """,
+        ownerId);
   }
 
   private void insertProgress(UUID ownerId, UUID wordId, String kind, String outcome) {

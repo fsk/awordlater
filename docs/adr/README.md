@@ -44,3 +44,8 @@ ADRs record approved architectural decisions. They do not convert OPEN implement
 | [ADR-032](ADR-032-stale-interaction-and-content-revision.md) | Stale interaction and content revision | APPROVED |
 | [ADR-033](ADR-033-learning-ownership-integrity.md) | Learning ownership integrity | APPROVED |
 | [ADR-034](ADR-034-learning-algorithm-versioning.md) | Learning algorithm versioning | APPROVED |
+| [ADR-035](ADR-035-memory-check-reactivation.md) | Memory-check-based manual reactivation | APPROVED |
+| [ADR-036](ADR-036-learning-lifecycle-revision.md) | Learning lifecycle revision and stale interactions | APPROVED |
+| [ADR-037](ADR-037-currently-selectable-round-exhaustion.md) | Currently selectable round exhaustion | APPROVED |
+| [ADR-038](ADR-038-flashcard-delivery-replay.md) | Flashcard delivery replay semantics | APPROVED |
+| [ADR-039](ADR-039-learning-selection-performance.md) | Learning selection performance strategy | APPROVED |

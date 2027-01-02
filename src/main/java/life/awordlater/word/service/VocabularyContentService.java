@@ -11,6 +11,7 @@ import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.word.dto.request.ExampleRequest;
 import life.awordlater.word.dto.request.SenseRequest;
 import life.awordlater.word.dto.request.SenseUpdateRequest;
+import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.entity.WordExampleEntity;
 import life.awordlater.word.entity.WordLexicalRelationEntity;
 import life.awordlater.word.entity.WordSenseEntity;
@@ -47,6 +48,61 @@ class VocabularyContentService {
           request.targetAntonyms(),
           request.examples());
     }
+  }
+
+  String educationalFingerprint(WordEntity word) {
+    StringBuilder fingerprint = new StringBuilder();
+    fingerprint
+        .append(word.getWord())
+        .append('\n')
+        .append(word.getSourceLanguage())
+        .append('\n')
+        .append(word.getTargetLanguage())
+        .append('\n')
+        .append(word.getEntryType())
+        .append('\n');
+    List<WordSenseEntity> ordered = senses.findByWordIdOrderByPositionAsc(word.getId());
+    List<UUID> senseIds = ordered.stream().map(WordSenseEntity::getId).toList();
+    Map<UUID, List<WordLexicalRelationEntity>> relationsBySense = new HashMap<>();
+    Map<UUID, List<WordExampleEntity>> examplesBySense = new HashMap<>();
+    if (!senseIds.isEmpty()) {
+      for (WordLexicalRelationEntity relation :
+          relations.findBySenseIdInOrderByPositionAsc(senseIds)) {
+        relationsBySense
+            .computeIfAbsent(relation.getSenseId(), ignored -> new java.util.ArrayList<>())
+            .add(relation);
+      }
+      for (WordExampleEntity example : examples.findBySenseIdInOrderByPositionAsc(senseIds)) {
+        examplesBySense
+            .computeIfAbsent(example.getSenseId(), ignored -> new java.util.ArrayList<>())
+            .add(example);
+      }
+    }
+    for (WordSenseEntity sense : ordered) {
+      fingerprint
+          .append(sense.getMeaning())
+          .append('\n')
+          .append(sense.getPartOfSpeech())
+          .append('\n');
+      for (WordLexicalRelationEntity relation :
+          relationsBySense.getOrDefault(sense.getId(), List.of())) {
+        fingerprint
+            .append(relation.getRelationType())
+            .append(':')
+            .append(relation.getLanguageSide())
+            .append(':')
+            .append(relation.getText())
+            .append('\n');
+      }
+      for (WordExampleEntity example : examplesBySense.getOrDefault(sense.getId(), List.of())) {
+        fingerprint
+            .append(example.getSentence())
+            .append(':')
+            .append(example.getTranslation())
+            .append('\n');
+      }
+    }
+    return fingerprint.toString();
   }
 
   void updateSenses(UUID wordId, List<SenseUpdateRequest> requests) {

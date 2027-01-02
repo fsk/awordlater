@@ -32,10 +32,15 @@ class WordEntityTest {
     assertThat(entity.recycled()).isTrue();
     assertThat(entity.getDeletedAt()).isEqualTo(deletedAt);
     assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
+    assertThat(entity.getLearningRevision()).isEqualTo(1L);
+    assertThat(entity.getEligibilityChangedAt()).isEqualTo(deletedAt);
 
-    entity.restore();
+    Instant restoredAt = deletedAt.plusSeconds(20);
+    entity.restore(restoredAt);
     assertThat(entity.recycled()).isFalse();
     assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
+    assertThat(entity.getLearningRevision()).isEqualTo(2L);
+    assertThat(entity.getEligibilityChangedAt()).isEqualTo(restoredAt);
   }
 
   @Test
@@ -60,9 +65,22 @@ class WordEntityTest {
     entity.markLearned(learnedAt);
     assertThat(entity.learned()).isTrue();
     assertThat(entity.getLearnedAt()).isEqualTo(learnedAt);
+    assertThat(entity.getLearningRevision()).isEqualTo(1L);
+    assertThat(entity.getEligibilityChangedAt()).isEqualTo(learnedAt);
 
-    entity.reactivate();
+    Instant reactivatedAt = learnedAt.plusSeconds(30);
+    entity.reactivate(reactivatedAt);
     assertThat(entity.learned()).isFalse();
     assertThat(entity.getNormalizedWord()).isEqualTo("abandon");
+    assertThat(entity.getLearningRevision()).isEqualTo(2L);
+    assertThat(entity.getEligibilityChangedAt()).isEqualTo(reactivatedAt);
+
+    entity.markLearned(reactivatedAt.plusSeconds(5));
+    entity.reactivate();
+    assertThat(entity.learned()).isFalse();
+    assertThat(entity.getLearningRevision()).isEqualTo(4L);
+
+    entity.bumpLearningRevision();
+    assertThat(entity.getLearningRevision()).isEqualTo(5L);
   }
 }

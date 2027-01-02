@@ -8,16 +8,11 @@ import life.awordlater.account.service.AccountLockService;
 import life.awordlater.learning.dto.request.NextFlashcardRequest;
 import life.awordlater.learning.dto.response.FlashcardResponse;
 import life.awordlater.learning.metrics.LearningMetrics;
-import life.awordlater.learning.model.AdaptiveProfile;
 import life.awordlater.learning.model.CardPurpose;
-import life.awordlater.learning.model.LearningCategory;
 import life.awordlater.learning.model.LearningMode;
-import life.awordlater.learning.policy.AdaptiveLearningProfilePolicy;
-import life.awordlater.learning.policy.WeightedCategorySelector;
+import life.awordlater.learning.policy.LearningLifecyclePolicy;
 import life.awordlater.learning.repository.LearningInteractionRepository;
 import life.awordlater.learning.repository.LearningSelectionRepository;
-import life.awordlater.learning.repository.LearningSelectionStateRepository;
-import life.awordlater.learning.repository.StudyRoundRepository;
 import life.awordlater.shared.exception.BusinessException;
 import life.awordlater.shared.exception.ErrorCode;
 import life.awordlater.shared.security.AccountPrincipal;
@@ -29,7 +24,6 @@ import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.repository.WordRepository;
 import life.awordlater.word.service.LanguagePairService;
 import life.awordlater.word.service.VocabularyQueryService;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,11 +34,12 @@ public class FlashcardService {
   private final EntitlementService entitlements;
   private final LanguagePairService languagePairs;
   private final LearningSelectionRepository selection;
-  private final StudyRoundRepository rounds;
   private final LearningInteractionRepository interactions;
-  private final LearningSelectionStateRepository selectionState;
   private final WordRepository words;
   private final VocabularyQueryService queries;
+  private final RandomSelectionService randomSelection;
+  private final SpacedSelectionService spacedSelection;
+  private final StudyRoundService rounds;
   private final LearningMetrics metrics;
   private final Clock clock;
 
@@ -53,22 +48,24 @@ public class FlashcardService {
       EntitlementService entitlements,
       LanguagePairService languagePairs,
       LearningSelectionRepository selection,
-      StudyRoundRepository rounds,
       LearningInteractionRepository interactions,
-      LearningSelectionStateRepository selectionState,
       WordRepository words,
       VocabularyQueryService queries,
+      RandomSelectionService randomSelection,
+      SpacedSelectionService spacedSelection,
+      StudyRoundService rounds,
       LearningMetrics metrics,
       Clock clock) {
     this.accountLocks = accountLocks;
     this.entitlements = entitlements;
     this.languagePairs = languagePairs;
     this.selection = selection;
-    this.rounds = rounds;
     this.interactions = interactions;
-    this.selectionState = selectionState;
     this.words = words;
     this.queries = queries;
+    this.randomSelection = randomSelection;
+    this.spacedSelection = spacedSelection;
+    this.rounds = rounds;
     this.metrics = metrics;
     this.clock = clock;
   }
@@ -96,144 +93,29 @@ public class FlashcardService {
       return empty("LANGUAGE_SELECTION_REQUIRED", mode);
     }
     if (mode == LearningMode.RANDOM) {
-      UUID wordId = selectRandom(account.id(), scope, now);
-      if (wordId == null) {
+      RandomSelectionService.Candidate selected = randomSelection.select(account.id(), scope, now);
+      if (selected == null) {
         return empty(emptyReason(account.id()), mode);
       }
       return persistDelivery(
           account,
           membership,
           request.requestId(),
-          wordId,
+          selected.wordId(),
+          selected.roundId(),
           mode,
           CardPurpose.STANDARD,
           null,
+          now,
           started);
     }
-    return selectSpaced(account, membership, scope, request.requestId(), now, started);
-  }
-
-  private FlashcardResponse selectSpaced(
-      AccountPrincipal account,
-      MembershipSnapshot membership,
-      LanguagePairService.AccessScope scope,
-      UUID requestId,
-      Instant now,
-      long started) {
-    StudyRoundRepository.RoundRow round =
-        syncRound(account.id(), LearningMode.SPACED_REPETITION, scope, true, now);
-    boolean failed =
-        selection.hasFailedRetry(
-            round.roundId(),
-            account.id(),
-            now,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-    boolean review =
-        selection.hasDueReview(
-            round.roundId(),
-            account.id(),
-            now,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-    boolean fresh =
-        selection.hasNewWord(
-            round.roundId(),
-            account.id(),
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-    boolean retention =
-        membership.hasFeature(Feature.SPACED_REPETITION)
-            && selection.hasRetention(
-                round.roundId(),
-                account.id(),
-                now,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage());
-    if (!failed && !review && !fresh && !retention) {
-      if (selection.unselectedSpacedEligible(
-              round.roundId(),
-              account.id(),
-              scope.premium(),
-              scope.selectionRequired(),
-              scope.sourceLanguage(),
-              scope.targetLanguage())
-          == 0) {
-        round = rounds.start(account.id(), LearningMode.SPACED_REPETITION.name(), now);
-        selection.insertEligibleRoundWords(
-            account.id(),
-            round.roundId(),
-            Instant.EPOCH,
-            true,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-        rounds.markSynced(
-            account.id(),
-            LearningMode.SPACED_REPETITION.name(),
-            now,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-        failed =
-            selection.hasFailedRetry(
-                round.roundId(),
-                account.id(),
-                now,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage());
-        review =
-            selection.hasDueReview(
-                round.roundId(),
-                account.id(),
-                now,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage());
-        fresh =
-            selection.hasNewWord(
-                round.roundId(),
-                account.id(),
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage());
-        retention =
-            selection.hasRetention(
-                round.roundId(),
-                account.id(),
-                now,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage());
-      }
-    }
-    if (!failed && !review && !fresh && !retention) {
-      Instant nextReview =
-          selection
-              .earliestNextReview(
-                  account.id(),
-                  scope.premium(),
-                  scope.selectionRequired(),
-                  scope.sourceLanguage(),
-                  scope.targetLanguage())
-              .orElse(null);
+    SpacedSelectionService.Selection selected =
+        spacedSelection.select(account.id(), membership, scope, now);
+    if (!selected.delivered()) {
       metrics.noDue();
       metrics.recordSelection(System.nanoTime() - started);
+      Instant exposed =
+          membership.hasFeature(Feature.SPACED_REPETITION) ? selected.earliestNextReview() : null;
       return new FlashcardResponse(
           "NO_DUE",
           "NO_DUE_CARDS",
@@ -245,236 +127,20 @@ public class FlashcardService {
           null,
           null,
           null,
-          nextReview,
+          exposed,
           CardPurpose.STANDARD.name());
     }
-    var window = selectionState.recentWindow(account.id());
-    int dueReviews =
-        selection.dueReviewCount(
-            account.id(),
-            now,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-    AdaptiveProfile profile =
-        AdaptiveLearningProfilePolicy.select(
-            selection.establishedProgress(account.id()),
-            dueReviews,
-            window.assessments(),
-            window.successes());
-    var stored = selectionState.find(account.id());
-    WeightedCategorySelector.State current =
-        stored
-            .map(LearningSelectionStateRepository.StateRow::state)
-            .orElse(WeightedCategorySelector.State.zero());
-    if (stored.isPresent() && !stored.get().profile().equals(profile.name())) {
-      current = WeightedCategorySelector.State.zero();
-    }
-    var chosen =
-        WeightedCategorySelector.select(
-            current,
-            new WeightedCategorySelector.Availability(failed, review, fresh, retention),
-            AdaptiveLearningProfilePolicy.weights(profile));
-    LearningSelectionRepository.DueWord due =
-        pickCategory(chosen.category(), round, account.id(), scope, now);
-    if (due == null) {
-      throw new BusinessException(ErrorCode.CONFLICT);
-    }
-    selectionState.upsert(
-        account.id(),
-        profile.name(),
-        chosen.state(),
-        window.assessments(),
-        window.successes(),
-        AdaptiveLearningProfilePolicy.SELECTION_VERSION,
-        now);
-    rounds.markSelected(round.roundId(), due.wordId(), now);
-    rounds.rememberPrevious(account.id(), LearningMode.SPACED_REPETITION.name(), due.wordId());
-    CardPurpose purpose =
-        chosen.category() == LearningCategory.RETENTION_REVIEW
-            ? CardPurpose.RETENTION
-            : CardPurpose.STANDARD;
-    metrics.spacedDue();
-    metrics.selected(
-        LearningMode.SPACED_REPETITION.name(), chosen.category().name(), profile.name());
     return persistDelivery(
         account,
         membership,
-        requestId,
-        due.wordId(),
+        request.requestId(),
+        selected.wordId(),
+        selected.roundId(),
         LearningMode.SPACED_REPETITION,
-        purpose,
-        due.nextReviewAt(),
+        selected.purpose(),
+        selected.nextReviewAt(),
+        now,
         started);
-  }
-
-  private LearningSelectionRepository.DueWord pickCategory(
-      LearningCategory category,
-      StudyRoundRepository.RoundRow round,
-      UUID ownerId,
-      LanguagePairService.AccessScope scope,
-      Instant now) {
-    return switch (category) {
-      case FAILED_RETRY ->
-          selection
-              .pickFailed(
-                  round.roundId(),
-                  ownerId,
-                  now,
-                  scope.premium(),
-                  scope.selectionRequired(),
-                  scope.sourceLanguage(),
-                  scope.targetLanguage())
-              .orElse(null);
-      case DUE_REVIEW ->
-          selection
-              .pickDueReview(
-                  round.roundId(),
-                  ownerId,
-                  now,
-                  scope.premium(),
-                  scope.selectionRequired(),
-                  scope.sourceLanguage(),
-                  scope.targetLanguage())
-              .orElse(null);
-      case NEW_WORD ->
-          selection
-              .pickNew(
-                  round.roundId(),
-                  ownerId,
-                  scope.premium(),
-                  scope.selectionRequired(),
-                  scope.sourceLanguage(),
-                  scope.targetLanguage())
-              .orElse(null);
-      case RETENTION_REVIEW ->
-          selection
-              .pickRetention(
-                  round.roundId(),
-                  ownerId,
-                  now,
-                  scope.premium(),
-                  scope.selectionRequired(),
-                  scope.sourceLanguage(),
-                  scope.targetLanguage())
-              .orElse(null);
-    };
-  }
-
-  private UUID selectRandom(UUID ownerId, LanguagePairService.AccessScope scope, Instant now) {
-    StudyRoundRepository.RoundRow round =
-        syncRound(ownerId, LearningMode.RANDOM, scope, false, now);
-    UUID picked = pickRandom(round, ownerId, scope, false);
-    if (picked != null) {
-      return picked;
-    }
-    if (selection.unselectedEligible(
-            round.roundId(),
-            ownerId,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage())
-        > 0) {
-      throw new BusinessException(ErrorCode.CONFLICT);
-    }
-    UUID previous = round.previousWordId();
-    round = rounds.start(ownerId, LearningMode.RANDOM.name(), now);
-    selection.insertEligibleRoundWords(
-        ownerId,
-        round.roundId(),
-        Instant.EPOCH,
-        false,
-        scope.premium(),
-        scope.selectionRequired(),
-        scope.sourceLanguage(),
-        scope.targetLanguage());
-    rounds.rememberPrevious(ownerId, LearningMode.RANDOM.name(), previous);
-    rounds.markSynced(
-        ownerId,
-        LearningMode.RANDOM.name(),
-        now,
-        scope.premium(),
-        scope.selectionRequired(),
-        scope.sourceLanguage(),
-        scope.targetLanguage());
-    round = rounds.find(ownerId, LearningMode.RANDOM.name()).orElseThrow();
-    metrics.cycleCompleted();
-    int remaining =
-        selection.unselectedEligible(
-            round.roundId(),
-            ownerId,
-            scope.premium(),
-            scope.selectionRequired(),
-            scope.sourceLanguage(),
-            scope.targetLanguage());
-    if (remaining == 0) {
-      return null;
-    }
-    return pickRandom(round, ownerId, scope, remaining >= 2 && previous != null);
-  }
-
-  private UUID pickRandom(
-      StudyRoundRepository.RoundRow round,
-      UUID ownerId,
-      LanguagePairService.AccessScope scope,
-      boolean avoidPrevious) {
-    UUID wordId =
-        selection
-            .pickRandom(
-                round.roundId(),
-                ownerId,
-                round.previousWordId(),
-                avoidPrevious,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage())
-            .orElse(null);
-    if (wordId == null) {
-      return null;
-    }
-    rounds.markSelected(round.roundId(), wordId, clock.instant());
-    rounds.rememberPrevious(ownerId, LearningMode.RANDOM.name(), wordId);
-    return wordId;
-  }
-
-  private StudyRoundRepository.RoundRow syncRound(
-      UUID ownerId,
-      LearningMode mode,
-      LanguagePairService.AccessScope scope,
-      boolean includeRetention,
-      Instant now) {
-    StudyRoundRepository.RoundRow round =
-        rounds.find(ownerId, mode.name()).orElseGet(() -> rounds.start(ownerId, mode.name(), now));
-    Instant watermark =
-        rounds.scopeChanged(
-                round,
-                scope.premium(),
-                scope.selectionRequired(),
-                scope.sourceLanguage(),
-                scope.targetLanguage())
-            ? Instant.EPOCH
-            : round.syncedAt();
-    selection.insertEligibleRoundWords(
-        ownerId,
-        round.roundId(),
-        watermark,
-        includeRetention,
-        scope.premium(),
-        scope.selectionRequired(),
-        scope.sourceLanguage(),
-        scope.targetLanguage());
-    rounds.markSynced(
-        ownerId,
-        mode.name(),
-        now,
-        scope.premium(),
-        scope.selectionRequired(),
-        scope.sourceLanguage(),
-        scope.targetLanguage());
-    return rounds.find(ownerId, mode.name()).orElseThrow();
   }
 
   private FlashcardResponse persistDelivery(
@@ -482,34 +148,41 @@ public class FlashcardService {
       MembershipSnapshot membership,
       UUID requestId,
       UUID wordId,
+      UUID roundId,
       LearningMode mode,
       CardPurpose purpose,
       Instant nextReview,
+      Instant now,
       long started) {
     WordEntity word =
         words
             .findByIdAndOwnerId(wordId, account.id())
             .orElseThrow(() -> new BusinessException(ErrorCode.WORD_NOT_FOUND));
     UUID interactionId = UUID.randomUUID();
-    Instant now = clock.instant();
-    try {
-      interactions.insert(
-          interactionId,
-          account.id(),
-          requestId,
-          wordId,
-          mode.name(),
-          now,
-          word.getContentRevision(),
-          purpose.name());
-    } catch (DataIntegrityViolationException exception) {
+    boolean inserted =
+        interactions.insert(
+            interactionId,
+            account.id(),
+            requestId,
+            wordId,
+            mode.name(),
+            now,
+            word.getContentRevision(),
+            purpose.name(),
+            nextReview,
+            word.getLearningRevision());
+    if (!inserted) {
       var existing =
-          interactions.findByRequest(account.id(), requestId).orElseThrow(() -> exception);
+          interactions
+              .findByRequest(account.id(), requestId)
+              .orElseThrow(() -> new BusinessException(ErrorCode.CONFLICT));
       if (!existing.mode().equals(mode.name())) {
         throw new BusinessException(ErrorCode.LEARNING_REQUEST_CONFLICT);
       }
       return replayDelivery(account, membership, existing, mode);
     }
+    rounds.markSelected(roundId, wordId, now);
+    rounds.rememberPrevious(account.id(), mode, wordId);
     if (mode == LearningMode.RANDOM) {
       metrics.selected(mode.name(), "RANDOM", null);
     }
@@ -526,8 +199,9 @@ public class FlashcardService {
         words
             .findByIdAndOwnerId(interaction.wordId(), account.id())
             .orElseThrow(() -> new BusinessException(ErrorCode.WORD_NOT_FOUND));
-    if (interaction.assessment() == null
-        && word.getContentRevision() != interaction.contentRevision()) {
+    if (LearningLifecyclePolicy.unverifiedDelivery(interaction.deliveryVerified())
+        || LearningLifecyclePolicy.contentChanged(
+            interaction.contentRevision(), word.getContentRevision())) {
       throw new BusinessException(ErrorCode.LEARNING_CONTENT_CHANGED);
     }
     return deliver(
@@ -536,7 +210,7 @@ public class FlashcardService {
         interaction.id(),
         word,
         mode,
-        null,
+        interaction.deliveredNextReviewAt(),
         CardPurpose.valueOf(interaction.purpose()));
   }
 

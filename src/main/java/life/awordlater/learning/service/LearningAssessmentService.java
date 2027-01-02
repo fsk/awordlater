@@ -12,6 +12,8 @@ import life.awordlater.learning.model.AssessmentResult;
 import life.awordlater.learning.model.CardPurpose;
 import life.awordlater.learning.policy.AdaptiveLearningProfilePolicy;
 import life.awordlater.learning.policy.LearnedSuggestionPolicy;
+import life.awordlater.learning.policy.LearningLifecyclePolicy;
+import life.awordlater.learning.policy.ReactivationPolicy;
 import life.awordlater.learning.policy.RetentionPolicy;
 import life.awordlater.learning.policy.SpacedRepetitionPolicy;
 import life.awordlater.learning.repository.LearningInteractionRepository;
@@ -25,6 +27,7 @@ import life.awordlater.subscription.model.Feature;
 import life.awordlater.subscription.model.MembershipSnapshot;
 import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.word.entity.WordEntity;
+import life.awordlater.word.repository.WordEligibilityRepository;
 import life.awordlater.word.repository.WordRepository;
 import life.awordlater.word.service.LanguagePairService;
 import org.springframework.stereotype.Service;
@@ -41,6 +44,7 @@ public class LearningAssessmentService {
   private final LearningRetentionRepository retention;
   private final StudyRoundRepository rounds;
   private final WordRepository words;
+  private final WordEligibilityRepository eligibility;
   private final LearningMetrics metrics;
   private final Clock clock;
 
@@ -53,6 +57,7 @@ public class LearningAssessmentService {
       LearningRetentionRepository retention,
       StudyRoundRepository rounds,
       WordRepository words,
+      WordEligibilityRepository eligibility,
       LearningMetrics metrics,
       Clock clock) {
     this.accountLocks = accountLocks;
@@ -63,6 +68,7 @@ public class LearningAssessmentService {
     this.retention = retention;
     this.rounds = rounds;
     this.words = words;
+    this.eligibility = eligibility;
     this.metrics = metrics;
     this.clock = clock;
   }
@@ -92,12 +98,16 @@ public class LearningAssessmentService {
       metrics.assessmentReplayed();
       return replaySnapshot(membership, interaction, result);
     }
-    if (word.getContentRevision() != interaction.contentRevision()) {
+    if (LearningLifecyclePolicy.unverifiedDelivery(interaction.deliveryVerified())
+        || LearningLifecyclePolicy.contentChanged(
+            interaction.contentRevision(), word.getContentRevision())) {
       metrics.staleRejected();
       throw new BusinessException(ErrorCode.LEARNING_CONTENT_CHANGED);
     }
-    if (interactions.laterAssessmentExists(
-        account.id(), word.getId(), interaction.deliveredAt(), interaction.id())) {
+    if (LearningLifecyclePolicy.learningStateChanged(
+            interaction.learningRevision(), word.getLearningRevision())
+        || interactions.laterAssessmentExists(
+            account.id(), word.getId(), interaction.deliveredAt(), interaction.id())) {
       metrics.staleRejected();
       throw new BusinessException(ErrorCode.LEARNING_INTERACTION_STALE);
     }
@@ -135,6 +145,8 @@ public class LearningAssessmentService {
     Instant next = current.map(LearningProgressRepository.ProgressRow::nextReviewAt).orElse(null);
     String scheduled =
         current.map(LearningProgressRepository.ProgressRow::scheduledKind).orElse(null);
+    boolean reactivation =
+        current.map(LearningProgressRepository.ProgressRow::reactivationPending).orElse(false);
     if (result == AssessmentResult.REMEMBERED) {
       remembered++;
       metrics.remembered();
@@ -143,7 +155,9 @@ public class LearningAssessmentService {
       metrics.notRemembered();
     }
     var schedule =
-        SpacedRepetitionPolicy.apply(level, next, scheduled, result, now, account.zone());
+        reactivation
+            ? ReactivationPolicy.apply(level, result, now, account.zone())
+            : SpacedRepetitionPolicy.apply(level, next, scheduled, result, now, account.zone());
     progress.upsert(
         word.getId(),
         account.id(),
@@ -155,7 +169,10 @@ public class LearningAssessmentService {
         schedule.nextReviewAt(),
         SpacedRepetitionPolicy.ALGORITHM_VERSION,
         schedule.scheduledKind(),
+        false,
         now);
+    word.bumpLearningRevision();
+    words.saveAndFlush(word);
     progress.insertHistory(
         UUID.randomUUID(),
         account.id(),
@@ -220,6 +237,7 @@ public class LearningAssessmentService {
       metrics.retentionFailure();
       var failure = RetentionPolicy.fail(now);
       word.reactivate(now);
+      word.touchEligibility(now, eligibility.bump(account.id()));
       words.saveAndFlush(word);
       retention.deactivate(word.getId(), now);
       progress.upsert(
@@ -233,6 +251,7 @@ public class LearningAssessmentService {
           failure.nextReviewAt(),
           SpacedRepetitionPolicy.ALGORITHM_VERSION,
           SpacedRepetitionPolicy.FAILED_RETRY,
+          false,
           now);
     }
     if (result == AssessmentResult.REMEMBERED) {
@@ -249,7 +268,14 @@ public class LearningAssessmentService {
               .map(LearningProgressRepository.ProgressRow::algorithmVersion)
               .orElse(SpacedRepetitionPolicy.ALGORITHM_VERSION),
           current.map(LearningProgressRepository.ProgressRow::scheduledKind).orElse(null),
+          current.map(LearningProgressRepository.ProgressRow::reactivationPending).orElse(false),
           now);
+      word.bumpLearningRevision();
+      words.saveAndFlush(word);
+    }
+    if (result == AssessmentResult.NOT_REMEMBERED) {
+      word.bumpLearningRevision();
+      words.saveAndFlush(word);
     }
     progress.insertHistory(
         UUID.randomUUID(),

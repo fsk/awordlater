@@ -316,6 +316,99 @@ class AiMultiInstanceIT {
     assertThat(key.normalizedWord()).isEqualTo("give");
   }
 
+  @Test
+  void restartDuringGenerationLetsAnotherInstanceFinish() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    mockAi.setGeneratorLatency(java.time.Duration.ofSeconds(2));
+    try (ConfigurableApplicationContext first = secondInstance()) {
+      MockAiControl firstControl = first.getBean(MockAiControl.class);
+      firstControl.reset();
+      firstControl.setGeneratorLatency(java.time.Duration.ofSeconds(2));
+      Thread worker =
+          Thread.ofVirtual()
+              .start(
+                  () -> {
+                    try {
+                      first
+                          .getBean(AiDictionaryService.class)
+                          .complete(
+                              new AccountPrincipal(owner.id, ZoneOffset.UTC),
+                              new DictionaryCompleteRequest("abandon", "en", "tr", null, null));
+                    } catch (RuntimeException ignored) {
+                      // The first context may close while generation is in flight.
+                    }
+                  });
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+      while (firstControl.generatorInvocations() == 0 && System.nanoTime() < deadline) {
+        Thread.onSpinWait();
+      }
+      assertThat(firstControl.generatorInvocations()).isPositive();
+      first.close();
+      worker.join(3_000);
+    }
+    jdbc.update(
+        "update shared_dictionary_generations set lease_until = now() - interval '1 second'");
+    mockAi.reset();
+    JsonNode recovered =
+        mapper.readTree(
+            exchange(
+                    "/v1/ai/dictionary/complete",
+                    Map.of("word", "abandon", "sourceLanguage", "en", "targetLanguage", "tr"),
+                    owner.token,
+                    HttpStatus.OK)
+                .getBody());
+    assertThat(recovered.get("status").asText()).isEqualTo("COMPLETED");
+    Integer versions =
+        jdbc.queryForObject("select count(*) from shared_dictionary_versions", Integer.class);
+    assertThat(versions).isEqualTo(1);
+  }
+
+  @Test
+  void accountDeletionDuringGenerationDoesNotLeaveOwnerQuota() throws Exception {
+    Account owner = premiumAccount();
+    mockAi.reset();
+    mockAi.setGeneratorLatency(java.time.Duration.ofMillis(400));
+    CountDownLatch started = new CountDownLatch(1);
+    Thread worker =
+        Thread.ofVirtual()
+            .start(
+                () -> {
+                  started.countDown();
+                  try {
+                    exchange(
+                        "/v1/ai/dictionary/complete",
+                        Map.of("word", "gone", "sourceLanguage", "en", "targetLanguage", "tr"),
+                        owner.token,
+                        HttpStatus.OK);
+                  } catch (Exception | AssertionError ignored) {
+                    // Access can disappear after the account row is deleted.
+                  }
+                });
+    assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    while (mockAi.generatorInvocations() == 0 && System.nanoTime() < deadline) {
+      Thread.onSpinWait();
+    }
+    assertThat(mockAi.generatorInvocations()).isPositive();
+    jdbc.update("delete from subscription_renewal_requests where owner_id = ?", owner.id);
+    jdbc.update("delete from subscription_purchase_requests where owner_id = ?", owner.id);
+    jdbc.update("delete from subscription_transactions where owner_id = ?", owner.id);
+    jdbc.update("delete from subscriptions where owner_id = ?", owner.id);
+    jdbc.update("delete from accounts where id = ?", owner.id);
+    worker.join(5_000);
+    Integer usage =
+        jdbc.queryForObject(
+            "select count(*) from ai_usage_daily where owner_id = ?", Integer.class, owner.id);
+    Integer reservations =
+        jdbc.queryForObject(
+            "select count(*) from ai_quota_reservations where owner_id = ?",
+            Integer.class,
+            owner.id);
+    assertThat(usage).isZero();
+    assertThat(reservations).isZero();
+  }
+
   private ConfigurableApplicationContext secondInstance() {
     return new SpringApplicationBuilder(AwordlaterApplication.class)
         .profiles("test")

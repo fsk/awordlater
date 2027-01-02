@@ -64,6 +64,8 @@ class LearningRollbackIT {
     jdbc.execute("drop function if exists words_learned_fail()");
     jdbc.execute("drop trigger if exists learning_objective_fail on learning_objective_days");
     jdbc.execute("drop function if exists learning_objective_fail()");
+    jdbc.execute("drop trigger if exists learning_reactivation_fail on learning_progress");
+    jdbc.execute("drop function if exists learning_reactivation_fail()");
   }
 
   @Test
@@ -247,6 +249,57 @@ class LearningRollbackIT {
             Integer.class,
             wordId);
     assertThat(flagged).isZero();
+  }
+
+  @Test
+  void reactivationFailureRollsBackLearnedRemoval() throws Exception {
+    AiHttpSupport.Account owner = http.register();
+    http.post(
+        "/v1/words", VocabularyFixtures.payload("alpha", "a"), owner.token(), HttpStatus.CREATED);
+    UUID wordId =
+        jdbc.queryForObject("select id from words where owner_id = ?", UUID.class, owner.id());
+    learnedWords.update(
+        new AccountPrincipal(owner.id(), ZoneOffset.UTC), wordId, new LearnedStateRequest(true));
+    jdbc.execute(
+        """
+        create function learning_reactivation_fail() returns trigger as $$
+        begin
+          if new.reactivation_pending = true then
+            raise exception 'forced reactivation failure';
+          end if;
+          return new;
+        end;
+        $$ language plpgsql
+        """);
+    jdbc.execute(
+        """
+        create trigger learning_reactivation_fail
+        before insert or update on learning_progress
+        for each row execute function learning_reactivation_fail()
+        """);
+    assertThatThrownBy(
+            () ->
+                learnedWords.update(
+                    new AccountPrincipal(owner.id(), ZoneOffset.UTC),
+                    wordId,
+                    new LearnedStateRequest(false)))
+        .isInstanceOf(RuntimeException.class);
+    Integer learned =
+        jdbc.queryForObject(
+            "select count(*) from words where id = ? and learned_at is not null",
+            Integer.class,
+            wordId);
+    Integer pending =
+        jdbc.queryForObject(
+            "select count(*) from learning_progress where word_id = ? and reactivation_pending = true",
+            Integer.class,
+            wordId);
+    Boolean retentionActive =
+        jdbc.queryForObject(
+            "select active from learning_retention where word_id = ?", Boolean.class, wordId);
+    assertThat(learned).isEqualTo(1);
+    assertThat(pending).isZero();
+    assertThat(retentionActive).isTrue();
   }
 
   @Test

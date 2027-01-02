@@ -211,13 +211,13 @@ class FlywaySchemaMigrationIT {
   @Test
   void emptyDatabaseAppliesTwentyOneSuccessfulMigrations() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(35);
+    assertThat(applied).hasSize(40);
     assertThat(applied)
         .extracting(info -> info.getVersion().getVersion())
         .containsExactly(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
             "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
-            "31", "32", "33", "34", "35");
+            "31", "32", "33", "34", "35", "36", "37", "38", "39", "40");
     assertThat(applied)
         .extracting(MigrationInfo::getScript)
         .containsExactly(
@@ -255,7 +255,12 @@ class FlywaySchemaMigrationIT {
             "V32__durable_spaced_learning_rounds.sql",
             "V33__adaptive_learning_selection.sql",
             "V34__long_term_memory_retention.sql",
-            "V35__learning_round_scope_watermark.sql");
+            "V35__learning_round_scope_watermark.sql",
+            "V36__learning_lifecycle_and_reactivation.sql",
+            "V37__learning_delivery_snapshot.sql",
+            "V38__learning_history_interaction_integrity.sql",
+            "V39__retention_timezone_correction.sql",
+            "V40__learning_unselected_round_pick.sql");
     assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
   }
 
@@ -349,7 +354,7 @@ class FlywaySchemaMigrationIT {
   void flywayValidationSucceedsAndNoPendingMigrationsRemain() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("35");
+    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("40");
   }
 
   @Test
@@ -365,7 +370,7 @@ class FlywaySchemaMigrationIT {
       Flyway restartedFlyway = restarted.getBean(Flyway.class);
       restartedFlyway.validate();
       assertThat(restartedFlyway.info().pending()).isEmpty();
-      assertThat(restartedFlyway.info().applied()).hasSize(35);
+      assertThat(restartedFlyway.info().applied()).hasSize(40);
     }
   }
 

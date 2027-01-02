@@ -1,20 +1,20 @@
 # Learning architecture
 
-Status: IMPLEMENTED for Phase 12 through 12.6. Daily Challenge, notifications, and offline sync remain unimplemented.
+Status: IMPLEMENTED for Phase 12 through 12.9. Daily Challenge, notifications, and offline sync remain unimplemented.
 
 ## Packages
 
-`life.awordlater.learning` owns selection, assessment, progress, history, learned-word updates, retention, and the internal objective recorder. Vocabulary ownership and language access stay in `word`. Membership stays in `EntitlementService`. Pure policies live in `learning.policy` and do not depend on Spring or repositories.
+`life.awordlater.learning` owns selection, assessment, progress, history, learned-word updates, retention, reactivation, and the internal objective recorder. `FlashcardService` locks the account, resolves membership, replays requests, and delegates selection. `RandomSelectionService`, `SpacedSelectionService`, and `StudyRoundService` own candidate selection and durable rounds. Vocabulary ownership and language access stay in `word`. Membership stays in `EntitlementService`. Pure policies live in `learning.policy` and do not depend on Spring or repositories.
 
 ## Persistence
 
-See V29 through V35. Flashcards are derived from `words` and sense tables. Learned state lives on `words.learned_at`. Study rounds live in `learning_study_rounds` and `learning_study_round_words`. Adaptive selection state lives in `learning_selection_state`. Premium retention lives in `learning_retention`.
+See V29 through V40. Flashcards are derived from `words` and sense tables. Learned state lives on `words.learned_at`. Study rounds live in `learning_study_rounds` and `learning_study_round_words`. Adaptive selection state lives in `learning_selection_state`. Premium retention lives in `learning_retention`. Manual reactivation uses `learning_progress.reactivation_pending`. Learning lifecycle changes increment `words.learning_revision`. Eligibility changes increment `words.eligibility_revision` and `word_eligibility_state.revision`.
 
 ## Study rounds
 
 Each account has one durable round per mode: `RANDOM` and `SPACED_REPETITION`. Delivery consumes a round position. The same `requestId` replays the original interaction. A new `requestId` skips an unassessed card. Skipped cards do not change statistics or schedules and stay consumed while other eligible unshown cards remain. After the round is exhausted, skipped cards may become eligible again. Assessed spaced cards are released so due reviews can return before the remaining new-word pool is exhausted.
 
-Newly eligible words join the current round when `eligibility_changed_at` is at least the round watermark. Scope changes resynchronize from the epoch watermark.
+Currently selectable cards are due failed retries, due ordinary reviews, new words, due retention reviews, and pending reactivation checks. Future reviews do not keep a round open. Newly eligible words join the current round when `eligibility_revision` is greater than the round watermark. Scope changes and new rounds insert every currently eligible word. Repeated `NO_DUE` requests do not rebuild the round.
 
 ## Random selection
 
@@ -32,7 +32,7 @@ Premium learned words receive retention checks. See ADR-030. Free learned words 
 
 ## Assessment
 
-Assessment stores an immutable relational snapshot for replay. Content-revision mismatch returns `LEARNING_CONTENT_CHANGED`. A later assessment on the same word returns `LEARNING_INTERACTION_STALE`. Early successful practice preserves `scheduled_kind` and `next_review_at`.
+Assessment stores an immutable relational snapshot for replay. Content-revision mismatch returns `LEARNING_CONTENT_CHANGED`. A learning-revision mismatch or a later assessment on the same word returns `LEARNING_INTERACTION_STALE`. Early successful practice preserves `scheduled_kind` and `next_review_at`. Delivery replay returns the stored `delivered_next_review_at`. New words and pending reactivation checks return `nextReviewAt` as null.
 
 ## Transactions
 

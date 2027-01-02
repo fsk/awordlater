@@ -348,6 +348,47 @@ class LearningPhase121IT {
     assertThat(interactions).isEqualTo(2);
   }
 
+  @Test
+  void threePremiumDevicesShareOneDurableRound() throws Exception {
+    Session owner = register();
+    MembershipFixtures.grantMonthlyPremium(jdbc, owner.id);
+    add(owner, "alpha");
+    add(owner, "beta");
+    add(owner, "gamma");
+    JsonNode secondLogin =
+        http.post(
+            "/v1/login",
+            DeviceAuthFixtures.login(
+                owner.email, owner.password, UUID.randomUUID().toString(), null),
+            null,
+            HttpStatus.OK);
+    JsonNode thirdLogin =
+        http.post(
+            "/v1/login",
+            DeviceAuthFixtures.login(
+                owner.email, owner.password, UUID.randomUUID().toString(), null),
+            null,
+            HttpStatus.OK);
+    JsonNode first = next(owner, "SPACED_REPETITION");
+    JsonNode second =
+        http.post(
+            "/v1/learning/flashcards/next",
+            Map.of("requestId", UUID.randomUUID(), "mode", "SPACED_REPETITION"),
+            secondLogin.get("token").asText(),
+            HttpStatus.OK);
+    JsonNode third =
+        http.post(
+            "/v1/learning/flashcards/next",
+            Map.of("requestId", UUID.randomUUID(), "mode", "SPACED_REPETITION"),
+            thirdLogin.get("token").asText(),
+            HttpStatus.OK);
+    Set<String> words = new HashSet<>();
+    words.add(first.get("wordId").asText());
+    words.add(second.get("wordId").asText());
+    words.add(third.get("wordId").asText());
+    assertThat(words).hasSize(3);
+  }
+
   private Session register() throws Exception {
     return register("UTC");
   }

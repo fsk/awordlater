@@ -70,32 +70,58 @@ class LearningPerformanceIT {
     System.out.println("learning.next.prepared.1000=" + medium);
     System.out.println("learning.next.prepared.10000=" + large);
     System.out.println("learning.next.prepared.100000=" + heavy);
-    percentiles(100);
-    percentiles(1_000);
-    percentiles(10_000);
+    percentiles(100, "RANDOM");
+    percentiles(1_000, "RANDOM");
+    percentiles(10_000, "RANDOM");
+    percentiles(100_000, "RANDOM");
+    percentiles(100, "SPACED_REPETITION");
+    percentiles(1_000, "SPACED_REPETITION");
+    percentiles(10_000, "SPACED_REPETITION");
+    percentiles(100_000, "SPACED_REPETITION");
   }
 
-  private void percentiles(int size) throws Exception {
+  private void percentiles(int size, String mode) throws Exception {
     AiHttpSupport.Account owner = http.register();
     MembershipFixtures.grantMonthlyPremium(jdbc, owner.id());
     insertWords(owner.id(), size);
     AccountPrincipal principal = new AccountPrincipal(owner.id(), ZoneOffset.UTC);
-    for (int i = 0; i < 5; i++) {
-      flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), "RANDOM"));
+    for (int i = 0; i < 10; i++) {
+      flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), mode));
     }
-    long[] samples = new long[50];
+    long[] samples = new long[100];
+    int failed = 0;
     for (int i = 0; i < samples.length; i++) {
       long started = System.nanoTime();
-      flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), "RANDOM"));
-      samples[i] = System.nanoTime() - started;
+      try {
+        flashcards.next(principal, new NextFlashcardRequest(UUID.randomUUID(), mode));
+        samples[i] = System.nanoTime() - started;
+      } catch (RuntimeException exception) {
+        failed++;
+        samples[i] = Long.MAX_VALUE;
+      }
     }
     java.util.Arrays.sort(samples);
-    System.out.println("learning.next.p50Ms." + size + "=" + samples[24] / 1_000_000.0);
-    System.out.println("learning.next.p95Ms." + size + "=" + samples[47] / 1_000_000.0);
-    System.out.println("learning.next.p99Ms." + size + "=" + samples[49] / 1_000_000.0);
-    System.out.println("learning.next.maxMs." + size + "=" + samples[49] / 1_000_000.0);
-    System.out.println("learning.next.warmup." + size + "=5");
-    System.out.println("learning.next.samples." + size + "=50");
+    String prefix = "learning.next." + mode + ".";
+    System.out.println(prefix + "p50Ms." + size + "=" + samples[49] / 1_000_000.0);
+    System.out.println(prefix + "p95Ms." + size + "=" + samples[94] / 1_000_000.0);
+    System.out.println(prefix + "p99Ms." + size + "=" + samples[98] / 1_000_000.0);
+    System.out.println(prefix + "maxMs." + size + "=" + samples[99] / 1_000_000.0);
+    System.out.println(prefix + "avgMs." + size + "=" + averageMs(samples, failed));
+    System.out.println(prefix + "warmup." + size + "=10");
+    System.out.println(prefix + "samples." + size + "=100");
+    System.out.println(prefix + "failed." + size + "=" + failed);
+  }
+
+  private static double averageMs(long[] samples, int failed) {
+    long sum = 0;
+    int counted = 0;
+    for (long sample : samples) {
+      if (sample != Long.MAX_VALUE) {
+        sum += sample;
+        counted++;
+      }
+    }
+    return counted == 0 ? -1 : (sum / (double) counted) / 1_000_000.0;
   }
 
   private int measure(int size) throws Exception {
@@ -113,7 +139,7 @@ class LearningPerformanceIT {
     List<String> explain =
         jdbc.query(
             """
-            explain analyze
+            explain (analyze, buffers)
             select c.word_id
             from learning_study_round_words c
             where c.round_id = (
@@ -125,9 +151,7 @@ class LearningPerformanceIT {
                 where w.id = c.word_id
                   and w.owner_id = ?
                   and w.deleted_at is null
-                  and w.learned_at is null
-                offset 0
-              )
+                  and w.learned_at is null)
             order by c.selection_key, c.word_id
             limit 1
             """,
@@ -151,12 +175,24 @@ class LearningPerformanceIT {
         """
         insert into words(
             id, owner_id, word, normalized_word, source_language, target_language,
-            created_at, updated_at, version, content_revision, eligibility_changed_at)
-        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now())
+            created_at, updated_at, version, content_revision, eligibility_changed_at,
+            eligibility_revision)
+        values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now(), 1)
         """,
         words);
     jdbc.batchUpdate(
         "insert into word_senses(id, word_id, meaning, position) values (?, ?, ?, 0)", senses);
+    jdbc.update(
+        """
+        insert into word_eligibility_state(owner_id, revision)
+        values (?, 1)
+        on conflict (owner_id) do update
+          set revision = word_eligibility_state.revision + 1
+        """,
+        ownerId);
+    jdbc.execute("analyze words");
+    jdbc.execute("analyze learning_study_round_words");
+    jdbc.execute("analyze learning_study_rounds");
   }
 
   private SqlStatementCapture sql() {

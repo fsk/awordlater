@@ -114,6 +114,8 @@ public class LearningQueryService {
         row.map(LearningProgressRepository.ProgressRow::lastStudiedAt).orElse(null),
         row.map(LearningProgressRepository.ProgressRow::lastOutcome).orElse(null),
         membership.hasFeature(Feature.SPACED_REPETITION)
+                && !row.map(LearningProgressRepository.ProgressRow::reactivationPending)
+                    .orElse(false)
             ? row.map(LearningProgressRepository.ProgressRow::nextReviewAt).orElse(null)
             : null);
   }

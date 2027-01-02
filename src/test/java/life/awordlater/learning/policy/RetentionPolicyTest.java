@@ -58,14 +58,39 @@ class RetentionPolicyTest {
 
   @Test
   void localWallClockSurvivesDst() {
+    assertLocalWallClock("Europe/Istanbul", "2026-03-01T09:00:00Z");
+    assertLocalWallClock("Europe/Berlin", "2026-03-01T09:00:00Z");
+    assertLocalWallClock("America/New_York", "2026-03-01T15:00:00Z");
+    assertLocalWallClock("UTC", "2026-03-01T09:00:00Z");
+    assertLocalWallClock("Asia/Kathmandu", "2026-03-01T09:00:00Z");
+  }
+
+  @Test
+  void springForwardAndFallBackKeepTheLocalClock() {
     ZoneId berlin = ZoneId.of("Europe/Berlin");
-    Instant learned = Instant.parse("2026-03-01T09:00:00Z");
-    Instant due = RetentionPolicy.firstCheckAt(learned, berlin);
-    assertThat(due.atZone(berlin).toLocalTime()).isEqualTo(learned.atZone(berlin).toLocalTime());
-    ZoneId newYork = ZoneId.of("America/New_York");
-    Instant yorkLearned = Instant.parse("2026-03-01T15:00:00Z");
-    Instant yorkDue = RetentionPolicy.firstCheckAt(yorkLearned, newYork);
-    assertThat(yorkDue.atZone(newYork).toLocalTime())
-        .isEqualTo(yorkLearned.atZone(newYork).toLocalTime());
+    Instant beforeSpring = Instant.parse("2026-03-28T09:30:00Z");
+    Instant afterSpring = RetentionPolicy.firstCheckAt(beforeSpring, berlin);
+    assertThat(afterSpring.atZone(berlin).toLocalTime())
+        .isEqualTo(beforeSpring.atZone(berlin).toLocalTime());
+    Instant beforeFall = Instant.parse("2026-10-24T09:30:00Z");
+    Instant afterFall = RetentionPolicy.firstCheckAt(beforeFall, berlin);
+    assertThat(afterFall.atZone(berlin).toLocalTime())
+        .isEqualTo(beforeFall.atZone(berlin).toLocalTime());
+    ZoneId york = ZoneId.of("America/New_York");
+    Instant yorkSpring = Instant.parse("2026-03-07T15:30:00Z");
+    assertThat(RetentionPolicy.firstCheckAt(yorkSpring, york).atZone(york).toLocalTime())
+        .isEqualTo(yorkSpring.atZone(york).toLocalTime());
+    Instant yorkFall = Instant.parse("2026-10-31T14:30:00Z");
+    assertThat(RetentionPolicy.firstCheckAt(yorkFall, york).atZone(york).toLocalTime())
+        .isEqualTo(yorkFall.atZone(york).toLocalTime());
+  }
+
+  private static void assertLocalWallClock(String zoneId, String learnedAt) {
+    ZoneId zone = ZoneId.of(zoneId);
+    Instant learned = Instant.parse(learnedAt);
+    Instant due = RetentionPolicy.firstCheckAt(learned, zone);
+    assertThat(due.atZone(zone).toLocalTime()).isEqualTo(learned.atZone(zone).toLocalTime());
+    assertThat(due.atZone(zone).toLocalDate())
+        .isEqualTo(learned.atZone(zone).toLocalDate().plusDays(30));
   }
 }

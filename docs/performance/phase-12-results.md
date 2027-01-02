@@ -1,4 +1,38 @@
-# Phase 12.2–12.6 measurements
+# Phase 12 measurements
+
+## Phase 12.8 selection measurements
+
+Measured on 2027-01-02 from the isolated source copy `/tmp/awordlater-p129` during `./mvnw -B -ntp clean verify`. Java 21.0.2, PostgreSQL 17 Testcontainers. Dataset: new active Premium vocabulary with one sense per word. Warm-up 10, samples 100. These numbers are local and noisy.
+
+A direct join from round rows to `words` was measured first and rejected. At 10,000 words that plan used a nested-loop join filter, removed 49,981,044 rows, and executed in 6481.624 ms. Steady-state next then took 5480.090 ms.
+
+After the rewrite, the 1,000 / 10,000 / 100,000-word plans use `idx_learning_study_round_words_unselected` and `pk_words`, return one candidate, and stop.
+
+| Vocabulary | Prepared statements | Steady-state next | Pick execution |
+|---:|---:|---:|---:|
+| 100 | 17 | 5.835 ms | 0.083 ms |
+| 1,000 | 17 | 10.910 ms | 0.058 ms |
+| 10,000 | 17 | 11.920 ms | 0.065 ms |
+| 100,000 | 17 | 12.750 ms | 0.107 ms |
+
+| Mode | Vocabulary | p50 ms | p95 ms | p99 ms | max ms | avg ms | failed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| RANDOM | 100 | 7.897 | 22.926 | 55.102 | 97.805 | 11.033 | 0 |
+| RANDOM | 1,000 | 3.951 | 5.759 | 7.594 | 9.120 | 4.176 | 0 |
+| RANDOM | 10,000 | 4.715 | 11.180 | 16.444 | 18.350 | 5.609 | 0 |
+| RANDOM | 100,000 | 4.114 | 11.308 | 19.255 | 20.286 | 4.911 | 0 |
+| SPACED_REPETITION | 100 | 5.684 | 8.345 | 12.697 | 31.614 | 6.321 | 0 |
+| SPACED_REPETITION | 1,000 | 5.501 | 7.399 | 8.759 | 8.960 | 5.672 | 0 |
+| SPACED_REPETITION | 10,000 | 5.505 | 9.181 | 12.563 | 18.373 | 5.935 | 0 |
+| SPACED_REPETITION | 100,000 | 7.545 | 14.878 | 26.777 | 31.728 | 8.512 | 0 |
+
+The 100,000-word random p95 is below 50 ms. The 100,000-word spaced p95 is below 100 ms. The 100-word random p99 is noisier than the larger datasets.
+
+The 100,000-word pick used `idx_learning_study_round_words_unselected` and `pk_words`, 10 shared buffer hits, 2 heap fetches, planning 0.389 ms, and execution 0.107 ms. Account-lock duration was not isolated from the rest of `FlashcardService.next`.
+
+Empty vocabulary, initial round creation, near-exhausted rounds, rollover, continuous additions, reactivation, adaptive evaluation, retention selection, assessment, replay, `NO_DUE`, progress, and history pagination were not given separate percentile loops in this run.
+
+## Phase 12.2–12.6 measurements
 
 Measured on 2027-01-02 from an isolated source copy (`/tmp/awordlater-p12`) with `./mvnw -B -ntp clean verify`. Java 21.0.2, PostgreSQL 17 Testcontainers, mock AI providers. These numbers are local and noisy. They are not production SLOs and did not change production defaults.
 

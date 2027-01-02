@@ -11,68 +11,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LearningSelectionRepository {
 
-  static final String ELIGIBLE =
+  private static final String LANGUAGE_SCOPE =
       """
-      w.owner_id = ?
-        and w.deleted_at is null
-        and w.learned_at is null
-        and (
-          ? = true
-          or (
-            ? = false
-            and (
-              (
-                ?::varchar is not null
-                and w.source_language = ?
-                and w.target_language = ?
-              )
-              or (
-                ?::varchar is null
-                and not exists (
-                  select 1 from words other
-                  where other.owner_id = w.owner_id
-                    and other.deleted_at is null
-                    and (
-                      other.source_language <> w.source_language
-                      or other.target_language <> w.target_language
-                    )
-                )
-              )
-            )
+      and not exists (
+        select 1 from words other
+        where other.owner_id = w.owner_id
+          and other.deleted_at is null
+          and (
+            other.source_language <> w.source_language
+            or other.target_language <> w.target_language
           )
-        )
-      """;
-
-  static final String RETENTION_ELIGIBLE =
-      """
-      w.owner_id = ?
-        and w.deleted_at is null
-        and w.learned_at is not null
-        and (
-          ? = true
-          or (
-            ? = false
-            and (
-              (
-                ?::varchar is not null
-                and w.source_language = ?
-                and w.target_language = ?
-              )
-              or (
-                ?::varchar is null
-                and not exists (
-                  select 1 from words other
-                  where other.owner_id = w.owner_id
-                    and other.deleted_at is null
-                    and (
-                      other.source_language <> w.source_language
-                      or other.target_language <> w.target_language
-                    )
-                )
-              )
-            )
-          )
-        )
+      )
       """;
 
   private final JdbcTemplate jdbc;
@@ -85,7 +34,7 @@ public class LearningSelectionRepository {
       UUID ownerId, boolean premium, boolean selectionRequired, String source, String target) {
     Integer count =
         jdbc.queryForObject(
-            "select count(*) from words w where " + ELIGIBLE,
+            "select count(*) from words w where " + eligible(premium, selectionRequired, source),
             Integer.class,
             eligibilityArgs(ownerId, premium, selectionRequired, source, target));
     return count == null ? 0 : count;
@@ -133,32 +82,51 @@ public class LearningSelectionRepository {
   public void insertEligibleRoundWords(
       UUID ownerId,
       UUID roundId,
-      Instant syncedAt,
+      long syncedRevision,
+      boolean includeAllEligible,
       boolean includeRetention,
       boolean premium,
       boolean selectionRequired,
       String source,
       String target) {
-    insertStandard(ownerId, roundId, syncedAt, premium, selectionRequired, source, target);
+    insertStandard(
+        ownerId,
+        roundId,
+        syncedRevision,
+        includeAllEligible,
+        premium,
+        selectionRequired,
+        source,
+        target);
     if (includeRetention) {
-      insertRetention(ownerId, roundId, syncedAt, premium, selectionRequired, source, target);
+      insertRetention(
+          ownerId,
+          roundId,
+          syncedRevision,
+          includeAllEligible,
+          premium,
+          selectionRequired,
+          source,
+          target);
     }
   }
 
   private void insertStandard(
       UUID ownerId,
       UUID roundId,
-      Instant syncedAt,
+      long syncedRevision,
+      boolean includeAllEligible,
       boolean premium,
       boolean selectionRequired,
       String source,
       String target) {
     Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
-    Object[] args = new Object[4 + eligibility.length];
+    Object[] args = new Object[5 + eligibility.length];
     args[0] = roundId;
     args[1] = ownerId;
     System.arraycopy(eligibility, 0, args, 2, eligibility.length);
-    args[args.length - 2] = Timestamp.from(syncedAt);
+    args[args.length - 3] = includeAllEligible;
+    args[args.length - 2] = syncedRevision;
     args[args.length - 1] = roundId;
     jdbc.update(
         """
@@ -168,9 +136,9 @@ public class LearningSelectionRepository {
         from words w
         where
         """
-            + ELIGIBLE
+            + eligible(premium, selectionRequired, source)
             + """
-              and w.eligibility_changed_at >= ?
+              and (? = true or w.eligibility_revision > ?)
               and not exists (
                 select 1 from learning_study_round_words existing
                 where existing.round_id = ? and existing.word_id = w.id
@@ -183,17 +151,19 @@ public class LearningSelectionRepository {
   private void insertRetention(
       UUID ownerId,
       UUID roundId,
-      Instant syncedAt,
+      long syncedRevision,
+      boolean includeAllEligible,
       boolean premium,
       boolean selectionRequired,
       String source,
       String target) {
     Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
-    Object[] args = new Object[4 + eligibility.length];
+    Object[] args = new Object[5 + eligibility.length];
     args[0] = roundId;
     args[1] = ownerId;
     System.arraycopy(eligibility, 0, args, 2, eligibility.length);
-    args[args.length - 2] = Timestamp.from(syncedAt);
+    args[args.length - 3] = includeAllEligible;
+    args[args.length - 2] = syncedRevision;
     args[args.length - 1] = roundId;
     jdbc.update(
         """
@@ -203,9 +173,9 @@ public class LearningSelectionRepository {
         from words w
         where
         """
-            + RETENTION_ELIGIBLE
+            + retentionEligible(premium, selectionRequired, source)
             + """
-              and w.eligibility_changed_at >= ?
+              and (? = true or w.eligibility_revision > ?)
               and not exists (
                 select 1 from learning_study_round_words existing
                 where existing.round_id = ? and existing.word_id = w.id
@@ -238,18 +208,13 @@ public class LearningSelectionRepository {
             where c.round_id = ?
               and c.selected_at is null
               and (? = false or c.word_id <> ?)
-              and exists (
-                select 1 from words w
-                where w.id = c.word_id
-                  and
+              and
             """
-                + ELIGIBLE
+                + eligibleExists(premium, selectionRequired, source)
                 + """
-                offset 0
-              )
             order by c.selection_key, c.word_id
             limit 1
-            for update of c skip locked
+            for update skip locked
             """,
             (rs, row) -> rs.getObject("word_id", UUID.class),
             args);
@@ -260,49 +225,106 @@ public class LearningSelectionRepository {
     return picked.stream().findFirst();
   }
 
-  public int unselectedSpacedEligible(
+  public int unselectedCurrentlySelectable(
       UUID roundId,
       UUID ownerId,
+      Instant now,
       boolean premium,
       boolean selectionRequired,
       String source,
-      String target) {
+      String target,
+      boolean includeRetention) {
+    int count = 0;
+    if (hasFailedRetry(roundId, ownerId, now, premium, selectionRequired, source, target)) {
+      count++;
+    }
+    if (hasDueReview(roundId, ownerId, now, premium, selectionRequired, source, target)
+        || hasReactivation(roundId, ownerId, premium, selectionRequired, source, target)) {
+      count++;
+    }
+    if (hasNewWord(roundId, ownerId, premium, selectionRequired, source, target)) {
+      count++;
+    }
+    if (includeRetention
+        && hasRetention(roundId, ownerId, now, premium, selectionRequired, source, target)) {
+      count++;
+    }
+    return count;
+  }
+
+  public boolean currentlySelectableAnywhere(
+      UUID ownerId,
+      Instant now,
+      boolean premium,
+      boolean selectionRequired,
+      String source,
+      String target,
+      boolean includeRetention) {
     Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
-    Object[] args = new Object[1 + eligibility.length + eligibility.length];
-    args[0] = roundId;
-    System.arraycopy(eligibility, 0, args, 1, eligibility.length);
-    System.arraycopy(eligibility, 0, args, 1 + eligibility.length, eligibility.length);
-    Integer count =
-        jdbc.queryForObject(
+    Object[] dueArgs = new Object[2 + eligibility.length];
+    dueArgs[0] = ownerId;
+    dueArgs[1] = Timestamp.from(now);
+    System.arraycopy(eligibility, 0, dueArgs, 2, eligibility.length);
+    if (exists(
+        """
+        select exists(
+          select 1
+          from learning_progress p
+          join words w on w.id = p.word_id
+          where p.owner_id = ?
+            and p.reactivation_pending = false
+            and p.next_review_at <= ?
+            and
+        """
+            + eligible(premium, selectionRequired, source)
+            + ")",
+        dueArgs)) {
+      return true;
+    }
+    if (exists(
+        """
+        select exists(
+          select 1
+          from learning_progress p
+          join words w on w.id = p.word_id
+          where p.owner_id = ?
+            and p.reactivation_pending = true
+            and
+        """
+            + eligible(premium, selectionRequired, source)
+            + ")",
+        concat(ownerId, eligibility))) {
+      return true;
+    }
+    if (exists(
+        """
+        select exists(
+          select 1
+          from words w
+          left join learning_progress p on p.word_id = w.id
+          where p.word_id is null
+            and
+        """
+            + eligible(premium, selectionRequired, source)
+            + ")",
+        eligibility)) {
+      return true;
+    }
+    return includeRetention
+        && exists(
             """
-            select count(*)
-            from learning_study_round_words c
-            where c.round_id = ?
-              and c.selected_at is null
-              and (
-                exists (
-                  select 1 from words w
-                  where w.id = c.word_id
-                    and
+            select exists(
+              select 1
+              from learning_retention r
+              join words w on w.id = r.word_id
+              where r.owner_id = ?
+                and r.active = true
+                and r.next_retention_at <= ?
+                and
             """
-                + ELIGIBLE
-                + """
-                  offset 0
-                )
-                or exists (
-                  select 1 from words w
-                  where w.id = c.word_id
-                    and
-            """
-                + RETENTION_ELIGIBLE
-                + """
-                  offset 0
-                )
-              )
-            """,
-            Integer.class,
-            args);
-    return count == null ? 0 : count;
+                + retentionEligible(premium, selectionRequired, source)
+                + ")",
+            dueArgs);
   }
 
   public int unselectedEligible(
@@ -323,15 +345,9 @@ public class LearningSelectionRepository {
             from learning_study_round_words c
             where c.round_id = ?
               and c.selected_at is null
-              and exists (
-                select 1 from words w
-                where w.id = c.word_id
-                  and
+              and
             """
-                + ELIGIBLE
-                + """
-                offset 0
-              )""",
+                + eligibleExists(premium, selectionRequired, source),
             Integer.class,
             args);
     return count == null ? 0 : count;
@@ -351,7 +367,6 @@ public class LearningSelectionRepository {
           select 1
           from learning_study_round_words c
           join learning_progress p on p.word_id = c.word_id
-          join words w on w.id = c.word_id
           where c.round_id = ?
             and c.selected_at is null
             and p.owner_id = ?
@@ -359,7 +374,7 @@ public class LearningSelectionRepository {
             and p.next_review_at <= ?
             and
         """
-            + ELIGIBLE
+            + eligibleExists(premium, selectionRequired, source)
             + ")",
         roundId,
         ownerId,
@@ -384,7 +399,6 @@ public class LearningSelectionRepository {
           select 1
           from learning_study_round_words c
           join learning_progress p on p.word_id = c.word_id
-          join words w on w.id = c.word_id
           where c.round_id = ?
             and c.selected_at is null
             and p.owner_id = ?
@@ -392,7 +406,7 @@ public class LearningSelectionRepository {
             and p.next_review_at <= ?
             and
         """
-            + ELIGIBLE
+            + eligibleExists(premium, selectionRequired, source)
             + ")",
         roundId,
         ownerId,
@@ -401,6 +415,38 @@ public class LearningSelectionRepository {
         selectionRequired,
         source,
         target);
+  }
+
+  public boolean hasReactivation(
+      UUID roundId,
+      UUID ownerId,
+      boolean premium,
+      boolean selectionRequired,
+      String source,
+      String target) {
+    Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
+    Object[] args = new Object[2 + eligibility.length];
+    args[0] = roundId;
+    args[1] = ownerId;
+    System.arraycopy(eligibility, 0, args, 2, eligibility.length);
+    Boolean exists =
+        jdbc.queryForObject(
+            """
+            select exists(
+              select 1
+              from learning_study_round_words c
+              join learning_progress p on p.word_id = c.word_id
+              where c.round_id = ?
+                and c.selected_at is null
+                and p.owner_id = ?
+                and p.reactivation_pending = true
+                and
+            """
+                + eligibleExists(premium, selectionRequired, source)
+                + ")",
+            Boolean.class,
+            args);
+    return Boolean.TRUE.equals(exists);
   }
 
   public boolean hasNewWord(
@@ -420,14 +466,13 @@ public class LearningSelectionRepository {
             select exists(
               select 1
               from learning_study_round_words c
-              join words w on w.id = c.word_id
-              left join learning_progress p on p.word_id = w.id
+              left join learning_progress p on p.word_id = c.word_id
               where c.round_id = ?
                 and c.selected_at is null
                 and p.word_id is null
                 and
             """
-                + ELIGIBLE
+                + eligibleExists(premium, selectionRequired, source)
                 + ")",
             Boolean.class,
             args);
@@ -454,8 +499,7 @@ public class LearningSelectionRepository {
             select exists(
               select 1
               from learning_study_round_words c
-              join words w on w.id = c.word_id
-              join learning_retention r on r.word_id = w.id
+              join learning_retention r on r.word_id = c.word_id
               where c.round_id = ?
                 and c.selected_at is null
                 and r.owner_id = ?
@@ -463,7 +507,7 @@ public class LearningSelectionRepository {
                 and r.next_retention_at <= ?
                 and
             """
-                + RETENTION_ELIGIBLE
+                + retentionEligibleExists(premium, selectionRequired, source)
                 + ")",
             Boolean.class,
             args);
@@ -483,7 +527,6 @@ public class LearningSelectionRepository {
         select p.word_id, p.next_review_at
         from learning_study_round_words c
         join learning_progress p on p.word_id = c.word_id
-        join words w on w.id = c.word_id
         where c.round_id = ?
           and c.selected_at is null
           and p.owner_id = ?
@@ -491,7 +534,7 @@ public class LearningSelectionRepository {
           and p.next_review_at <= ?
           and
         """
-            + ELIGIBLE
+            + eligibleExists(premium, selectionRequired, source)
             + """
             order by p.next_review_at, p.word_id
             limit 1
@@ -515,33 +558,42 @@ public class LearningSelectionRepository {
       boolean selectionRequired,
       String source,
       String target) {
-    return pickDue(
-        """
-        select p.word_id, p.next_review_at
-        from learning_study_round_words c
-        join learning_progress p on p.word_id = c.word_id
-        join words w on w.id = c.word_id
-        where c.round_id = ?
-          and c.selected_at is null
-          and p.owner_id = ?
-          and p.scheduled_kind = 'REVIEW'
-          and p.next_review_at <= ?
-          and
-        """
-            + ELIGIBLE
-            + """
-            order by p.next_review_at, p.word_id
+    Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
+    Object[] args = new Object[4 + eligibility.length];
+    args[0] = roundId;
+    args[1] = ownerId;
+    args[2] = Timestamp.from(now);
+    args[3] = ownerId;
+    System.arraycopy(eligibility, 0, args, 4, eligibility.length);
+    List<DueWord> due =
+        jdbc.query(
+            """
+            select p.word_id,
+                   case when p.reactivation_pending then null else p.next_review_at end as next_review_at
+            from learning_study_round_words c
+            join learning_progress p on p.word_id = c.word_id
+            where c.round_id = ?
+              and c.selected_at is null
+              and p.owner_id = ?
+              and (
+                (p.scheduled_kind = 'REVIEW' and p.next_review_at <= ?)
+                or (p.reactivation_pending = true and p.owner_id = ?)
+              )
+              and
+            """
+                + eligibleExists(premium, selectionRequired, source)
+                + """
+            order by p.next_review_at nulls first, p.word_id
             limit 1
             for update of c skip locked
             """,
-        roundId,
-        ownerId,
-        now,
-        premium,
-        selectionRequired,
-        source,
-        target,
-        "DUE_REVIEW");
+            (rs, row) ->
+                new DueWord(
+                    rs.getObject("word_id", UUID.class),
+                    instant(rs.getTimestamp("next_review_at")),
+                    "DUE_REVIEW"),
+            args);
+    return due.stream().findFirst();
   }
 
   public Optional<DueWord> pickNew(
@@ -558,26 +610,21 @@ public class LearningSelectionRepository {
     List<DueWord> fresh =
         jdbc.query(
             """
-            select w.id as word_id, w.created_at as next_review_at
+            select c.word_id
             from learning_study_round_words c
-            join words w on w.id = c.word_id
-            left join learning_progress p on p.word_id = w.id
+            left join learning_progress p on p.word_id = c.word_id
             where c.round_id = ?
               and c.selected_at is null
               and p.word_id is null
               and
             """
-                + ELIGIBLE
+                + eligibleExists(premium, selectionRequired, source)
                 + """
-            order by c.selection_key, w.id
+            order by c.selection_key, c.word_id
             limit 1
             for update of c skip locked
             """,
-            (rs, row) ->
-                new DueWord(
-                    rs.getObject("word_id", UUID.class),
-                    rs.getTimestamp("next_review_at").toInstant(),
-                    "NEW_WORD"),
+            (rs, row) -> new DueWord(rs.getObject("word_id", UUID.class), null, "NEW_WORD"),
             args);
     return fresh.stream().findFirst();
   }
@@ -599,10 +646,9 @@ public class LearningSelectionRepository {
     List<DueWord> due =
         jdbc.query(
             """
-            select w.id as word_id, r.next_retention_at
+            select c.word_id, r.next_retention_at
             from learning_study_round_words c
-            join words w on w.id = c.word_id
-            join learning_retention r on r.word_id = w.id
+            join learning_retention r on r.word_id = c.word_id
             where c.round_id = ?
               and c.selected_at is null
               and r.owner_id = ?
@@ -610,16 +656,16 @@ public class LearningSelectionRepository {
               and r.next_retention_at <= ?
               and
             """
-                + RETENTION_ELIGIBLE
+                + retentionEligibleExists(premium, selectionRequired, source)
                 + """
-            order by r.next_retention_at, w.id
+            order by r.next_retention_at, c.word_id
             limit 1
             for update of c skip locked
             """,
             (rs, row) ->
                 new DueWord(
                     rs.getObject("word_id", UUID.class),
-                    rs.getTimestamp("next_retention_at").toInstant(),
+                    instant(rs.getTimestamp("next_retention_at")),
                     "RETENTION_REVIEW"),
             args);
     return due.stream().findFirst();
@@ -638,13 +684,11 @@ public class LearningSelectionRepository {
             from learning_progress p
             join words w on w.id = p.word_id
             where p.owner_id = ?
+              and p.reactivation_pending = false
               and
             """
-                + ELIGIBLE,
-            (rs, row) -> {
-              Timestamp timestamp = rs.getTimestamp("next_review_at");
-              return timestamp == null ? null : timestamp.toInstant();
-            },
+                + eligible(premium, selectionRequired, source),
+            (rs, row) -> instant(rs.getTimestamp("next_review_at")),
             args);
     List<Instant> retention =
         jdbc.query(
@@ -656,11 +700,8 @@ public class LearningSelectionRepository {
               and r.active = true
               and
             """
-                + RETENTION_ELIGIBLE,
-            (rs, row) -> {
-              Timestamp timestamp = rs.getTimestamp("next_review_at");
-              return timestamp == null ? null : timestamp.toInstant();
-            },
+                + retentionEligible(premium, selectionRequired, source),
+            (rs, row) -> instant(rs.getTimestamp("next_review_at")),
             args);
     Instant review = reviews.stream().filter(value -> value != null).findFirst().orElse(null);
     Instant retain = retention.stream().filter(value -> value != null).findFirst().orElse(null);
@@ -680,6 +721,17 @@ public class LearningSelectionRepository {
       boolean selectionRequired,
       String source,
       String target) {
+    return dueCount(ownerId, now, premium, selectionRequired, source, target, true);
+  }
+
+  public int dueCount(
+      UUID ownerId,
+      Instant now,
+      boolean premium,
+      boolean selectionRequired,
+      String source,
+      String target,
+      boolean includeRetention) {
     Object[] eligibility = eligibilityArgs(ownerId, premium, selectionRequired, source, target);
     Object[] dueArgs = new Object[2 + eligibility.length];
     dueArgs[0] = ownerId;
@@ -692,12 +744,26 @@ public class LearningSelectionRepository {
             from learning_progress p
             join words w on w.id = p.word_id
             where p.owner_id = ?
+              and p.reactivation_pending = false
               and p.next_review_at <= ?
               and
             """
-                + ELIGIBLE,
+                + eligible(premium, selectionRequired, source),
             Integer.class,
             dueArgs);
+    Integer reactivation =
+        jdbc.queryForObject(
+            """
+            select count(*)
+            from learning_progress p
+            join words w on w.id = p.word_id
+            where p.owner_id = ?
+              and p.reactivation_pending = true
+              and
+            """
+                + eligible(premium, selectionRequired, source),
+            Integer.class,
+            concat(ownerId, eligibility));
     Integer fresh =
         jdbc.queryForObject(
             """
@@ -707,26 +773,31 @@ public class LearningSelectionRepository {
             where p.word_id is null
               and
             """
-                + ELIGIBLE,
+                + eligible(premium, selectionRequired, source),
             Integer.class,
             eligibility);
-    Integer retention =
-        jdbc.queryForObject(
-            """
-            select count(*)
-            from learning_retention r
-            join words w on w.id = r.word_id
-            where r.owner_id = ?
-              and r.active = true
-              and r.next_retention_at <= ?
-              and
-            """
-                + RETENTION_ELIGIBLE,
-            Integer.class,
-            dueArgs);
+    int retention = 0;
+    if (includeRetention) {
+      Integer dueRetention =
+          jdbc.queryForObject(
+              """
+              select count(*)
+              from learning_retention r
+              join words w on w.id = r.word_id
+              where r.owner_id = ?
+                and r.active = true
+                and r.next_retention_at <= ?
+                and
+              """
+                  + retentionEligible(premium, selectionRequired, source),
+              Integer.class,
+              dueArgs);
+      retention = dueRetention == null ? 0 : dueRetention;
+    }
     return (due == null ? 0 : due)
+        + (reactivation == null ? 0 : reactivation)
         + (fresh == null ? 0 : fresh)
-        + (retention == null ? 0 : retention);
+        + retention;
   }
 
   public int dueReviewCount(
@@ -748,11 +819,13 @@ public class LearningSelectionRepository {
             from learning_progress p
             join words w on w.id = p.word_id
             where p.owner_id = ?
-              and p.scheduled_kind = 'REVIEW'
-              and p.next_review_at <= ?
+              and (
+                (p.scheduled_kind = 'REVIEW' and p.next_review_at <= ?)
+                or p.reactivation_pending = true
+              )
               and
             """
-                + ELIGIBLE,
+                + eligible(premium, selectionRequired, source),
             Integer.class,
             dueArgs);
     Integer retention =
@@ -766,15 +839,64 @@ public class LearningSelectionRepository {
               and r.next_retention_at <= ?
               and
             """
-                + RETENTION_ELIGIBLE,
+                + retentionEligible(premium, selectionRequired, source),
             Integer.class,
             dueArgs);
     return (due == null ? 0 : due) + (retention == null ? 0 : retention);
   }
 
+  static String eligible(boolean premium, boolean selectionRequired, String source) {
+    return access(premium, selectionRequired, source) + " and w.learned_at is null\n";
+  }
+
+  static String retentionEligible(boolean premium, boolean selectionRequired, String source) {
+    return access(premium, selectionRequired, source) + " and w.learned_at is not null\n";
+  }
+
+  static String eligibleExists(boolean premium, boolean selectionRequired, String source) {
+    return "exists (select 1 from words w where w.id = c.word_id and "
+        + eligible(premium, selectionRequired, source)
+        + ")\n";
+  }
+
+  static String retentionEligibleExists(boolean premium, boolean selectionRequired, String source) {
+    return "exists (select 1 from words w where w.id = c.word_id and "
+        + retentionEligible(premium, selectionRequired, source)
+        + ")\n";
+  }
+
   static Object[] eligibilityArgs(
       UUID ownerId, boolean premium, boolean selectionRequired, String source, String target) {
-    return new Object[] {ownerId, premium, selectionRequired, source, source, target, source};
+    if (premium || selectionRequired || source == null) {
+      return new Object[] {ownerId};
+    }
+    return new Object[] {ownerId, source, target};
+  }
+
+  private static String access(boolean premium, boolean selectionRequired, String source) {
+    String base = "w.owner_id = ? and w.deleted_at is null";
+    if (premium) {
+      return base;
+    }
+    if (selectionRequired) {
+      return base + " and false";
+    }
+    if (source != null) {
+      return base + " and w.source_language = ? and w.target_language = ?";
+    }
+    return base + " " + LANGUAGE_SCOPE;
+  }
+
+  private boolean exists(String sql, Object[] args) {
+    Boolean value = jdbc.queryForObject(sql, Boolean.class, args);
+    return Boolean.TRUE.equals(value);
+  }
+
+  private static Object[] concat(UUID ownerId, Object[] eligibility) {
+    Object[] args = new Object[1 + eligibility.length];
+    args[0] = ownerId;
+    System.arraycopy(eligibility, 0, args, 1, eligibility.length);
+    return args;
   }
 
   private boolean existsDue(
@@ -818,10 +940,14 @@ public class LearningSelectionRepository {
             (rs, row) ->
                 new DueWord(
                     rs.getObject("word_id", UUID.class),
-                    rs.getTimestamp("next_review_at").toInstant(),
+                    instant(rs.getTimestamp("next_review_at")),
                     reason),
             args);
     return due.stream().findFirst();
+  }
+
+  private static Instant instant(Timestamp timestamp) {
+    return timestamp == null ? null : timestamp.toInstant();
   }
 
   public record DueWord(UUID wordId, Instant nextReviewAt, String reason) {}

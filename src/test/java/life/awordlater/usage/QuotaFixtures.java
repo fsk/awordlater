@@ -51,7 +51,7 @@ public final class QuotaFixtures {
     transactions.executeWithoutResult(
         status -> {
           var entity = WordEntity.create(ownerId, "Eventually", "eventually", "en", "tr");
-          entity.touchEligibility(java.time.Instant.now());
+          entity.touchEligibility(java.time.Instant.now(), 1L);
           words.save(entity);
         });
   }

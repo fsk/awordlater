@@ -167,7 +167,7 @@ class FlywayUpgradeIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("40");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet word =
@@ -351,7 +351,7 @@ class FlywayUpgradeIT {
               .load();
       latest.migrate();
       latest.validate();
-      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("35");
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("40");
       try (Connection connection = postgres.createConnection("");
           Statement statement = connection.createStatement()) {
         try (ResultSet progress =
@@ -422,6 +422,135 @@ class FlywayUpgradeIT {
       assertThat(ownerId).isNotNull();
       assertThat(wordId).isNotNull();
       assertThat(interactionId).isNotNull();
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement();
+          ResultSet verified =
+              statement.executeQuery(
+                  """
+                  select delivery_verified, learning_revision
+                  from learning_interactions
+                  where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+                  """)) {
+        assertThat(verified.next()).isTrue();
+        assertThat(verified.getBoolean("delivery_verified")).isTrue();
+        assertThat(verified.getLong("learning_revision")).isZero();
+      }
+    } finally {
+      postgres.stop();
+    }
+  }
+
+  @Test
+  void versionThirtyFiveLearningStateSurvivesUpgradeAndCorrectsRetentionTimezone()
+      throws Exception {
+    PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17");
+    postgres.start();
+    try {
+      Flyway toThirtyFive =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .target("35")
+              .load();
+      toThirtyFive.migrate();
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        statement.executeUpdate(
+            """
+            insert into accounts(
+                id, email, password_hash, time_zone, created_at, updated_at, version)
+            values (
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'v35-upgrade@example.org',
+                'hash',
+                'Europe/Istanbul',
+                timestamptz '2026-01-01 00:00:00+00',
+                timestamptz '2026-01-01 00:00:00+00',
+                0)
+            """);
+        statement.executeUpdate(
+            """
+            insert into words(
+                id, owner_id, word, normalized_word, source_language, target_language,
+                created_at, updated_at, version, content_revision, learned_at, eligibility_changed_at)
+            values (
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'abandon',
+                'abandon',
+                'en',
+                'tr',
+                timestamptz '2026-01-01 00:00:00+00',
+                timestamptz '2026-01-01 00:00:00+00',
+                0,
+                1,
+                timestamptz '2026-03-01 09:00:00+00',
+                timestamptz '2026-03-01 09:00:00+00')
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_retention(
+                word_id, owner_id, retention_stage, next_retention_at, last_retention_at,
+                retention_algorithm_version, active, created_at, updated_at, version)
+            values (
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                0,
+                timestamptz '2026-03-01 09:00:00+00' + interval '30 days',
+                null,
+                '1',
+                true,
+                timestamptz '2026-03-01 09:00:00+00',
+                timestamptz '2026-03-01 09:00:00+00',
+                0)
+            """);
+        statement.executeUpdate(
+            """
+            insert into learning_interactions(
+                id, owner_id, request_id, word_id, mode, delivered_at, content_revision, purpose)
+            values (
+                'cccccccc-cccc-cccc-cccc-cccccccccccc',
+                'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                'ffffffff-ffff-ffff-ffff-ffffffffffff',
+                'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                'RANDOM',
+                timestamptz '2026-03-01 10:00:00+00',
+                1,
+                'STANDARD')
+            """);
+      }
+      Flyway latest =
+          Flyway.configure()
+              .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+              .locations("classpath:db/migration")
+              .load();
+      latest.migrate();
+      latest.validate();
+      assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("40");
+      try (Connection connection = postgres.createConnection("");
+          Statement statement = connection.createStatement()) {
+        try (ResultSet retention =
+            statement.executeQuery(
+                """
+                select next_retention_at
+                from learning_retention
+                where word_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+                """)) {
+          assertThat(retention.next()).isTrue();
+          assertThat(retention.getTimestamp("next_retention_at").toInstant())
+              .isEqualTo(java.time.Instant.parse("2026-03-31T09:00:00Z"));
+        }
+        try (ResultSet outstanding =
+            statement.executeQuery(
+                """
+                select delivery_verified
+                from learning_interactions
+                where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+                """)) {
+          assertThat(outstanding.next()).isTrue();
+          assertThat(outstanding.getBoolean("delivery_verified")).isFalse();
+        }
+      }
     } finally {
       postgres.stop();
     }

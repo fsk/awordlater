@@ -234,6 +234,11 @@ Fresh databases apply:
 33. `V33__adaptive_learning_selection.sql`
 34. `V34__long_term_memory_retention.sql`
 35. `V35__learning_round_scope_watermark.sql`
+36. `V36__learning_lifecycle_and_reactivation.sql`
+37. `V37__learning_delivery_snapshot.sql`
+38. `V38__learning_history_interaction_integrity.sql`
+39. `V39__retention_timezone_correction.sql`
+40. `V40__learning_unselected_round_pick.sql`
 
 These files create the current relational schema directly. There is no JSONB, Liquibase, or legacy rename path. `accounts.premium` is removed. Membership is derived from paid coverage through `EntitlementService`. `V22` drops legacy vocabulary tables only after every remaining word is classified.
 

@@ -22,7 +22,8 @@ public class LearningInteractionRepository {
             """
             select id, owner_id, request_id, word_id, mode, delivered_at, assessed_at, assessment,
                    content_revision, purpose, snapshot_remembered_count, snapshot_not_remembered_count,
-                   snapshot_learned, snapshot_learned_suggested, snapshot_next_review_at, snapshot_purpose
+                   snapshot_learned, snapshot_learned_suggested, snapshot_next_review_at, snapshot_purpose,
+                   delivered_next_review_at, learning_revision, delivery_verified
             from learning_interactions
             where owner_id = ? and request_id = ?
             """,
@@ -39,7 +40,8 @@ public class LearningInteractionRepository {
             """
             select id, owner_id, request_id, word_id, mode, delivered_at, assessed_at, assessment,
                    content_revision, purpose, snapshot_remembered_count, snapshot_not_remembered_count,
-                   snapshot_learned, snapshot_learned_suggested, snapshot_next_review_at, snapshot_purpose
+                   snapshot_learned, snapshot_learned_suggested, snapshot_next_review_at, snapshot_purpose,
+                   delivered_next_review_at, learning_revision, delivery_verified
             from learning_interactions
             where owner_id = ? and id = ?
             for update
@@ -51,7 +53,7 @@ public class LearningInteractionRepository {
         .findFirst();
   }
 
-  public void insert(
+  public boolean insert(
       UUID id,
       UUID ownerId,
       UUID requestId,
@@ -59,21 +61,28 @@ public class LearningInteractionRepository {
       String mode,
       Instant deliveredAt,
       long contentRevision,
-      String purpose) {
-    jdbc.update(
-        """
-        insert into learning_interactions(
-            id, owner_id, request_id, word_id, mode, delivered_at, content_revision, purpose)
-        values (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        id,
-        ownerId,
-        requestId,
-        wordId,
-        mode,
-        Timestamp.from(deliveredAt),
-        contentRevision,
-        purpose);
+      String purpose,
+      Instant deliveredNextReviewAt,
+      long learningRevision) {
+    return jdbc.update(
+            """
+            insert into learning_interactions(
+                id, owner_id, request_id, word_id, mode, delivered_at, content_revision, purpose,
+                delivered_next_review_at, learning_revision, delivery_verified)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true)
+            on conflict (owner_id, request_id) do nothing
+            """,
+            id,
+            ownerId,
+            requestId,
+            wordId,
+            mode,
+            Timestamp.from(deliveredAt),
+            contentRevision,
+            purpose,
+            deliveredNextReviewAt == null ? null : Timestamp.from(deliveredNextReviewAt),
+            learningRevision)
+        == 1;
   }
 
   public boolean assess(UUID interactionId, String assessment, Instant assessedAt) {
@@ -148,6 +157,7 @@ public class LearningInteractionRepository {
   private InteractionRow map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
     Timestamp assessed = rs.getTimestamp("assessed_at");
     Timestamp next = rs.getTimestamp("snapshot_next_review_at");
+    Timestamp deliveredNext = rs.getTimestamp("delivered_next_review_at");
     Boolean learned = (Boolean) rs.getObject("snapshot_learned");
     Boolean suggested = (Boolean) rs.getObject("snapshot_learned_suggested");
     Integer remembered = (Integer) rs.getObject("snapshot_remembered_count");
@@ -168,7 +178,10 @@ public class LearningInteractionRepository {
         learned,
         suggested,
         next == null ? null : next.toInstant(),
-        rs.getString("snapshot_purpose"));
+        rs.getString("snapshot_purpose"),
+        deliveredNext == null ? null : deliveredNext.toInstant(),
+        rs.getLong("learning_revision"),
+        rs.getBoolean("delivery_verified"));
   }
 
   public record InteractionRow(
@@ -187,5 +200,8 @@ public class LearningInteractionRepository {
       Boolean snapshotLearned,
       Boolean snapshotLearnedSuggested,
       Instant snapshotNextReviewAt,
-      String snapshotPurpose) {}
+      String snapshotPurpose,
+      Instant deliveredNextReviewAt,
+      long learningRevision,
+      boolean deliveryVerified) {}
 }

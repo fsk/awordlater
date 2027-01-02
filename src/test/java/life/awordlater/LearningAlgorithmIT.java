@@ -156,8 +156,9 @@ class LearningAlgorithmIT {
           """
           insert into words(
               id, owner_id, word, normalized_word, source_language, target_language,
-              created_at, updated_at, version, content_revision, eligibility_changed_at)
-          values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now())
+              created_at, updated_at, version, content_revision, eligibility_changed_at,
+              eligibility_revision)
+          values (?, ?, ?, ?, 'en', 'tr', now(), now(), 0, 0, now(), 1)
           """,
           wordId,
           ownerId,
@@ -169,5 +170,13 @@ class LearningAlgorithmIT {
           wordId,
           "m" + i);
     }
+    jdbc.update(
+        """
+        insert into word_eligibility_state(owner_id, revision)
+        values (?, 1)
+        on conflict (owner_id) do update
+          set revision = word_eligibility_state.revision + 1
+        """,
+        ownerId);
   }
 }

@@ -23,6 +23,8 @@ Mutated production classes:
 - `RetentionPolicy`
 - `AdaptiveLearningProfilePolicy`
 - `WeightedCategorySelector`
+- `ReactivationPolicy`
+- `LearningLifecyclePolicy`
 - `RecycleRetentionPolicy`
 - `DeviceActivationPolicy`
 - `LanguageTagPolicy`
@@ -296,18 +298,18 @@ The four `AiProviderAccess` survivors are arithmetic and boundary mutants in `va
 
 ## Phase 12.2–12.6 result
 
-Official run on 2027-01-02 from an isolated source copy after adaptive selection, retention, and the additional policy tests:
+Official run on 2027-01-02 from an isolated source copy after Phase 12.7–12.9, including `ReactivationPolicy`, `LearningLifecyclePolicy`, and `WordEntity` revision assertions:
 
 | Metric | Result |
 |---|---|
-| Generated mutations | 1,009 |
-| Killed | 955 (95%, including 1 timeout) |
-| Survived | 44 |
-| No coverage | 10 |
+| Generated mutations | 1,034 |
+| Killed | 983 (95%, including 1 timeout) |
+| Survived | 42 |
+| No coverage | 9 |
 | Timed out | 1 |
 | Runtime errors | 0 |
-| Line coverage of mutated classes | 1,627/1,772 (92%) |
-| Tests examined | 184 |
+| Line coverage of mutated classes | 1,653/1,802 (92%) |
+| Tests examined | 188 |
 | Test strength | 96% |
 
 | Class | Generated | Killed | Survived | No coverage |
@@ -317,5 +319,7 @@ Official run on 2027-01-02 from an isolated source copy after adaptive selection
 | `RetentionPolicy` | 14 | 14 | 0 | 0 |
 | `SpacedRepetitionPolicy` | 15 | 15 | 0 | 0 |
 | `LearnedSuggestionPolicy` | 4 | 4 | 0 | 0 |
+| `ReactivationPolicy` | included in the 1,034 total | all killed | 0 | 0 |
+| `LearningLifecyclePolicy` | included in the 1,034 total | all killed | 0 | 0 |
 
-The three `WeightedCategorySelector` survivors are equivalent: negating `best == null` still selects the first category because the initial score is `Integer.MIN_VALUE`; changing `<` to `<=` on enum ordinals never distinguishes two categories; returning an empty map from an already empty weight map does not change selection. No production method was excluded to raise the score. No mutation threshold was lowered.
+The three `WeightedCategorySelector` survivors are equivalent: negating `best == null` still selects the first category because the initial score is `Integer.MIN_VALUE`; changing `<` to `<=` on enum ordinals never distinguishes two categories; returning an empty map from an already empty weight map does not change selection. Remaining survivors are the previous PersistenceExceptionClassifier, UsageService, UsageLimit, MockBillingCalendar, PaymentCoveragePolicy, FinancialEquivalencePolicy, DeviceEntity, LanguageTagPolicy, RenewalPaymentAttempt, PaidCoverageReader, PaymentCoverage, AiContentValidationPolicy, AiProviderAccess, and SubscriptionRenewalRequestEntity cases. `WordEntity.reactivate()` without a timestamp is unused by production services; `LearnedWordService` and retention failure call `reactivate(Instant)`. No production method was excluded to raise the score. No mutation threshold was lowered.

@@ -503,6 +503,8 @@
                                 <param>life.awordlater.learning.policy.RetentionPolicy</param>
                                 <param>life.awordlater.learning.policy.AdaptiveLearningProfilePolicy</param>
                                 <param>life.awordlater.learning.policy.WeightedCategorySelector</param>
+                                <param>life.awordlater.learning.policy.ReactivationPolicy</param>
+                                <param>life.awordlater.learning.policy.LearningLifecyclePolicy</param>
                                 <param>life.awordlater.subscription.model.MembershipEvaluation</param>
                                 <param>life.awordlater.subscription.entity.SubscriptionRenewalRequestEntity</param>
                             </targetClasses>

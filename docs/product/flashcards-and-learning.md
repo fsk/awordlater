@@ -11,7 +11,7 @@ Working assumptions for previously OPEN items:
 - OD-002: scheduling algorithm version `1` with intervals 1, 3, 7, 14, 30, 60, 90 days. Failed recall resets to level 0 and retries after 10 minutes. Early practice does not advance the level.
 - OD-003: flashcard Remembered does not count toward the five-day suggestion.
 - Newly added eligible words join the current study round.
-- Reactivating a learned word restores eligibility without deleting history.
+- Reactivating a learned word restores eligibility without deleting history. The next applicable assessment is a memory check: remembered keeps the previous positive recall level or starts at 1; forgotten resets to 0 and retries after 10 minutes; skip leaves the check pending.
 - Users may skip a card. A skip is not remembered or forgotten.
 - Premium selection uses adaptive weights recorded in ADR-029. Thresholds are implementation assumptions.
 - Premium retention uses 30/60/90 local days, then every 90 days. Recurring 90-day checks and Premium resumption are implementation assumptions.

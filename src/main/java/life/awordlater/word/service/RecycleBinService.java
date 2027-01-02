@@ -13,6 +13,7 @@ import life.awordlater.subscription.service.EntitlementService;
 import life.awordlater.word.dto.response.VocabularyWordResponse;
 import life.awordlater.word.entity.WordEntity;
 import life.awordlater.word.policy.RecycleRetentionPolicy;
+import life.awordlater.word.repository.WordEligibilityRepository;
 import life.awordlater.word.repository.WordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class RecycleBinService {
   private final LanguagePairService languagePairs;
   private final VocabularyQueryService queries;
   private final VocabularyContentService content;
+  private final WordEligibilityRepository eligibility;
   private final Clock clock;
 
   @Transactional
@@ -41,6 +43,7 @@ public class RecycleBinService {
       throw new BusinessException(ErrorCode.WORD_NOT_FOUND);
     }
     entity.recycle(now);
+    entity.touchEligibility(now, eligibility.bump(account.id()));
     words.save(entity);
   }
 
@@ -58,6 +61,7 @@ public class RecycleBinService {
       throw new BusinessException(ErrorCode.LANGUAGE_PAIR_REJECTED);
     }
     entity.restore(now);
+    entity.touchEligibility(now, eligibility.bump(account.id()));
     words.save(entity);
     return queries.toResponses(List.of(entity)).getFirst();
   }

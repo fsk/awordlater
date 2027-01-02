@@ -611,6 +611,49 @@ class LearningConcurrencyIT {
   }
 
   @Test
+  void concurrentReactivationRequestsStayIdempotent() throws Exception {
+    AiHttpSupport.Account owner = http.register();
+    MembershipFixtures.grantMonthlyPremium(jdbc, owner.id());
+    http.post(
+        "/v1/words",
+        VocabularyFixtures.payload("react", "anlam"),
+        owner.token(),
+        HttpStatus.CREATED);
+    UUID wordId =
+        jdbc.queryForObject("select id from words where owner_id = ?", UUID.class, owner.id());
+    http.exchange(
+        "/v1/words/" + wordId + "/learned",
+        HttpMethod.PUT,
+        Map.of("learned", true),
+        owner.token(),
+        HttpStatus.OK);
+    raceStatus(
+        8,
+        () -> {
+          http.exchange(
+              "/v1/words/" + wordId + "/learned",
+              HttpMethod.PUT,
+              Map.of("learned", false),
+              owner.token(),
+              HttpStatus.OK);
+          return 200;
+        });
+    Map<String, Object> word =
+        jdbc.queryForMap("select learned_at, learning_revision from words where id = ?", wordId);
+    assertThat(word.get("learned_at")).isNull();
+    Boolean pending =
+        jdbc.queryForObject(
+            "select reactivation_pending from learning_progress where word_id = ?",
+            Boolean.class,
+            wordId);
+    assertThat(pending).isTrue();
+    Integer progress =
+        jdbc.queryForObject(
+            "select count(*) from learning_progress where word_id = ?", Integer.class, wordId);
+    assertThat(progress).isEqualTo(1);
+  }
+
+  @Test
   void concurrentObjectiveDaysInsertOnce() throws Exception {
     AiHttpSupport.Account owner = http.register();
     addWords(owner, 1);
